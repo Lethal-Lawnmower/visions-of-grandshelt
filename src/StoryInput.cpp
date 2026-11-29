@@ -5,6 +5,7 @@
 #include "resonance/NativeMetadata.hpp"
 #include "resonance/AreaInput.hpp"
 #include "resonance/Localization.hpp"
+#include "resonance/NativeWalking.hpp"
 #include "StoryInputValidation.hpp"
 #include "OpeningStoryValidation.hpp"
 #include "ChapterTwoStory.hpp"
@@ -3017,7 +3018,10 @@ StorySnapshot capture_story_input(UObject* pawn) {
             result.unavailable_reason=tr("The current player could not be identified.");return result;
         }
         const bool riding=is(pawn,L"/Script/mucha.CPP_MapUnit_Chocobo")&&path(world)==L"/Game/Map/Wld/Wld_PL.Wld_PL";
-        try {result.field_control=field_control(pawn,world,game_instance,riding?3:1);}
+        // The Magitek Armor appearance rides with method 5 instead of 3.
+        const auto mount_method=read<unsigned char>(pawn,L"m_MapMovementMethod",1920);
+        const unsigned char riding_method=mount_method&&chocobo_travel_method(*mount_method)?*mount_method:3;
+        try {result.field_control=field_control(pawn,world,game_instance,riding?riding_method:1);}
         catch(const std::exception&) {result.field_control=false;}
         const auto quest=gi_scoped(L"CPP_QuestSubsystem",game_instance);
         if(quest.ambiguous||!quest.object) {

@@ -8,10 +8,16 @@ namespace resonance {
 enum class NativeWalkingInstall { Ready, Retryable, Unavailable };
 enum class NativeGroundTravel : std::uint8_t { Walking=1, Chocobo=3 };
 
+// The mounted chocobo reports movement method 3. With the deluxe Magitek Armor
+// Key appearance it is a BP_MapUnitMagicAromor_Field (a CPP_MapUnit_Chocobo
+// subclass) reporting method 5 (measured 2026-11-28 on the world map).
+constexpr bool chocobo_travel_method(unsigned method) {
+    return method==3||method==5;
+}
 constexpr std::optional<NativeGroundTravel> native_ground_travel(unsigned method,unsigned movement_mode,bool chocobo) {
     if(movement_mode!=1)return {};
     if(method==1&&!chocobo)return NativeGroundTravel::Walking;
-    if(method==3&&chocobo)return NativeGroundTravel::Chocobo;
+    if(chocobo_travel_method(method)&&chocobo)return NativeGroundTravel::Chocobo;
     return {};
 }
 constexpr bool native_walking_gain_valid(NativeGroundTravel travel,float gain) {
