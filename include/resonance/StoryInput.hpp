@@ -21,6 +21,7 @@ std::optional<NativeMapMarker> capture_thunderclap_esper(unreal::UObject* pawn,s
 StorySnapshot capture_story_input(resonance::unreal::UObject* controlled_pawn);
 std::optional<ActivationBox> capture_antlion_sinkhole(resonance::unreal::UObject* pawn,Vec3 feet);
 // Resolve the currently active native interaction event without starting it.
+std::string field_gimmick_event(resonance::unreal::UObject* actor);
 bool field_gimmick_offers_event(resonance::unreal::UObject* actor,std::string_view expected);
 
 // Crate and water observations authorize a lane. The caller must still prove

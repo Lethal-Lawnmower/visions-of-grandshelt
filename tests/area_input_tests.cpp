@@ -553,9 +553,19 @@ void oblivion_rewards_follow_the_current_chamber() {
     require(oblivion_reward_room({2790,67280,1800})==-1&&oblivion_reward_room({6000,97280,170})==-1,
         "an unrelated floor or corridor cannot select a reward chamber");
 }
+void vision_crystals_require_the_sanctum_trigger() {
+    constexpr auto cloud=L"/Game/Map/Com/00Com/00Com_208/EV/Com_00Com_208_EV."
+        L"Com_00Com_208_EV:PersistentLevel.BP_MapGimmick_EventTrigger_C_0";
+    constexpr auto other=L"/Game/Map/Com/00Com/00Com_208/EV/Com_00Com_208_EV."
+        L"Com_00Com_208_EV:PersistentLevel.BP_MapGimmick_EventTrigger_C_1";
+    require(sanctum_vision_trigger(10208,cloud),"Vision Crystal uses its own sanctum volume");
+    require(!sanctum_vision_trigger(10208,other)&&!sanctum_vision_trigger(10207,cloud)&&
+        !sanctum_vision_trigger(1000,cloud),"an unrelated volume or world cannot surface a Crystal");
+    require(area_kind_info(AreaKind::VisionCrystal).category==2,"Vision Crystals use Objects");
+}
 }
 int main() {
-    const std::array<std::pair<const char*,void(*)()>,28> tests{{
+    const std::array<std::pair<const char*,void(*)()>,29> tests{{
         {"town_interactions_match_placements",town_interactions_match_placements},
         {"native_transition_resolution",native_transition_resolution},
         {"offscreen_and_prior_sight_independent",offscreen_and_prior_sight_independent},{"live_position_movement",live_position_movement},
@@ -571,7 +581,8 @@ int main() {
         {"named_world_exits",named_world_exits},{"visible_interactive_props",visible_interactive_props},
         {"siren_tower_objects",siren_tower_objects},{"proximity_approach",proximity_approach},
         {"oblivion_rewards_follow_the_current_chamber",oblivion_rewards_follow_the_current_chamber},
-        {"field_wall_positions",field_wall_positions},{"wall_apertures",wall_apertures}}};
+        {"field_wall_positions",field_wall_positions},{"wall_apertures",wall_apertures},
+        {"vision_crystals_require_the_sanctum_trigger",vision_crystals_require_the_sanctum_trigger}}};
     int failures=0;
     for(const auto& [name,test]:tests)try{test();std::cout<<"PASS "<<name<<'\n';}
         catch(const std::exception& error){++failures;std::cout<<"FAIL "<<name<<": "<<error.what()<<'\n';}

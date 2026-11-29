@@ -75,6 +75,20 @@ int main(int argc,char** argv) {
                 "a new focused row can interrupt the prior selection after playback drains");
 
             speaking(true);
+            speech.say({"Hit before opening equipment",false,SpeechDelivery::OrderedBattle});
+            require(until([&]{return output().find("Hit before opening equipment")!=std::string::npos;}),
+                "pre-menu hit was submitted");
+            Frame equipment{"equipment",MenuSnapshot{"slots","Armor","",1,3,true,true,true},{}};
+            for(auto event:core.observe(equipment))speech.say(std::move(event));
+            require(until([&]{return interrupts().find("Armor. 2 of 3")!=std::string::npos;}),
+                "ordinary menu focus interrupts stale speech even when the backend reports ordered playback");
+            equipment.menu->index=2;
+            equipment.menu->label="Accessory";
+            for(auto event:core.observe(equipment))speech.say(std::move(event));
+            require(until([&]{return interrupts().find("Accessory. 3 of 3")!=std::string::npos;}),
+                "the next menu focus interrupts the previous row");
+
+            speaking(true);
             speech.say({"Multi-hit to cut",false,SpeechDelivery::OrderedBattle});
             require(until([&]{return output().find("Multi-hit to cut")!=std::string::npos;}),"interruption fixture hit plays");
             const auto before_stop=stops();
@@ -108,6 +122,11 @@ int main(int argc,char** argv) {
             require(until([&]{return output().find("Legacy latest selection")!=std::string::npos;}),"legacy backends receive the next selected text");
             require(interrupts().find("Legacy latest selection")==std::string::npos,
                 "backends without playback status cannot cancel a possibly pending hit");
+            equipment.menu->index=0;
+            equipment.menu->label="Weapon";
+            for(auto event:core.observe(equipment))speech.say(std::move(event));
+            require(until([&]{return interrupts().find("Weapon. 1 of 3")!=std::string::npos;}),
+                "a backend without playback status still interrupts on ordinary menu focus");
 
             fail();speech.say("fail before shutdown");
             require(until([&]{return !speech.ready();}),"shutdown fixture must reach unavailable state");

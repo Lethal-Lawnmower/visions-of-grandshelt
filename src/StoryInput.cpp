@@ -3002,15 +3002,19 @@ std::optional<StoryShrineBridgeRoute> capture_story_shrine_bridge(UObject* pawn,
         return {};
     }
 }
-bool field_gimmick_offers_event(UObject* actor,std::string_view expected) {
+std::string field_gimmick_event(UObject* actor) {
     try {
-        const auto active=active_gimmick_event(actor);
-        return !active.empty()&&active!="None"&&(expected.empty()||active==expected);
+        return active_gimmick_event(actor);
     } catch(const std::exception& error) {
         static NativeProblemDeduplicator reported;
         if(reported.accept(error.what()))log(std::string("FIELD event unavailable: ")+error.what());
-        return false;
+        return {};
     }
+}
+
+bool field_gimmick_offers_event(UObject* actor,std::string_view expected) {
+    const auto active=field_gimmick_event(actor);
+    return !active.empty()&&active!="None"&&(expected.empty()||active==expected);
 }
 
 StorySnapshot capture_story_input(UObject* pawn) {

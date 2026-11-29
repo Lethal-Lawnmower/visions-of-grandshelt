@@ -60,7 +60,7 @@ struct Frame {
     std::string menu_hints;
     unsigned long long observed_at{};
 };
-enum class SpeechDelivery : unsigned char { Normal, LatestSelection, SelectionSupplement, OrderedBattle, Description };
+enum class SpeechDelivery : unsigned char { Normal, MenuSelection, LatestSelection, SelectionSupplement, OrderedBattle, Description };
 struct SpeechEvent {
     std::string text;
     bool interrupt{true};

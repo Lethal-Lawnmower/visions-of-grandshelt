@@ -31,6 +31,8 @@ constexpr auto text_block = L"/Script/UMG.TextBlock";
 constexpr int max_slots = 64;
 
 enum class EquipmentType : unsigned char { None, Weapon, Armor, Accessory, Vision };
+struct ActionKey { unsigned char category; int id; };
+static_assert(sizeof(ActionKey) == 8 && offsetof(ActionKey, id) == 4);
 template<class T> struct NativeArray { T* data; int count, capacity; };
 static_assert(sizeof(NativeArray<UObject*>) == 16);
 
@@ -158,12 +160,6 @@ std::string numbered(std::string_view key, std::optional<int> number) {
 std::string slot_label(UObject* row, std::span<UObject* const> entries, int index) {
     row = slot_content(row);
     if (!usable_entry(row)) return {};
-    if (is(row, skill_row)) {
-        auto* vm = object(row, L"VM_UnitEquippedSkillSlot");
-        if (!is(vm, skill_slot)) return {};
-        const auto slot = read<int>(vm, L"SlotIndex", L"IntProperty", 0xc0);
-        return slot && *slot >= 0 && *slot < max_slots ? numbered("Ability", *slot + 1) : tr("Ability");
-    }
     const auto kind = item_slot_type(row);
     if (!kind) return {};
     if (*kind == EquipmentType::Weapon) return tr("Weapon");
@@ -195,6 +191,20 @@ std::optional<MenuSnapshot> equipment_row_snapshot(UObject* scene, UObject* menu
     int index, int count, std::string_view displayed) {
     if (index < 0 || index >= count || count > max_slots || !is(scene, equipment_scene) ||
         !visible(scene) || !visible(menu) || !usable_entry(focused)) return {};
+
+    auto* content = slot_content(focused);
+    if (is(content, skill_row) && usable_entry(content)) {
+        auto* vm = object(content, L"VM_UnitEquippedSkillSlot");
+        if (!is(vm, skill_slot)) return {};
+        const auto slot = read<int>(vm, L"SlotIndex", L"IntProperty", 0xc0);
+        if (!slot || *slot < 0 || *slot >= max_slots) return {};
+        auto value = displayed.empty() ? direct_row_text(focused) : std::string(displayed);
+        const auto action = read<ActionKey>(vm, L"ActionKey", L"StructProperty", 0x88);
+        // Skill category 1 uses INDEX_NONE for a slot without an equipped ability.
+        if (action && action->category == 1 && action->id == -1) value = tr("Empty");
+        return MenuSnapshot{utf8(path(menu)), numbered("Ability slot", *slot + 1),
+            std::move(value), index, count, true, true, true};
+    }
 
     if (menu == object(scene, L"WBP_UnitEquippedList") && is(menu, equipped_list)) {
         const auto entries = equipped_entries(menu, focused, index, count);

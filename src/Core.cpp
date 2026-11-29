@@ -54,6 +54,7 @@ void SpeechQueue::push(SpeechEvent event) {
     if(event.delivery==SpeechDelivery::LatestSelection) {
         std::erase_if(queue_,[&](const auto& pending) {
             return pending.delivery==SpeechDelivery::LatestSelection||
+                pending.delivery==SpeechDelivery::MenuSelection||
                 pending.delivery==SpeechDelivery::SelectionSupplement||
                 (event.interrupt&&pending.delivery!=SpeechDelivery::OrderedBattle);
         });
@@ -62,7 +63,8 @@ void SpeechQueue::push(SpeechEvent event) {
         return;
     }
     if(event.delivery==SpeechDelivery::SelectionSupplement&&!queue_.empty()&&
-       (queue_.back().delivery==SpeechDelivery::LatestSelection||queue_.back().delivery==SpeechDelivery::SelectionSupplement)) {
+       (queue_.back().delivery==SpeechDelivery::MenuSelection||queue_.back().delivery==SpeechDelivery::LatestSelection||
+        queue_.back().delivery==SpeechDelivery::SelectionSupplement)) {
         append_sentence(queue_.back().text,event.text);
         return;
     }
@@ -116,8 +118,9 @@ std::vector<SpeechEvent> ReaderCore::observe(const Frame& frame) {
                 last_=menu_text_;
                 details_=m.details.value_or("");
                 append_sentence(last_,details_);
-                const auto delivery=m.index>=0?SpeechDelivery::LatestSelection:SpeechDelivery::Normal;
-                result.push_back({last_,frame.menu_interrupts&&result.empty(),delivery});
+                const bool interrupt=frame.menu_interrupts&&result.empty();
+                const auto selection=interrupt?SpeechDelivery::MenuSelection:SpeechDelivery::LatestSelection;
+                result.push_back({last_,interrupt,m.index>=0?selection:SpeechDelivery::Normal});
             } else if(m.details&&*m.details!=details_) {
                 details_=*m.details;
                 supplement=details_;
@@ -156,7 +159,9 @@ std::vector<SpeechEvent> ReaderCore::observe(const Frame& frame) {
             }
             if(!scrolled_passage.empty()) {
                 append_sentence(scrolled_passage,supplement);
-                result.push_back({std::move(scrolled_passage),frame.menu_interrupts&&result.empty(),SpeechDelivery::LatestSelection});
+                const bool interrupt=frame.menu_interrupts&&result.empty();
+                result.push_back({std::move(scrolled_passage),interrupt,
+                    interrupt?SpeechDelivery::MenuSelection:SpeechDelivery::LatestSelection});
             } else if(!supplement.empty())result.push_back({std::move(supplement),false,SpeechDelivery::SelectionSupplement});
         }
     } else { menu_.clear();menu_text_.clear();details_.clear();hints_.clear();journal_page_.reset(); }

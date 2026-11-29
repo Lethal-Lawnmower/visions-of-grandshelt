@@ -987,6 +987,9 @@ std::optional<MenuSnapshot> menu_snapshot(UObject* top,UObject* instance,
         return mark_journal({utf8(path(journal)),tab,"",-1,0,true,
             empty&&!tab.empty()&&!boolean(top,L"IsOpeningProcess")&&!boolean(top,L"IsClosingProcess"),true});
     }
+    // While the equipment selector rebinds, let the next focused row provide
+    // speech. The underlying panel is still visible during that transition.
+    if(equipment_scene)return MenuSnapshot{utf8(path(top)),"","",-1,0,true,false,true};
     // Battle HUD, timeline, skill banner and target panel have separate roles.
     // Their combined tree text is not a menu selection.
     if(read_screen_text&&!battle_layout(top)&&!dialogue_window && visible(top) && !boolean(top,L"IsOpeningProcess") && !boolean(top,L"IsClosingProcess")) {

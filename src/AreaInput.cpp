@@ -578,6 +578,23 @@ std::optional<bool> visible_owned_mesh(UObject* actor,UObject* mesh) {
     if(!visible||!hidden)return {};
     return masked(*visible,0x20)&&!masked(*hidden,0x08)&&object_value(mesh,L"StaticMesh",1400);
 }
+bool vision_crystal_available(UObject* pawn,UObject* world,UObject* trigger,int map) {
+    // The Sanctums of Light use a shared visible crystal and a separate
+    // map-specific volume that starts the acquisition scene on overlap.
+    if(!sanctum_vision_trigger(map,path(trigger))||
+       !field_object_available(actor_facts(trigger,world))||byte_call(trigger,L"GetGimmickCondition")!=0)return false;
+    constexpr auto placement=L"/Game/Map/Com/00Com/00Com_200/BG/Com_00Com_200_01_BG."
+        L"Com_00Com_200_01_BG:PersistentLevel.StaticMeshActor_235";
+    auto* crystal=UObjectGlobals::StaticFindObject(placement);
+    if(!field_object_available(actor_facts(crystal,world))||!is(crystal,L"/Script/Engine.StaticMeshActor"))return false;
+    auto* mesh=object_value(crystal,L"StaticMeshComponent",680);
+    constexpr auto model=L"/Game/Env/Com/CommonAssets/StaticMesh/prop/SM_Env_Com_crystal008.SM_Env_Com_crystal008";
+    if(visible_owned_mesh(crystal,mesh)!=true||path(object_value(mesh,L"StaticMesh",1400))!=model)return false;
+    auto* box=object_value(trigger,L"m_pRootBoxComponent",760);
+    const auto overlap=box?overlap_facts(pawn,trigger,box):std::nullopt;
+    return overlap&&enabled_overlap(*overlap)&&capture_activation_box(trigger)&&
+        field_gimmick_event(trigger).starts_with("Int_LegendEV_");
+}
 std::span<const wchar_t* const> trigger_door_meshes(UObject* actor) {
     static constexpr const wchar_t* paired[]{L"DoorMesh1",L"DoorMesh2"};
     static constexpr const wchar_t* sliding[]{L"LeftDoorMesh",L"RightDoorMesh"};
@@ -1001,6 +1018,11 @@ std::vector<AreaTarget> scan(UObject* pawn,const std::string* only,const StorySp
         }
         if(kind->kind==AreaKind::Book&&!library_book(actor)&&!placed_pot(actor))continue;
         if(kind->kind==AreaKind::AutomaticLift&&!capture_siren_lift_entry(pawn,actor))continue;
+        if(kind->kind==AreaKind::VisionCrystal) {
+            const auto current_map=map.current_map().value_or(-1);
+            if(proximity||!kind->exact||!vision_crystal_map(current_map)||
+               !vision_crystal_available(pawn,world,actor,current_map))continue;
+        }
         const auto* town=kind->kind==AreaKind::Interaction?town_interaction(actor):nullptr;
         if(kind->kind==AreaKind::Interaction&&!town&&
            !exact_placement_label(kind->kind,path(actor),read<int>(actor,L"m_UniqueId",808).value_or(-1)))continue;
