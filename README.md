@@ -25,6 +25,8 @@ Use the game's interaction button when Story guides you to a door, switch or per
 
 The mod follows the game's Text Language setting. French, German, Spanish (Spain), Japanese, Korean, Simplified Chinese and Traditional Chinese use the screen reader for displayed subtitles and audio descriptions. English audio descriptions use recordings.
 
+In 0.2.80, navigation target browsing has shorter stalls near the rooftop save point in Mobliz Shipyard. Route checks resume between frames and reuse verified walking segments. [0.2.80 beta notes](docs/release-notes-0.2.80.md)
+
 In 0.2.79, you can browse navigation targets and use the beacon with the Deluxe Magitek Armor chocobo appearance. World-map landmarks use named entrances, Story guides you from Felicitas to Kolobos Ruins and through the Wind Shrine, and the beacon's pace follows distance to the target. [0.2.79 beta notes](docs/release-notes-0.2.79.md)
 
 In 0.2.75, opening Objects in Mobliz Shipyard causes shorter stalls, the manual beacon updates sooner around turns at running speed, and Village of Kol paths are easier to follow near the pond and buildings. [0.2.75 beta notes](docs/release-notes-0.2.75.md)
