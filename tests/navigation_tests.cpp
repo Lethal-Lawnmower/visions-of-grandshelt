@@ -517,6 +517,21 @@ void verified_capsule_routes() {
     physical.project=[](Vec3 p)->std::optional<Vec3> {p.y+=3;return p;};
     require(!checked_walking_leg({0,0,0},{40,0,0},100,.71,physical),
         "the floor proof must match the requested XY trace");
+
+    WalkingLegProgress progress;
+    GroundProbe sliced;
+    sliced.project=[](Vec3 point)->std::optional<Vec3>{return point;};
+    sliced.blocked=[](Vec3,Vec3 end)->std::optional<bool>{
+        return end.x<=40?std::optional<bool>{false}:std::nullopt;
+    };
+    require(!checked_walking_leg({0,0,0},{80,0,0},100,.71,sliced,&progress)&&progress.feet.x==40,
+        "an interrupted leg may retain only the swept prefix");
+    sliced.blocked=[](Vec3 start,Vec3 end)->std::optional<bool>{
+        require(start.x>=40,"resuming a leg must start at the last swept pose");
+        return end.x>=80;
+    };
+    require(!checked_walking_leg({0,0,0},{80,0,0},100,.71,sliced,&progress)&&progress.feet.x==60,
+        "resuming a leg must still reject a wall beyond the verified prefix");
 }
 void nearby_target_does_not_require_a_route() {
     auto f=frame();

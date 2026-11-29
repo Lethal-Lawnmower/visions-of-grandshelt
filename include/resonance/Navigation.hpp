@@ -36,8 +36,9 @@ bool navmesh_supports_capsule(double config_radius,double config_height,double m
     double capsule_radius,double capsule_half_height);
 // Ground probes for a real walking capsule. The floor query starts at the
 // previous floor height, and the sweep verifies each successive pose.
+struct WalkingLegProgress { std::size_t next_sample{1}; Vec3 feet{}; };
 std::optional<Vec3> checked_walking_leg(Vec3 from,Vec3 to,double world_to_metres,
-    double walkable_floor_z,const GroundProbe&);
+    double walkable_floor_z,const GroundProbe&,WalkingLegProgress* progress=nullptr);
 // Search for a walk to an interaction when a direct leg is blocked. The caller
 // checks each leg against the live floor and capsule and validates the endpoint.
 std::optional<std::vector<Vec3>> checked_walking_path(Vec3 start,std::span<const Vec3> approaches,

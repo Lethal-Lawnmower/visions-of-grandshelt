@@ -128,7 +128,8 @@ constexpr double quiet_interval=1.5;       // Minimum spacing of quiet updates, 
 constexpr double pi=3.14159265358979323846;
 bool finite(Vec3 p) {return std::isfinite(p.x)&&std::isfinite(p.y)&&std::isfinite(p.z);}
 }
-std::optional<Vec3> checked_walking_leg(Vec3 from,Vec3 to,double scale,double floor_z,const GroundProbe& probe) {
+std::optional<Vec3> checked_walking_leg(Vec3 from,Vec3 to,double scale,double floor_z,const GroundProbe& probe,
+        WalkingLegProgress* progress) {
     if(!finite(from)||!finite(to)||!std::isfinite(scale)||scale<=0||
        !std::isfinite(floor_z)||floor_z<=0||floor_z>1||!probe.project||!probe.blocked)return {};
     const auto run=std::hypot(to.x-from.x,to.y-from.y);
@@ -138,8 +139,11 @@ std::optional<Vec3> checked_walking_leg(Vec3 from,Vec3 to,double scale,double fl
     const auto samples=static_cast<std::size_t>(count);
     const auto grade=std::sqrt(1-floor_z*floor_z)/floor_z;
     const auto rise=grade*(run/count)+scale*.01; // Allow contact/float noise, not a step across a gap.
-    Vec3 previous=from;
-    for(std::size_t i=1;i<=samples;++i) {
+    const auto next=progress?progress->next_sample:1;
+    if(next==0||next>samples+1)return {};
+    Vec3 previous=next==1?from:progress->feet;
+    if(!finite(previous))return {};
+    for(std::size_t i=next;i<=samples;++i) {
         const auto t=static_cast<double>(i)/count;
         const Vec3 sample{from.x+(to.x-from.x)*t,from.y+(to.y-from.y)*t,previous.z};
         const auto floor=probe.project(sample);
@@ -150,6 +154,7 @@ std::optional<Vec3> checked_walking_leg(Vec3 from,Vec3 to,double scale,double fl
         const auto blocked=probe.blocked(previous,*floor);
         if(!blocked||*blocked)return {};
         previous=*floor;
+        if(progress)*progress={i+1,previous};
     }
     return previous;
 }

@@ -15,6 +15,7 @@
 #include <atomic>
 #include <functional>
 #include <filesystem>
+#include <memory>
 #include <unordered_map>
 #include <utility>
 namespace resonance {
@@ -31,10 +32,12 @@ struct JournalScrollInput {
     unsigned long long at{};
 };
 struct NativeMapMarker;
+class ShipyardAreaProbes;
 const std::string& reader_stage();
 class UnrealReader {
 public:
     UnrealReader(Speech&,RouteBeaconOutput&,std::filesystem::path audio_settings_file);
+    ~UnrealReader();
     void tick(unsigned commands);
     void movement_tick();
     unsigned controller_commands();
@@ -96,6 +99,7 @@ private:
         std::string area;
         std::uint64_t revision{};
         std::unordered_map<std::string,AreaRouteVerdict> routes;
+        std::unique_ptr<ShipyardAreaProbes> shipyard_probes;
         std::vector<std::string> checks;
         Vec3 origin;
         double capsule_radius{};
