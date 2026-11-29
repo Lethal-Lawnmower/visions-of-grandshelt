@@ -1279,6 +1279,26 @@ std::optional<NativeGroundTravel> ground_travel(UObject* pawn) {
     if(chocobo&&!world_map(actor_world(pawn)))return {};
     return native_ground_travel(*travel,*movement,chocobo);
 }
+// Diagnostic for unrecognized travel modes (e.g. the deluxe Magitek Armor
+// chocobo appearance): logs the pawn's class chain and the raw values
+// ground_travel() checks, once per distinct combination.
+void log_unsupported_travel(UObject* pawn) {
+    static std::string previous;
+    if(!valid(pawn))return;
+    std::string classes;
+    for(auto* c=static_cast<UStruct*>(pawn->GetClassPrivate());c;c=c->GetSuperStruct()) {
+        if(!classes.empty())classes+=" < ";
+        classes+=utf8(path(c));
+    }
+    const auto travel=read<unsigned char>(pawn,L"m_MapMovementMethod");
+    const auto movement=read<unsigned char>(object(pawn,L"CharacterMovement"),L"MovementMode",L"ByteProperty");
+    const auto value=[](const std::optional<unsigned char>& v){return v?std::to_string(*v):std::string("unreadable");};
+    const std::string diagnostic="method="+value(travel)+" movement_mode="+value(movement)+
+        " world_map="+(world_map(actor_world(pawn))?"1":"0")+" classes="+classes;
+    if(diagnostic==previous)return;
+    previous=diagnostic;
+    log("NAV unsupported travel "+diagnostic);
+}
 bool earth_shrine_exterior(UObject* world) {
     return path(world)==L"/Game/Map/Dng/01Gra/01Gra_43/Dng_01Gra_43_PL.Dng_01Gra_43_PL";
 }
@@ -6260,7 +6280,10 @@ NavigationGuard capture_navigation_guard(bool controller_gate_only=false) {
     else if(blocking||input.blocking_context==InputFact::Yes)result.reason="A menu or scene is active.";
     else if(input.talk_event==InputFact::Yes)result.reason="A scripted scene is active.";
     else if(input.paused==InputFact::Yes)result.reason="The game is paused.";
-    else if(!supported_movement)result.reason="Navigation is unavailable in this travel mode.";
+    else if(!supported_movement) {
+        result.reason="Navigation is unavailable in this travel mode.";
+        log_unsupported_travel(result.pawn);
+    }
     else if(!actor_world(result.pawn))result.reason="The current field location could not be read.";
     else if(!input.known)result.reason="Field controls could not be read.";
     else result.reason=result.eligible?"":"Field controls are unavailable.";

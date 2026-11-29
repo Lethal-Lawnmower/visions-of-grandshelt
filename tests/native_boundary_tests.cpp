@@ -10,6 +10,9 @@ int main(){try {
     need(!native_ground_travel(3,1,false),"method 3 alone does not identify the mounted player");
     need(!native_ground_travel(1,1,true),"a chocobo in a travel transition does not accept foot input");
     need(!native_ground_travel(3,3,true),"a falling mount cannot receive a ground movement pulse");
+    need(native_ground_travel(5,1,true)==NativeGroundTravel::Chocobo,"the Magitek Armor chocobo appearance is eligible");
+    need(!native_ground_travel(5,1,false),"method 5 alone does not identify the mounted player");
+    need(!native_ground_travel(5,3,true),"a falling Magitek Armor mount cannot receive a ground movement pulse");
     need(!native_ground_travel(2,1,false)&&!native_ground_travel(4,1,false),"airships and rafts use their own movement checks");
     need(native_walking_gain_valid(NativeGroundTravel::Walking,.8f)&&
         native_walking_gain_valid(NativeGroundTravel::Walking,1.6f)&&
