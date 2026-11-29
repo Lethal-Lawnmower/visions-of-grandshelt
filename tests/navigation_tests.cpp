@@ -688,49 +688,49 @@ void speech_output_priority() {
     require(event&&event->text==instruction.front().text&&event->interrupt,"a real turn must retain interrupting queue behavior");
     require(navigation_speech_for_output(NavigationUpdate{},true).empty(),"a silent stop must not invent a spoken notice");
 }
-void running_beacon_keeps_the_turn() {
+void manual_beacon_tracks_live_position() {
     const auto sample=[](double now,Vec3 feet) {
         auto f=at(now,feet,{{0,0,0},{300,0,0},{300,500,0}});
         f.path.right={0,1,0};f.path.up={1,0,0};
-        f.use_beacon=true;f.manual_speed_world=1300.;
+        f.use_beacon=true;
         return f;
     };
     auto f=sample(0,{0,0,0});
     NavigationFollower nav;
     const auto first=nav.start(Mode::Manual,f);
-    require(first.beacon&&route_beacon_interval_ms(*first.beacon)<330,
-        "a sprinting player must not wait for the ordinary long-distance pulse");
+    require(first.beacon&&near(first.beacon->remaining_metres,8.),
+        "the initial distance must include both legs of the route");
     f=sample(.2,{278,-16,0});
     const auto approaching=nav.observe(f);
     require(approaching.beacon&&std::abs(approaching.beacon->azimuth_degrees)<15,
-        "the cue must stay ahead as the player runs beside the last bit of the incoming leg");
+        "the cue must stay ahead as the player approaches the corner");
     f=sample(.26,{281,38,0});
-    const auto live_leg=nav.manual_leg(f.position,100.,f.manual_speed_world);
-    require(live_leg&&near(live_leg->second.y,500),"refresh must use the outgoing lane after a fast turn");
+    const auto live_leg=nav.manual_leg(f.position,100.);
+    require(live_leg&&near(live_leg->second.y,500),"refresh must use the outgoing lane once the player reaches it");
     const auto rounding=nav.observe(f);
     require(rounding.beacon&&rounding.beacon->azimuth_degrees>78&&rounding.beacon->azimuth_degrees<98,
-        "a running sample on the outgoing leg must stay with that leg instead of pointing back to the pivot");
+        "the cue must follow the outgoing leg once the player reaches it");
+    require(route_beacon_interval_ms(rounding.beacon->remaining_metres)<
+        route_beacon_interval_ms(first.beacon->remaining_metres),"the pulse interval must shorten with remaining route distance");
+
+    NavigationFollower skipped_sample;
+    skipped_sample.start(Mode::Manual,sample(0,{0,0,0}));
+    const auto same_position=skipped_sample.observe(sample(.45,f.position));
+    require(same_position.beacon&&near(same_position.beacon->azimuth_degrees,rounding.beacon->azimuth_degrees)&&
+        near(same_position.beacon->remaining_metres,rounding.beacon->remaining_metres),
+        "crossing a turn between samples must give the same bearing and distance at the same position");
     f=sample(.3,{720,-300,0});
     const auto detour=nav.observe(f);
     require(detour.replan==NavigationReplan::OffRoute&&!detour.beacon,
-        "fast guidance must request a new path when the player actually leaves the corridor");
-
-    RouteBeaconCue cue{0.,32.,22.,2.5};
-    require(route_beacon_interval_ms(cue)==route_beacon_interval_ms(cue.remaining_metres),
-        "slow walking must retain the ordinary cadence");
-    cue.speed_metres_per_second=13.;
-    const auto ahead=route_beacon_interval_ms(cue);
-    cue.metres_to_waypoint=.65;
-    const auto turning=route_beacon_interval_ms(cue);
-    require(turning>=220&&turning<ahead,"approaching a turn must tighten the running cadence without overlapping the two-note cue");
+        "manual guidance must request a new path when the player leaves the corridor");
 
     auto hairpin=at(0,{0,0,0},{{0,0,0},{300,0,0},{0,30,0}});
-    hairpin.use_beacon=true;hairpin.manual_speed_world=1300.;
+    hairpin.use_beacon=true;
     NavigationFollower reversing;
     reversing.start(Mode::Manual,hairpin);
     hairpin.position={275,28,0};hairpin.sample_seconds=hairpin.path_sample_seconds=.2;
-    const auto before_hairpin=reversing.manual_leg(hairpin.position,100.,hairpin.manual_speed_world);
-    require(before_hairpin&&near(before_hairpin->second.x,300),"running toward a hairpin must still lead to its pivot");
+    const auto before_hairpin=reversing.manual_leg(hairpin.position,100.);
+    require(before_hairpin&&near(before_hairpin->second.x,300),"guidance toward a hairpin must lead to its pivot");
 }
 
 void directional_beacon() {
@@ -807,7 +807,7 @@ int main() {
         native_walking_basis();activation_endpoint_arrival();native_agent_and_speed_policy();capsule_speed_bound();manual_and_auto();corners_and_replanning();cancellation_guards();freshness_blocking_and_geometry();arrival_and_explicit_mode_switch();
         chatter_and_turns();manual_without_ground_proof();active_target_following();native_route_failure_feedback();target_read_failure_feedback();speech_output_priority();surface_following_corridor_and_progress();
         verified_capsule_routes();walking_path_around_a_town_building();nearby_target_does_not_require_a_route();capsule_route_renewal_keeps_the_turn();
-        slow_progress_into_a_narrow_interaction();reroute_from_live_position();directional_beacon();running_beacon_keeps_the_turn();rowing_around_obstacles();
+        slow_progress_into_a_narrow_interaction();reroute_from_live_position();directional_beacon();manual_beacon_tracks_live_position();rowing_around_obstacles();
         std::cout<<"Navigation follower checks passed\n";return 0;
     } catch(const std::exception& e) {std::cerr<<e.what()<<'\n';return 1;}
 }

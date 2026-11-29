@@ -56,6 +56,9 @@ inline std::optional<LiftLeg> wind_leg(int map,int quest,int phase,int area,Vec3
         [[fallthrough]];
     case 8:return LiftLeg{68,-1,0,{8000,41330,1992},"west crossing lift","to the summit elevator's landing"};
     case 4:
+        // Lift C's highest stop is an isolated treasure landing.
+        if(p.x>=13000&&p.x<=14200&&p.y>=36600&&p.y<=38700&&p.z>=5210&&p.z<=5500)
+            return LiftLeg{72,-1,2,{13600,37000,5201},"walkway elevator","back down from the treasure landing"};
         // The upper treasure balcony shares area 4 with the chamber path,
         // but a gap separates them. Its own lift is the way back down.
         if(p.x>=13200&&p.x<=14900&&p.y>=42190&&p.z<5050)

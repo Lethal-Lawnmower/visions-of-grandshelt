@@ -56,6 +56,8 @@ std::optional<ActivationBox> capture_ladder_bottom_box(resonance::unreal::UObjec
 bool is_town_ladder(resonance::unreal::UObject* actor);
 bool is_thunderclap_ladder(resonance::unreal::UObject* actor);
 bool is_mobliz_ladder(resonance::unreal::UObject* actor);
+bool is_wind_shrine_ladder(resonance::unreal::UObject* actor);
+bool wind_entrance_pickup_ready(resonance::unreal::UObject* pawn,resonance::unreal::UObject* actor);
 // These interactables need an approach to the live prompt box rather than the actor origin.
 bool requires_checked_interaction_box(resonance::unreal::UObject* actor);
 std::optional<bool> burning_castle_door_open(resonance::unreal::UObject* actor);

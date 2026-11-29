@@ -599,7 +599,6 @@ struct RouteBeaconOutput::Impl {
         constexpr auto buffer_timeout=650ms;
         std::uint64_t seen_generation{};
         std::optional<Clock::time_point> last_pulse;
-        double last_played_azimuth{};
         int last_reported_angle{},last_reported_spacing{};
         std::unique_lock lock(mutex);
         while(!quit) {
@@ -626,11 +625,7 @@ struct RouteBeaconOutput::Impl {
             }
             const auto sample=*current;
             const double azimuth=std::remainder(sample.cue.azimuth_degrees,360.);
-            const bool sharp_turn=last_pulse&&sample.mode==NavigationMode::Manual&&
-                std::abs(std::remainder(azimuth-last_played_azimuth,360.))>=60.;
-            const auto cadence=sample.mode==NavigationMode::Manual?route_beacon_interval_ms(sample.cue):
-                route_beacon_interval_ms(sample.cue.remaining_metres);
-            const int spacing=static_cast<int>(sharp_turn?std::min(cadence,300u):cadence);
+            const int spacing=static_cast<int>(route_beacon_interval_ms(sample.cue.remaining_metres));
             if(last_pulse) {
                 if(now-*last_pulse>=buffer_timeout&&player.busy())
                     throw std::runtime_error("WinMM beacon buffer did not finish");
@@ -651,13 +646,10 @@ struct RouteBeaconOutput::Impl {
                 const bool report=!last_pulse||std::abs(std::remainder(angle-last_reported_angle,360.))>=30||
                     std::abs(spacing-last_reported_spacing)>=100;
                 last_pulse=Clock::now();
-                last_played_azimuth=azimuth;
                 if(report) {
                     const auto mode=sample.mode==NavigationMode::Automatic?"automatic":"manual";
                     log(std::string("BEACON pulse mode=")+mode+" azimuth="+std::to_string(angle)+
-                        " interval_ms="+std::to_string(spacing)+" remaining_m="+std::to_string(sample.cue.remaining_metres)+
-                        " speed_mps="+std::to_string(sample.cue.speed_metres_per_second)+
-                        " waypoint_m="+std::to_string(sample.cue.metres_to_waypoint));
+                        " interval_ms="+std::to_string(spacing)+" remaining_m="+std::to_string(sample.cue.remaining_metres));
                     last_reported_angle=angle;
                     last_reported_spacing=spacing;
                 }

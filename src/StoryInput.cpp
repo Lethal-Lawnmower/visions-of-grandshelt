@@ -1365,12 +1365,14 @@ bool kolobos_ruins_story(StorySnapshot& story,UObject* pawn,UObject* world,int m
     story.unavailable_reason=tr("The next passage in Kolobos Ruins could not be verified here.");
     return true;
 }
-bool felicitas_grandport_story(StorySnapshot& story,UObject* pawn,UObject* world,int map,int quest,
+bool felicitas_exit_story(StorySnapshot& story,UObject* pawn,UObject* world,int map,int quest,
         std::span<const FilteredPoint> points) {
-    if(!grandport_from_felicitas(map,quest,story.main_progress,points))return false;
+    const bool to_ruins=kolobos_from_felicitas(map,quest,points);
+    if(!to_ruins&&!grandport_from_felicitas(map,quest,story.main_progress,points))return false;
     const auto manager=world_scoped(L"CPP_MapManager",world);
-    return !manager.ambiguous&&story_gate(story,pawn,world,manager.object,2,1000,30,"felicitas-grandport-exit",
-        "Exit to the world map","Leave Felicitas for Grandport Harbor.");
+    return !manager.ambiguous&&story_gate(story,pawn,world,manager.object,2,1000,30,
+        to_ruins?"felicitas-kolobos-exit":"felicitas-grandport-exit","Exit to the world map",
+        to_ruins?"Leave Felicitas for Kolobos Ruins.":"Leave Felicitas for Grandport Harbor.");
 }
 bool siren_tower_story(StorySnapshot& story,UObject* pawn,UObject* world,int map,int quest,
         std::span<const FilteredPoint> points) {
@@ -1651,6 +1653,18 @@ bool capture_chapter_two_legs(StorySnapshot& story,UObject* pawn,UObject* world,
     if(!area||!position)return false;
     const auto registry=registered_story_gimmicks(world);
     if(map!=3070)return mobliz_story_leg(story,pawn,world,manager.object,registry,map,main_id,*phase,*area,*position);
+    if(*area==7)
+        return story_gate(story,pawn,world,manager.object,2,3070,-1,"wind-pot-return",
+            "Passage back to the Wind Shrine walkway","Leave the side chamber to continue to the Wind Crystal.");
+    if(*area==2) {
+        auto* ladder=registered_gimmick(registry,world,42,L"/Script/mucha.CPP_MapGimmickLadder");
+        if(is_wind_shrine_ladder(ladder))
+            if(const auto point=story_ladder_approach(pawn,ladder,false)) {
+                story_step(story,"wind-side-ladder","Climb the ladder back to the walkway.");
+                story_step_actor(story,ladder,*point,"wind-side-ladder","Ladder back to the walkway");
+                return true;
+            }
+    }
     const auto leg=chapter_two::wind_leg(map,main_id,*phase,*area,*position);
     if(!leg)return false;
     return story_lift_leg(story,pawn,world,registry,*leg,"wind-"+std::to_string(leg->lift),
@@ -3080,7 +3094,7 @@ StorySnapshot capture_story_input(UObject* pawn) {
             if(burning_castle_story(result,pawn,world,*map,*main_id,*points))return result;
             if(kol_story(result,pawn,world,*map,*main_id,*points))return result;
             if(kolobos_ruins_story(result,pawn,world,*map,*main_id,*points))return result;
-            if(felicitas_grandport_story(result,pawn,world,*map,*main_id,*points))return result;
+            if(felicitas_exit_story(result,pawn,world,*map,*main_id,*points))return result;
             if(siren_tower_story(result,pawn,world,*map,*main_id,*points))return result;
             if(felicitas_road_story(result,pawn,world,*map,*main_id,*points))return result;
             if(capture_chapter_two_legs(result,pawn,world,*map,*main_id,*points))return result;
@@ -3353,8 +3367,16 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
             const bool retained=marker_id==selected_esper&&thunderclap_esper_marker(actor);
             if(!side_quest&&!edge&&!retained&&!marker_within_minimap_range(std::hypot(position->x-origin->x,position->y-origin->y),
                 *projection,*zoom,range_x,range_y))continue;
+            // The landmark's position places the map icon. The associated
+            // transition supplies the destination name and interaction area.
+            std::optional<StoryExitRoute> passage;
+            if(!side_quest&&*map==1000&&is(actor,L"/Script/mucha.CPP_MapLandmarkPoint")&&!thunderclap_esper_marker(actor)) {
+                passage=capture_story_exit_route(pawn,actor);
+                if(!passage||passage->event_only)continue;
+            }
             std::string label;
             if(side_quest)label=tracked_title;
+            else if(passage)label=passage->label;
             else if(kind&&*kind)label=tr(kind);
             else if(kind) {
                 if(type==1)label=field_npc_label(actor);
@@ -3364,11 +3386,11 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
             NativeMapMarker marker;
             marker.id=std::move(marker_id);
             marker.label=std::move(label);
-            marker.actor=actor;
-            marker.position=*position;
+            marker.actor=passage?passage->actor:actor;
+            marker.position=passage?passage->position:*position;
             marker.side_quest=side_quest;
-            marker.interactable=(units&&std::find(units->begin(),units->end(),actor)!=units->end())||
-                (gimmicks&&std::find(gimmicks->begin(),gimmicks->end(),actor)!=gimmicks->end());
+            marker.interactable=(units&&std::find(units->begin(),units->end(),marker.actor)!=units->end())||
+                (gimmicks&&std::find(gimmicks->begin(),gimmicks->end(),marker.actor)!=gimmicks->end());
             result.push_back(std::move(marker));
         }
     } catch(const std::exception& error) {

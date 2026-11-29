@@ -215,6 +215,9 @@ void wind_shrine_landing_steps() {
         wind_leg(3070,1002,2130,5,{9100,40200,1300})->lift==73&&
         wind_leg(3070,1002,2130,4,{10400,40200,5295})->lift==41,
         "the lower and west crossings lead to the summit lift, then to the chamber");
+    require(wind_leg(3070,1002,2130,4,{13331,37000,5311})->lift==72&&
+        wind_leg(3070,1002,2130,4,{13660,38200,5310})->floor==2,
+        "the top chest landing leads back to its own walkway elevator");
     require(wind_leg(3070,1002,2130,4,{14025,43400,4900})->lift==74,
         "the isolated treasure balcony returns down before going to the chamber");
     require(!wind_leg(3070,1002,2130,6,{200,0,110}),"the chamber approach has ended after the final lift");
@@ -1018,6 +1021,14 @@ void kolobos_handoff_uses_the_next_displayed_goal() {
         !grandport_from_felicitas(3040,1001,1205,goal)&&
         !grandport_from_felicitas(2040,1001,1205,waypoint),
         "the exit from Felicitas requires the current Grandport objective after the ruins");
+    constexpr std::array ruins_goal{FilteredPoint{0,0,3040,true,{1,1}}};
+    constexpr std::array ruins_waypoint{FilteredPoint{1,0,3040,true,{1,1}}};
+    require(kolobos_from_felicitas(2040,1001,ruins_goal)&&
+        !kolobos_from_felicitas(3040,1001,ruins_goal)&&
+        !kolobos_from_felicitas(2040,1002,ruins_goal)&&
+        !kolobos_from_felicitas(2040,1001,ruins_waypoint)&&
+        !kolobos_from_felicitas(2040,1001,goal),
+        "Kolobos Ruins needs the Felicitas exit only for the active main objective");
 }
 void thunderclap_crossing_uses_the_current_mountain_objective() {
     constexpr std::array mountain{FilteredPoint{0,0,3050,false,{}}};

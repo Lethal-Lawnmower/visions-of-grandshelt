@@ -894,10 +894,12 @@ std::vector<AreaTarget> scan(UObject* pawn,const std::string* only,const StorySp
     };
     auto add=[&](UObject* actor,std::string id,AreaKind kind,std::optional<bool> object_state,
             const EffectiveTransition* transition=nullptr,const town_interactions::Placement* town=nullptr) {
+        if(kind==AreaKind::FieldItem&&!wind_entrance_pickup_ready(pawn,actor))return;
         const auto& info=area_kind_info(kind);
         const auto category=town?town->category:info.category;
         const bool mountain_ladder=kind==AreaKind::Ladder&&is_thunderclap_ladder(actor);
-        const auto ladder=kind==AreaKind::Ladder&&(is_town_ladder(actor)||mountain_ladder||is_mobliz_ladder(actor));
+        const bool ladder=kind==AreaKind::Ladder&&
+            (is_town_ladder(actor)||mountain_ladder||is_mobliz_ladder(actor)||is_wind_shrine_ladder(actor));
         const auto end=ladder?capture_interaction_box(actor,pawn):std::nullopt;
         if(ladder&&!end)return;
         const auto position=end?std::optional{end->center}:navigation_position(actor);
@@ -1180,6 +1182,26 @@ std::vector<FieldProximityTarget> capture_field_proximity(UObject* pawn,const St
     return result;
 }
 std::optional<Vec3> tracked_actor_position(UObject* actor) {return navigation_position(actor);}
+bool wind_entrance_pickup_ready(UObject* pawn,UObject* actor) {
+    constexpr auto shard=L"/Game/Map/Dng/04Dir/04Dir_42/GD/Dng_04Dir_42_01_GD.Dng_04Dir_42_01_GD:"
+        L"PersistentLevel.BP_MapGimmick_FieldItem_Medal_C_1";
+    if(path(actor)!=shard||read<int>(actor,L"m_UniqueId",808)!=59)return true;
+    const auto origin=navigation_position(pawn);
+    if(!origin)return false;
+    // The lowered platform connects the two sides of the entrance hall.
+    // A player already past the platform can still reach the shard locally.
+    if(origin->x>=7430)return true;
+    constexpr auto elevator=L"/Game/Map/Dng/04Dir/04Dir_42/GD/Dng_04Dir_42_01_GD.Dng_04Dir_42_01_GD:"
+        L"PersistentLevel.BP_MapGimmick_Floor_Elevator_Interact2_001_C_0";
+    auto* lift=UObjectGlobals::StaticFindObject(elevator);
+    auto* world=actor_world(pawn);
+    if(!native_kind(lift,AreaKind::Elevator)||actor_world(lift)!=world||
+        read<int>(lift,L"m_UniqueId",808)!=71)return false;
+    const auto dock=navigation_position(lift);
+    return dock&&std::hypot(dock->x-7201.715,dock->y-37000.)<50.&&std::abs(dock->z-802.287)<45.&&
+        interactive_prop(lift,world,AreaKind::Elevator).state==Availability::Available;
+}
+
 std::optional<ActivationBox> capture_activation_box(UObject* actor) {
     if(!live(actor))return {};
     if(auto* conveyor=factory_conveyor_volume(actor))return queryable_interaction_box(actor,conveyor);
@@ -1464,6 +1486,12 @@ bool is_mobliz_ladder(UObject* actor) {
             L"PersistentLevel.BP_MapGimmick_Object_Ladderwood02_C_0";
 }
 
+bool is_wind_shrine_ladder(UObject* actor) {
+    return native_kind(actor,AreaKind::Ladder)&&read<int>(actor,L"m_UniqueId",808)==42&&
+        path(actor)==L"/Game/Map/Dng/04Dir/04Dir_42/GD/Dng_04Dir_42_01_GD.Dng_04Dir_42_01_GD:"
+            L"PersistentLevel.BP_MapGimmick_Object_Ladderwood_C_1";
+}
+
 std::optional<ActivationBox> capture_interaction_box(UObject* actor,UObject* pawn) {
     const auto player_overlap=[&](UObject* component)->std::optional<ActivationBox> {
         if(!component||actor_world(actor)!=actor_world(pawn))return {};
@@ -1486,7 +1514,8 @@ std::optional<ActivationBox> capture_interaction_box(UObject* actor,UObject* paw
         const auto end=mysidia_warp_end(actor,pawn);
         return end?std::optional{end->box}:std::nullopt;
     }
-    if((is_town_ladder(actor)||is_thunderclap_ladder(actor)||is_mobliz_ladder(actor))&&actor_world(actor)==actor_world(pawn)&&
+    if((is_town_ladder(actor)||is_thunderclap_ladder(actor)||is_mobliz_ladder(actor)||is_wind_shrine_ladder(actor))&&
+       actor_world(actor)==actor_world(pawn)&&
        byte_call(actor,L"GetGimmickCondition")==0) {
         const auto origin=navigation_position(pawn);
         auto* low=object_value(actor,L"m_pBottomBoxComponent",1000);
@@ -1495,7 +1524,22 @@ std::optional<ActivationBox> capture_interaction_box(UObject* actor,UObject* paw
         const auto top=owned_navigation_box(actor,high,0.,true);
         if(!origin||!bottom||!top||top->center.z<=bottom->center.z)return {};
         const bool upper=std::abs(top->center.z-origin->z)<std::abs(bottom->center.z-origin->z);
-        return interaction_box_enabled(actor,upper?high:low)==true?(upper?top:bottom):std::nullopt;
+        if(interaction_box_enabled(actor,upper?high:low)!=true)return {};
+        if(upper&&is_wind_shrine_ladder(actor)) {
+            // The overlap box is on the drop. Use the native standing point
+            // on the walkway, where the player can start the climb down.
+            auto* landing=object_value(actor,L"m_TopLandingPoint",984);
+            Getter owner(landing,L"GetOwner",8,0,8);
+            if(!owner||path(owner.function())!=L"/Script/Engine.ActorComponent:GetOwner"||
+               owner.call<UObject*>(landing)!=actor)return {};
+            const auto point=box_vector(landing,L"K2_GetComponentLocation",
+                L"/Script/Engine.SceneComponent:K2_GetComponentLocation");
+            if(!point||!std::isfinite(point->z)||
+               !(std::hypot(point->x-top->center.x,point->y-top->center.y)<=250.)||
+               std::abs(point->z-top->center.z)>120.)return {};
+            return ActivationBox{*point,{40.,40.,60.},0.};
+        }
+        return upper?top:bottom;
     }
     if(thunderclap_rope_label(actor)) {
         auto* ladder=blueprint_object_value(actor,L"m_Ladder",1192);
@@ -1539,7 +1583,7 @@ std::optional<ActivationBox> capture_interaction_box(UObject* actor,UObject* paw
 }
 bool requires_checked_interaction_box(UObject* actor) {
     return town_interaction(actor)||mysidia_warp(actor)||is_town_ladder(actor)||research_lab_warp(actor)||research_lab_rope(actor)||
-        is_thunderclap_ladder(actor)||thunderclap_rope_label(actor)||is_mobliz_ladder(actor)||
+        is_thunderclap_ladder(actor)||thunderclap_rope_label(actor)||is_mobliz_ladder(actor)||is_wind_shrine_ladder(actor)||
         research_lab_pickup_or_console(actor)||
         native_kind(actor,AreaKind::TreasureChest)||
         native_kind(actor,AreaKind::Door)||native_kind(actor,AreaKind::ElevatorCall)||native_kind(actor,AreaKind::Elevator)||

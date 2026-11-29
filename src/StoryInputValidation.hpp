@@ -134,6 +134,11 @@ inline bool grandport_from_felicitas(int map,int quest,std::optional<int> progre
         return point.role==0&&point.map_kind==0&&point.map_id==2030;
     });
 }
+inline bool kolobos_from_felicitas(int map,int quest,std::span<const FilteredPoint> points) {
+    return map==2040&&quest==1001&&std::any_of(points.begin(),points.end(),[](const auto& point) {
+        return point.role==0&&point.map_kind==0&&point.map_id==3040;
+    });
+}
 enum class SirenStoryLeg { EntranceDoor, Ascent, SummitReturn, ReturnSavePoint, WorldExit };
 inline bool siren_story_objective(int map,int quest,std::optional<int> progress,
         std::span<const FilteredPoint> points) {
