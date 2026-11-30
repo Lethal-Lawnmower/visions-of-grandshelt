@@ -25,6 +25,8 @@ Use the game's interaction button when Story guides you to a door, switch or per
 
 The mod follows the game's Text Language setting. French, German, Spanish (Spain), Japanese, Korean, Simplified Chinese and Traditional Chinese use the screen reader for displayed subtitles and audio descriptions. English audio descriptions use recordings.
 
+In 0.2.82, Side Quests and the beacon keep the game's visible tracked pin when you return from battle. Moving through menus replaces the previous announcement, empty ability slots read their number and status, and reachable Vision Crystals appear in Objects. [0.2.82 beta notes](docs/release-notes-0.2.82.md)
+
 In 0.2.80, navigation target browsing has shorter stalls near the rooftop save point in Mobliz Shipyard. Route checks resume between frames and reuse verified walking segments. [0.2.80 beta notes](docs/release-notes-0.2.80.md)
 
 In 0.2.79, you can browse navigation targets and use the beacon with the Deluxe Magitek Armor chocobo appearance. World-map landmarks use named entrances, Story guides you from Felicitas to Kolobos Ruins and through the Wind Shrine, and the beacon's pace follows distance to the target. [0.2.79 beta notes](docs/release-notes-0.2.79.md)
