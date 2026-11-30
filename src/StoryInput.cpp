@@ -1642,6 +1642,16 @@ bool capture_chapter_two_legs(StorySnapshot& story,UObject* pawn,UObject* world,
         story.unavailable_reason=tr("The passage across Mt. Thunderclap could not be verified here.");
         return true;
     }
+    if(map==2050&&main_id==1002&&story.main_progress==2050&&
+       std::any_of(points.begin(),points.end(),[](const auto& point) {
+           return point.role==0&&point.map_kind==0&&point.map_id==2050&&point.object_target&&point.object==ObjectKey{1,2};
+       })) {
+        if(const auto position=getter<Vec3>(pawn,L"K2_GetActorLocation"))
+            if(const auto lift=chapter_two::forge_entrance_lift(*position)) {
+                const auto registry=registered_story_gimmicks(world);
+                return story_lift_leg(story,pawn,world,registry,*lift,"forge-entrance-lift",chapter_two::forge_at_lower_dock);
+            }
+    }
     if(main_id!=1002||(map!=3070&&map!=3060&&map!=3061)||std::none_of(points.begin(),points.end(),[&](const auto& point) {
         return point.role==0&&point.map_kind==0&&point.map_id==(map==3070?3070:3060)&&!point.object_target;
     }))return false;

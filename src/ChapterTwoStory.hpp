@@ -26,6 +26,14 @@ inline bool near_dock(Vec3 platform,Vec3 landing) {
     return std::hypot(platform.x-landing.x,platform.y-landing.y)<=120&&
         std::abs(platform.z-landing.z)<=90;
 }
+// Town_04Dir_20_01_GD lift 7 joins two separate walking levels.
+inline std::optional<LiftLeg> forge_entrance_lift(Vec3 player) {
+    if(!std::isfinite(player.x)||!std::isfinite(player.y)||!std::isfinite(player.z)||player.z<=-1000.)return {};
+    return LiftLeg{7,-1,0,{4000.,-800.,-415.},"Dwarven Forge lift","down to the main floor"};
+}
+inline bool forge_at_lower_dock(int,Vec3 platform) {
+    return near_dock(platform,{4000.,-800.,-2017.});
+}
 inline bool wind_at_other_dock(int lift,Vec3 p) {
     switch(lift) {
     case 71:return near_dock(p,{7202,37000,2802});

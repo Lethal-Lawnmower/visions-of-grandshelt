@@ -191,6 +191,18 @@ void factory_story_follows_the_native_conveyor_landings() {
     require(ramp&&ramp->id==13,"the raised platform keeps the same conveyor target while climbing");
     require(!factory_conveyor_leg({1856,16250,1300},false),"walkways on another floor do not share conveyor targets");
 }
+void forge_story_changes_after_the_lift_ride() {
+    using namespace chapter_two;
+    const auto lift=forge_entrance_lift({580.,0.,95.15});
+    const auto ramp=forge_entrance_lift({3014.,-1456.,1.});
+    require(lift&&ramp&&lift->lift==7&&ramp->lift==7&&lift->call<0,
+        "the Forge entrance and catwalk direct Story to the native lift");
+    require(forge_at_lower_dock(7,{4000.,-800.,-2017.})&&
+        lift_step(*lift,{true,true,false,false,false})==LiftStep::Unavailable,
+        "a lift at the lower dock cannot be boarded from the entrance");
+    require(!forge_entrance_lift({4289.,-550.,-1910.})&&!forge_entrance_lift({6920.,-810.,-1894.}),
+        "after the descent, Story uses the lower walking route");
+}
 void wind_shrine_landing_steps() {
     using namespace chapter_two;
     require(!wind_leg(3060,1002,2130,0,{100,37000,100})&&
@@ -1064,7 +1076,7 @@ void siren_story_follows_the_door_ascent_and_return() {
 }
 int main() {
     int failures=0;
-    const std::array<std::pair<const char*,void(*)()>,48> tests{{
+    const std::array<std::pair<const char*,void(*)()>,49> tests{{
         {"siren_story_follows_the_door_ascent_and_return",siren_story_follows_the_door_ascent_and_return},
         {"thunderclap_crossing_uses_the_current_mountain_objective",thunderclap_crossing_uses_the_current_mountain_objective},
         {"kolobos_story_follows_the_current_room_and_bridge_state",kolobos_story_follows_the_current_room_and_bridge_state},
@@ -1079,6 +1091,7 @@ int main() {
         {"dungeon_story_routes_to_the_current_side_of_the_key_gate",dungeon_story_routes_to_the_current_side_of_the_key_gate},
         {"factory_story_follows_the_native_conveyor_landings",factory_story_follows_the_native_conveyor_landings},
         {"captain_story_stays_forward_along_the_hall",captain_story_stays_forward_along_the_hall},
+        {"forge_story_changes_after_the_lift_ride",forge_story_changes_after_the_lift_ride},
         {"wind_shrine_landing_steps",wind_shrine_landing_steps},
         {"mobliz_escape_steps",mobliz_escape_steps},
         {"cave_story_tracks_the_current_bank",cave_story_tracks_the_current_bank},
