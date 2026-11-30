@@ -1233,14 +1233,28 @@ UObject* actor_world(UObject* actor) {
     auto* world=object(level,L"OwningWorld");
     return valid(world)&&is(world,L"/Script/Engine.World")?world:nullptr;
 }
+constexpr auto field_layout_class=L"/Game/UI/Field/Widget/WBP_FieldLayout.WBP_FieldLayout_C";
+constexpr auto overall_layout_class=L"/Game/UI/WBP_OverAllLayout.WBP_OverAllLayout_C";
+bool navigation_field_surface(UObject* top) {
+    if(is(top,field_layout_class)||is(top,overall_layout_class))return true;
+    // The sequencer can remain mounted after field input returns.
+    return is(top,L"/Game/UI/Battle/Widget/WBP_BattleSequencerLay.WBP_BattleSequencerLay_C")&&
+        is(top,L"/Script/mucha.CPP_WBP_BattleSequencer")&&!boolean(top,L"bCanReceiveInput",true);
+}
 std::vector<NativeMapMarker> presented_map_markers(UObject* pawn,std::string_view only_id,std::string_view selected_esper) {
     auto* world=actor_world(pawn);
     auto* instance=object(world,L"OwningGameInstance");
     auto* controller=object(pawn,L"Controller");
     if(!world||!instance||!is(controller,L"/Script/Engine.PlayerController")||!get_bool(controller,L"IsLocalPlayerController")||
        get_object(controller,L"K2_GetPawn")!=pawn)return {};
-    auto* field=top_widget();
-    if(!is(field,L"/Game/UI/Field/Widget/WBP_FieldLayout.WBP_FieldLayout_C"))return {};
+    auto* top=top_widget();
+    if(!navigation_field_surface(top))return {};
+    auto* field=top;
+    if(!is(field,field_layout_class)) {
+        // The field HUD remains active in the game layer beneath a passive sequencer.
+        field=active_layout_layer(instance,L"UI.Layer.Game");
+    }
+    if(!is(field,field_layout_class))return {};
     constexpr auto minimap_widget=L"/Game/UI/Field/MiniMap/Widget/WBP_MiniMap.WBP_MiniMap_C";
     UObject* model=nullptr;
     for(auto* widget:find(L"WBP_MiniMap_C")) {
@@ -6338,15 +6352,6 @@ bool native_rowing(UObject* pawn) {
 bool native_airship(UObject* pawn) {
     return is(pawn,L"/Script/mucha.CPP_MapUnit_AirShip")&&read<unsigned char>(pawn,L"m_MapMovementMethod")==2&&
         path(actor_world(pawn))==L"/Game/Map/Wld/Wld_PL.Wld_PL";
-}
-bool navigation_field_surface(UObject* top) {
-    if(is(top,L"/Game/UI/Field/Widget/WBP_FieldLayout.WBP_FieldLayout_C")||
-       is(top,L"/Game/UI/WBP_OverAllLayout.WBP_OverAllLayout_C"))return true;
-    // The shipped sequencer layout has bCanReceiveInput=false and can remain
-    // on the layer after battle. It is not itself an open menu. Require the
-    // live reflected policy too; unknown or changed policy remains blocking.
-    return is(top,L"/Game/UI/Battle/Widget/WBP_BattleSequencerLay.WBP_BattleSequencerLay_C")&&
-        is(top,L"/Script/mucha.CPP_WBP_BattleSequencer")&&!boolean(top,L"bCanReceiveInput",true);
 }
 UObject* navigation_blocking_widget() {
     auto* top=top_widget();if(!top)return nullptr;
