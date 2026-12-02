@@ -49,9 +49,17 @@ std::wstring printed(FName value) {
 
 FName* find_name(FName* result, const wchar_t* text, int) {
     ++native_finds;
+    // Like the game, store the number of "Base_N" even when Base is not in the pool.
+    std::wstring base(text);
     *result = {};
+    const auto split = base.find_last_of(L'_');
+    if (split != std::wstring::npos && split + 1 < base.size() &&
+        base.find_first_not_of(L"0123456789", split + 1) == std::wstring::npos) {
+        result->Number = static_cast<std::uint32_t>(std::stoul(base.substr(split + 1))) + 1;
+        base.resize(split);
+    }
     for (std::size_t i = 1; i < pool.size(); ++i) {
-        if (_wcsicmp(pool[i].c_str(), text) == 0) result->ComparisonIndex = static_cast<std::uint32_t>(i);
+        if (_wcsicmp(pool[i].c_str(), base.c_str()) == 0) result->ComparisonIndex = static_cast<std::uint32_t>(i);
     }
     return result;
 }
@@ -184,6 +192,11 @@ int main() {
     same_path(numbered, "numbered Blueprint class path");
     same_path(open, "function path uses a colon");
     same_path(nested, "four-deep path is rebuilt but still exact");
+    auto& other_package = add(name(L"/Game/BP/Other"), &package_type, nullptr);
+    auto& other_door = add(name(L"Door_C"), &meta, &other_package);
+    auto& other_open = add(name(L"Open"), &function_type, &other_door);
+    auto& other_nested = add(name(L"Inner"), &meta, &other_open);
+    same_path(other_nested, "four-deep paths with the same inner names stay distinct");
     check(type_path(door.type()) == L"/Game/BP/Door.Door_C", "expected Blueprint class text");
     check(type_path(open.type()) == L"/Game/BP/Door.Door_C:Open", "expected function text");
     check(&type_path(door.type()) == &type_path(door.type()), "second lookup reuses the text");
@@ -219,6 +232,24 @@ int main() {
     check(FName(L"Late", FNAME_Find) == late && native_finds == finds, "known name is not searched again");
     check(FName(L"late", FNAME_Find) == late, "names ignore case, as in the game");
     check(late.ToString() == L"Late", "name text");
+
+    // The same for a numbered object that is looked up before its level has loaded.
+    table.count = object_count;
+    const auto* sign_path = L"/Game/BP/Door.Sign_C_8";
+    check(FName(L"Sign_C_8", FNAME_Find).ComparisonIndex == 0 &&
+        !UObjectGlobals::StaticFindObject(sign_path), "numbered object is not loaded yet");
+    auto& sign = add(name(L"Sign_C", 9), &door, &game);
+    table.count = object_count;
+    check(FName(L"Sign_C_8", FNAME_Find) == name(L"Sign_C", 9) &&
+        UObjectGlobals::StaticFindObject(sign_path) == sign.view(), "find a numbered object once it has loaded");
+
+    // Property addresses.
+    Object field;
+    field.at<int>(0x44) = 24;
+    auto* property = reinterpret_cast<FProperty*>(field.data.data());
+    check(sign.view()->GetValuePtr(property) == sign.data.data() + 24, "property address");
+    field.at<int>(0x44) = -1;
+    check(!sign.view()->GetValuePtr(property) && !sign.view()->GetValuePtr(nullptr), "reject an unusable property");
     const auto conversions = native_conversions;
     check(late.ToString() == L"Late" && native_conversions == conversions, "name text is converted once");
 
@@ -229,11 +260,16 @@ int main() {
         check(many.ToString() == L"Late_" + std::to_wstring(i), "name text past the cache limit");
     }
     same_path(door, "path after the name cache was emptied");
+    for (int i = 0; i < 9000; ++i) {
+        const auto text = L"Late_" + std::to_wstring(i);
+        check(FName(text.c_str(), FNAME_Find).Number == static_cast<std::uint32_t>(i + 1), "name past the cache limit");
+    }
+    check(FName(L"Late", FNAME_Find) == late, "name after the lookup cache was emptied");
 
     // Object searches: subclasses, dead objects, order, and changes between frames.
-    std::vector<UObject*> doors, actors;
+    std::vector<UObject*> doors{sign.view()}, actors{sign.view()};
     for (int i = 0; i < 40; ++i) {
-        auto& instance = add(name(L"Instance", i + 1), i % 2 ? &door : i % 4 ? &numbered : &actor, &plain_root);
+        auto& instance = add(name(L"Instance", static_cast<std::uint32_t>(i + 1)), i % 2 ? &door : i % 4 ? &numbered : &actor, &plain_root);
         if (i == 7) items[instance.at<int>(0xc)].flags = 0x20000000;
         else {
             actors.push_back(instance.view());

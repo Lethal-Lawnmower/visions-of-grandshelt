@@ -349,7 +349,8 @@ FName::FName(const wchar_t* name, EFindName mode) {
     }
     find(this, name, mode);
     // A missing name may be registered later, so only cache names that exist.
-    if (*this == FName{}) return;
+    // Number is set even for a missing "Base_N"; only the index tells them apart.
+    if (!ComparisonIndex) return;
     if (cache.size() >= 8192) cache.clear();
     cache.emplace(text, *this);
 }
@@ -381,17 +382,25 @@ const std::wstring& type_path(const UStruct* type) {
     auto* object = const_cast<UStruct*>(type);
     if (!object || !object->GetClassPrivate()) return uncached = {};
     std::array<UObject*, 3> outers{};
+    std::array<FName, 3> names{};
     TypePathKey key;
     for (UObject* outer = object; outer; outer = outer->GetOuterPrivate()) {
         if (key.depth == outers.size()) return uncached = object_path(object);
         outers[key.depth] = outer;
-        key.names[key.depth++] = name_key(outer->GetNamePrivate());
+        names[key.depth] = outer->GetNamePrivate();
+        key.names[key.depth] = name_key(names[key.depth]);
+        ++key.depth;
     }
     // object_path writes a colon only before the innermost of three names.
     key.subobject = key.depth == 3 && !class_is(outers[1], cast_package) && class_is(outers[2], cast_package);
     if (const auto found = cache.find(key); found != cache.end()) return found->second;
 
-    auto path = object_path(object);
+    // Build the text from the key itself, so that the two always agree.
+    std::wstring path;
+    for (auto i = key.depth; i--;) {
+        if (!path.empty()) path.push_back(i == 0 && key.subobject ? L':' : L'.');
+        path += name_text(names[i]);
+    }
     if (path.empty()) return uncached = {};
     if (cache.size() >= 32768) cache.clear();
     return cache.emplace(key, std::move(path)).first->second;
