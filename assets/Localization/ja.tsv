@@ -1391,3 +1391,9 @@ Vision Crystal	ビジョンクリスタル
 Empty	空き
 Dwarven Forge lift	ドワーフ工房の昇降機
 down to the main floor	工房のメインフロアまで
+Reset Battle Descriptions	バトルの音声ガイドをリセット
+Press Confirm	決定を押してください
+Available after loading or saving the game.	ゲームをロードまたはセーブすると利用できます。
+Battle descriptions reset for this save.	このセーブデータのバトル音声ガイドをリセットしました。
+Could not reset battle descriptions.	バトルの音声ガイドをリセットできませんでした。
+Press Confirm again to reset battle descriptions for this save.	もう一度決定を押すと、このセーブデータのバトル音声ガイドをリセットします。

@@ -46,6 +46,22 @@ void rowing_around_obstacles() {
     auto narrow=pool;narrow.water.max_y=180;
     require(rowing_path(start,goal,narrow,clear).empty(),"a disconnected landing must not get a shortcut");
     require(rowing_path({-40,80,12},goal,pool,clear).empty(),"the route cannot start outside this pool");
+    using enum StoryCrossing;
+    const auto shrine_entry=raft_exits(3110,{750,43514,70});
+    const auto shrine_middle=raft_exits(3110,{-200,51450,55});
+    const auto shrine_right=raft_exits(3110,{-200,52100,50});
+    require(shrine_entry.size()==4&&shrine_entry[1]==ShrineMiddlePassage&&shrine_entry[2]==ShrineRightPassage&&
+        crossing(ShrineMiddlePassage)->entry==8&&crossing(ShrineRightPassage)->entry==9,
+        "both optional Water Shrine channels are named from the first raft room");
+    require(shrine_middle.size()==2&&shrine_middle.front()==ShrineMiddleLanding&&
+        shrine_right.size()==2&&shrine_right.front()==ShrineRightLanding,
+        "the chest landing and return channel stay on the current branch");
+    const auto cave_side=raft_exits(3080,{-220,67645,80});
+    const auto cave_main=raft_exits(3080,{-220,69310,100});
+    require(cave_side.size()==2&&cave_side[0]==CaveSideChestDock&&cave_side[1]==CaveHiddenReturn&&
+        cave_main.size()==3&&cave_main[0]==CaveUpperPassage&&cave_main[1]==CaveLastChestDock&&
+        raft_exits(3110,{-220,67645,80}).empty(),
+        "the isolated Cave of Waters side chamber cannot select the main pool's exits");
 }
 void native_walking_basis() {
     WalkingBasisFlags flags{false,false,false,false};

@@ -1,10 +1,54 @@
 #include "resonance/Descriptions.hpp"
+#include "resonance/DescriptionHistory.hpp"
+#include <chrono>
+#include <filesystem>
 #include <iostream>
 #include <stdexcept>
 #include <string_view>
 using namespace resonance;
 namespace {
 void need(bool value,const char* message){if(!value)throw std::runtime_error(message);}
+void battle_reset_preserves_other_saves_and_area_history() {
+    const auto nonce = std::chrono::steady_clock::now().time_since_epoch().count();
+    const auto directory = std::filesystem::temp_directory_path() /
+        ("vog-description-history-" + std::to_string(nonce));
+    struct HistoryFixture {
+        std::filesystem::path directory;
+        ~HistoryFixture() {
+            std::error_code error;
+            std::filesystem::remove(directory / "save-1.txt", error);
+            std::filesystem::remove(directory / "save-2.txt", error);
+            std::filesystem::remove(directory, error);
+        }
+    } fixture{directory};
+
+    DescriptionHistory history(directory);
+    history.select_save("save-1");
+    need(history.allow_run("battle:vision","first cast"), "the first cast must be eligible");
+    for (const auto* scene : {"battle:vision", "battle:esper", "battle:limit", "area:kol"})
+        need(history.remember(scene), "descriptions must be recorded for the current save");
+    need(history.allow_run("battle:vision","first cast"),
+        "the recording must be allowed to finish all cues in its first cast");
+    need(!history.allow_run("battle:vision","second cast"), "a repeat cast must stay quiet");
+    history.select_save("save-2");
+    need(!history.heard("battle:vision") && history.remember("battle:vision"),
+        "a second save must get its own first use");
+    need(!history.reset_battle("save-1"), "a stale confirmation cannot reset another save");
+    history.select_save("save-1");
+    need(!history.allow_run("battle:esper","repeat summon") && history.reset_battle("save-1"),
+        "returning to a saved game must restore its history and permit its reset");
+    need(!history.allow_run("battle:esper","repeat summon") &&
+        history.allow_run("battle:esper","next summon"),
+        "a reset must take effect on the next cast");
+
+    DescriptionHistory reopened(directory);
+    reopened.select_save("save-1");
+    need(reopened.heard("area:kol"), "reset must preserve area arrivals");
+    for (const auto* scene : {"battle:vision", "battle:esper", "battle:limit"})
+        need(!reopened.heard(scene), "battle cues must be eligible again after restarting");
+    reopened.select_save("save-2");
+    need(reopened.heard("battle:vision"), "the second save's battle history must remain intact");
+}
 bool has(const DescriptionDecision& d,NarrationActionKind kind){for(const auto& a:d.actions)if(a.kind==kind)return true;return false;}
 DescriptionFrame frame(){
     DescriptionFrame f;
@@ -419,7 +463,8 @@ int main(int argc,char** argv){
         {"failure_never_crosses_a_native_run",failure_never_crosses_a_native_run},
         {"failure_requires_the_current_native_caption",failure_requires_the_current_native_caption},
         {"failure_foreground_menu_and_end_guards",failure_foreground_menu_and_end_guards},
-        {"mixed_timing_tables_are_rejected",mixed_timing_tables_are_rejected}
+        {"mixed_timing_tables_are_rejected",mixed_timing_tables_are_rejected},
+        {"battle_reset_preserves_other_saves_and_area_history",battle_reset_preserves_other_saves_and_area_history}
     };
     unsigned failed=0,ran=0;
     for(const auto& test:tests){

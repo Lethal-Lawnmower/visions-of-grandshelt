@@ -329,6 +329,18 @@ void olderion_return_routes_follow_the_current_side() {
 }
 void water_shrine_routes_follow_water_and_landings() {
     using namespace chapter_three;
+    const auto* middle=water_shrine_exit_label(5,3110,8);
+    const auto* right=water_shrine_exit_label(6,3110,9);
+    require(middle&&std::string_view(middle)=="Middle channel to the second boat room"&&
+        right&&std::string_view(right)=="Right channel to the second boat room"&&
+        !water_shrine_exit_label(5,3110,9)&&!water_shrine_exit_label(6,1000,9),
+        "the shrine describes each boat passage only for its active entry point");
+    const auto* entrance=exit_label(3080,0,3080,1);
+    const auto* side=exit_label(3080,7,3080,10004);
+    require(entrance&&std::string_view(entrance)=="Passage from the entrance to the first pool"&&
+        side&&std::string_view(side)=="Passage to the third pool side chamber"&&
+        !exit_label(3080,7,3080,10002),
+        "the cave labels the current local passage and keeps the separate raft pool distinct");
     require(shrine_hall_water(45)==HallWater::High&&shrine_hall_water(-1655)==HallWater::FirstDrop&&
         shrine_hall_water(-1885)==HallWater::SecondDrop&&shrine_hall_water(-6485)==HallWater::Drained&&
         shrine_hall_water(-2100)==HallWater::Unknown&&shrine_hall_water(-6455)==HallWater::Unknown,

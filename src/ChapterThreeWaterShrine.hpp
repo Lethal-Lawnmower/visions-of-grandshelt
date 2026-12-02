@@ -37,6 +37,36 @@ inline bool shrine_hall_lowered(HallWater water) {
     return water==HallWater::FirstDrop||water==HallWater::SecondDrop||water==HallWater::Drained;
 }
 
+inline const char* water_shrine_exit_label(int id,int destination,int point) {
+    if(id==1&&destination==1000&&point==3111)return "Water Shrine exit to the world map";
+    if(destination!=3110)return nullptr;
+    struct Passage {int id,point;const char* label;};
+    // Destinations are the active native entry points on the two sides of the shrine.
+    static constexpr Passage passages[]{
+        {0,10,"Left return channel to the first boat room"},
+        {2,14,"Passage from the crate room to the central walkway"},
+        {3,7,"Left channel to the seal bank"},
+        {4,16,"Passage from the seal basin to the central walkway"},
+        {5,8,"Middle channel to the second boat room"},
+        {6,9,"Right channel to the second boat room"},
+        {7,18,"Passage from the lower hall to the west platform of the seal basin"},
+        {8,2,"Passage to the entrance hall"},
+        {9,1,"Passage to the central hall"},
+        {10,6,"Passage from the boat room to the central hall"},
+        {11,13,"Passage to the crate room"},
+        {12,11,"Middle return channel to the first boat room"},
+        {13,12,"Right return channel to the first boat room"},
+        {14,17,"Passage from the west platform to the lower hall"},
+        {15,5,"Passage to the first boat room"},
+        {16,15,"North arch to the seal basin"},
+        {17,19,"Arch to the Water Crystal chamber"},
+        {18,20,"Passage back to the lower save point"}
+    };
+    for(const auto& passage:passages)
+        if(passage.id==id&&passage.point==point)return passage.label;
+    return nullptr;
+}
+
 inline bool shrine_crate_far_bank(Vec3 position) {
     return position.y>=60812&&position.z>=45&&position.z<=365;
 }

@@ -29,7 +29,10 @@ enum class StoryCrossing {
     CaveFarBank, CaveNextPool, CaveUpperPassage, CaveHiddenReturn,
     ShrinePedestalPassage, ShrinePedestalLanding, ShrineReturnPassage,
     ShrineSecondChannelReturn, ShrineThirdChannelReturn, ShrineHomeLanding,
-    ShrineTowerLanding, ShrineWestLanding
+    ShrineTowerLanding, ShrineWestLanding,
+    ShrineMiddlePassage, ShrineRightPassage, ShrineMiddleLanding, ShrineRightLanding,
+    CaveFirstDock, CaveFirstChestDock, CavePocketDock, CaveSecondDock, CaveSecondChestDock,
+    CaveSidePool, CaveSideChestDock, CaveLastChestDock, CaveLastReturn
 };
 struct StoryFlightDestination {
     Vec3 position;

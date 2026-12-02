@@ -324,6 +324,8 @@ bool AccessibilityMenu::before_event(UObject* object, UFunction* fn, void* param
         // The MVVM can repopulate the widget. Revalidate the actual rows
         // before accepting another action.
         request_ = Action::None;
+        armed_reset_save_.clear();
+        battle_reset_result_.reset();
         snapshot_.reset();
         return false;
     }
@@ -349,6 +351,8 @@ bool AccessibilityMenu::before_event(UObject* object, UFunction* fn, void* param
     const auto* owner = name == toggle ? system_manager : manager;
     if (!is(object, owner) || !action_shape(fn) || system_layout_for(root_) != layout_) return false;
     if (name != direction) {
+        armed_reset_save_.clear();
+        battle_reset_result_.reset();
         request_ = Action::Back;
         return true;
     }
@@ -356,7 +360,14 @@ bool AccessibilityMenu::before_event(UObject* object, UFunction* fn, void* param
     std::memcpy(axes.data(), params, sizeof(axes));
     // The shipped input manager chooses the dominant axis. Let Up and Down
     // change native focus while the mod handles the horizontal value changes.
-    if (!std::isfinite(axes[0]) || !std::isfinite(axes[1]) || std::abs(axes[0]) <= std::abs(axes[1])) return false;
+    if (!std::isfinite(axes[0]) || !std::isfinite(axes[1])) return false;
+    if (std::abs(axes[0]) <= std::abs(axes[1])) {
+        if (std::abs(axes[1]) > .01) {
+            armed_reset_save_.clear();
+            battle_reset_result_.reset();
+        }
+        return false;
+    }
     if (request_ != Action::Back) {
         request_ = axes[0] > 0 ? Action::Increase : Action::Decrease;
         request_index_ = focus(menu_);
@@ -364,7 +375,8 @@ bool AccessibilityMenu::before_event(UObject* object, UFunction* fn, void* param
     return true;
 }
 
-void AccessibilityMenu::tick(UObject* active, AudioSettings& settings) {
+void AccessibilityMenu::tick(UObject* active, AudioSettings& settings, std::string_view save,
+                             const std::function<bool(std::string_view)>& reset_battle_descriptions) {
     snapshot_.reset();
     auto* layout = system_layout_for(active);
     if (active != root_ || layout != layout_) {
@@ -372,6 +384,8 @@ void AccessibilityMenu::tick(UObject* active, AudioSettings& settings) {
         layout_ = layout;
         widget_ = menu_ = title_ = entry_ = nullptr;
         request_ = Action::None;
+        armed_reset_save_.clear();
+        battle_reset_result_.reset();
         open_ = false;
         title_changed_ = rebuild_failed_ = false;
         unavailable_logged_ = added_logged_ = false;
@@ -431,7 +445,11 @@ void AccessibilityMenu::tick(UObject* active, AudioSettings& settings) {
         return true;
     };
     const auto request = std::exchange(request_, Action::None);
-    if (open_ && !matches(list, page)) open_ = false;
+    if (open_ && !matches(list, page)) {
+        open_ = false;
+        armed_reset_save_.clear();
+        battle_reset_result_.reset();
+    }
     if (open_ && request == Action::Back) {
         if (rebuild_system()) {
             set_focus(menu_, entry_index, list);
@@ -492,8 +510,27 @@ void AccessibilityMenu::tick(UObject* active, AudioSettings& settings) {
             show_setting(list[request_index_], changed, request_index_)) settings = changed;
     }
     const auto index = focus(menu_);
+    const bool reset_selected = index == battle_reset_index;
+    const auto reset_action = request_index_ == index ? request : Action::None;
+    if (!reset_selected || reset_action == Action::Confirm) battle_reset_result_.reset();
+    if (confirm_battle_reset(armed_reset_save_, reset_selected, save, reset_action))
+        battle_reset_result_ = reset_battle_descriptions && reset_battle_descriptions(save);
+
+    auto reset_value = value(settings, battle_reset_index);
+    if (save.empty()) reset_value = tr("Available after loading or saving the game.");
+    else if (battle_reset_result_)
+        reset_value = tr(*battle_reset_result_ ? "Battle descriptions reset for this save." :
+            "Could not reset battle descriptions.");
+    else if (!armed_reset_save_.empty())
+        reset_value = tr("Press Confirm again to reset battle descriptions for this save.");
+    auto* reset_label = row_label(list[battle_reset_index]);
+    const auto reset_text = tr(rows[battle_reset_index].label) + "   " + reset_value;
+    if (const auto wanted = wide_text(reset_text); wanted && read_text(reset_label) != *wanted)
+        set_text(reset_label, std::string_view(reset_text));
+
     if (index < 0 || index >= static_cast<int>(rows.size())) return;
-    snapshot_ = MenuSnapshot{"accessibility-options", tr(rows[index].label), value(settings, index),
-        index, static_cast<int>(rows.size()), true, true, true};
+    snapshot_ = MenuSnapshot{"accessibility-options", tr(rows[index].label),
+        reset_selected ? reset_value : value(settings, index),
+        index, static_cast<int>(rows.size()), true, true, !reset_selected || !save.empty()};
 }
 }

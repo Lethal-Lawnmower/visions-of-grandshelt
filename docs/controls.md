@@ -29,6 +29,8 @@ Click the left stick to open controller status. D-pad Left and Right choose a di
 
 Open the Main Menu and choose System, then choose Accessibility Options directly below Options. You can also find it on the separate System screen opened by the System Menu shortcut. Move up and down to choose a setting. Left and right adjust volume in ten-percent steps or turn a cue off and on. Confirm also toggles a switch. Back returns to the System menu.
 
+Choose **Reset Battle Descriptions** and press Confirm twice to hear recorded Vision abilities, Esper summons, and Limit Bursts the next time they play on the current save. The reset becomes available once the mod identifies the loaded or newly saved game.
+
 The beacon, wall tones, NPC sounds, and object sounds have independent volumes. Wall tones, NPC sounds, and object sounds also have separate switches. Settings apply immediately and are saved in `AudioSettings.ini` next to the mod DLL. A beacon volume of zero uses spoken turn directions for manual guidance.
 
 ## Dialogue, tutorials, and field controls

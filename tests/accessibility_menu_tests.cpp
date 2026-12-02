@@ -38,10 +38,30 @@ int main() {
         "object toggle must preserve NPC toggle");
     check(adjust(settings, 5, Action::Increase) && settings.object_enabled,
         "right must enable a disabled switch");
-    check(!adjust(settings, 7, Action::Decrease), "unknown row must have no action");
+    check(!adjust(settings, static_cast<int>(rows.size()), Action::Decrease),
+        "unknown row must have no action");
     settings.object_volume = 4;
     check(adjust(settings, 6, Action::Decrease) && settings.object_volume == 0,
         "volume must clamp at zero");
     check(value(settings, 2) == "90 percent" && value(settings, 3) == "Off",
         "only the current value should be provided to speech");
+    check(std::string_view(rows.back().label) == "Reset Battle Descriptions",
+        "Accessibility Options should include the battle description reset action");
+    check(!adjust(settings, battle_reset_index, Action::Confirm) &&
+        value(settings, battle_reset_index) == "Press Confirm",
+        "reset must be a separate action from audio settings");
+
+    std::string armed_save;
+    check(!confirm_battle_reset(armed_save, true, {}, Action::Confirm) && armed_save.empty(),
+        "a reset requires a confirmed save identity");
+    check(!confirm_battle_reset(armed_save, true, "slot-1", Action::Confirm) &&
+        armed_save == "slot-1", "the first press should ask for confirmation");
+    check(!confirm_battle_reset(armed_save, false, "slot-1", Action::None) &&
+        armed_save.empty(), "leaving the row should cancel confirmation");
+    check(!confirm_battle_reset(armed_save, true, "slot-1", Action::Confirm),
+        "returning to the row should require a fresh confirmation");
+    check(!confirm_battle_reset(armed_save, true, "slot-2", Action::Confirm) &&
+        armed_save == "slot-2", "changing saves should discard a pending reset");
+    check(confirm_battle_reset(armed_save, true, "slot-2", Action::Confirm) &&
+        armed_save.empty(), "the second press on the same save should request a reset once");
 }

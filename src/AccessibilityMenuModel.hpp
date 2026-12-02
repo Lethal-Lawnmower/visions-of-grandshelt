@@ -24,7 +24,21 @@ inline constexpr std::array rows{
     Row{"NPC sound volume", &AudioSettings::npc_volume},
     Row{"Object sounds", nullptr, &AudioSettings::object_enabled},
     Row{"Object sound volume", &AudioSettings::object_volume},
+    Row{"Reset Battle Descriptions"},
 };
+inline constexpr auto battle_reset_index = static_cast<int>(rows.size()) - 1;
+
+inline bool confirm_battle_reset(std::string& armed_save, bool selected,
+                                 std::string_view current_save, Action action) {
+    if (!selected || current_save != armed_save) armed_save.clear();
+    if (!selected || current_save.empty() || action != Action::Confirm) return false;
+    if (armed_save.empty()) {
+        armed_save = current_save;
+        return false;
+    }
+    armed_save.clear();
+    return true;
+}
 
 template<class Tag>
 std::optional<std::vector<Tag>> insert_menu_entry(std::span<const Tag> original, Tag options) {
@@ -42,6 +56,7 @@ inline std::string value(const AudioSettings& settings, int index, bool spoken =
     const auto& row = rows[index];
     if (row.volume)
         return trf(spoken ? "{0} percent" : "{0}%", {std::to_string(settings.*row.volume)});
+    if (!row.enabled) return tr("Press Confirm");
     return tr(settings.*row.enabled ? "On" : "Off");
 }
 
@@ -55,6 +70,7 @@ inline bool adjust(AudioSettings& settings, int index, Action action) {
         volume = std::clamp(volume + (action == Action::Increase ? 10 : -10), 0, 100);
         return previous != volume;
     }
+    if (!row.enabled) return false;
     auto& enabled = settings.*row.enabled;
     const auto previous = enabled;
     if (action == Action::Confirm) enabled = !enabled;

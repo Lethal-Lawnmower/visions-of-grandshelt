@@ -31,13 +31,13 @@ inline int oblivion_reward_room(Vec3 point) {
 }
 enum class AreaKind : std::uint8_t {
     Person, TreasureChest, FieldItem, SavePoint, Door, Ladder, MovableObject, Switch, Mailbox, Exit,
-    TriggerDoor, ElevatorCall, Elevator, Book, Interaction, AutomaticLift, VisionCrystal
+    TriggerDoor, ElevatorCall, Elevator, Book, Interaction, AutomaticLift, VisionCrystal, Raft
 };
 // native_size is the exact-build native class PropertiesSize checked before any read.
 // owner begins a generic read-failure sentence; it never names the entity.
 struct AreaKindInfo { AreaKind kind; const wchar_t* type; const char* label; std::size_t category; int native_size; const char* owner; };
 // Categories match the reader's All/People/Objects/Exits, doors and ladders/Save points/Story order.
-inline constexpr std::array<AreaKindInfo,17> area_kinds{{
+inline constexpr std::array<AreaKindInfo,18> area_kinds{{
     {AreaKind::Person,L"CPP_MapUnit_NPC","Local resident",1,2912,"A person's"},
     {AreaKind::TreasureChest,L"CPP_MapGimmick_TreasureBox","Treasure chest",2,1272,"A treasure chest's"},
     {AreaKind::FieldItem,L"CPP_MapGimmick_FieldItem","Ground pickup",2,1064,"A field item's"},
@@ -54,7 +54,8 @@ inline constexpr std::array<AreaKindInfo,17> area_kinds{{
     {AreaKind::Book,L"CPP_MapGimmick_BlockingBase","Book",2,1016,"A book's"},
     {AreaKind::Interaction,L"CPP_MapGimmick_InteractEventTrigger","Quest marker",2,984,"A quest marker's"},
     {AreaKind::AutomaticLift,L"CPP_MapGimmick_Floor_Elevator","Lift",3,1504,"A lift's"},
-    {AreaKind::VisionCrystal,L"CPP_MapGimmick_EventTrigger","Vision Crystal",2,1040,"A Vision Crystal's"}}};
+    {AreaKind::VisionCrystal,L"CPP_MapGimmick_EventTrigger","Vision Crystal",2,1040,"A Vision Crystal's"},
+    {AreaKind::Raft,L"CPP_MapGimmick_Object_Raft","Board raft",3,1136,"A raft's"}}};
 inline constexpr bool gimmick_kind(AreaKind kind) {return kind!=AreaKind::Person&&kind!=AreaKind::Exit;}
 inline constexpr bool area_kinds_ordered() {
     for(std::size_t i=0;i<area_kinds.size();++i)if(static_cast<std::size_t>(area_kinds[i].kind)!=i)return false;

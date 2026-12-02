@@ -10,6 +10,7 @@
 #include "resonance/BattleInput.hpp"
 #include "resonance/ActivationGoal.hpp"
 #include "resonance/AccessibilityMenu.hpp"
+#include "resonance/DescriptionHistory.hpp"
 #include "resonance/Hotkeys.hpp"
 #include <array>
 #include <atomic>
@@ -54,11 +55,19 @@ public:
     void on_event(resonance::unreal::UObject*,resonance::unreal::UFunction*,void*);
     bool before_event(resonance::unreal::UObject*,resonance::unreal::UFunction*,void*);
     const std::vector<NarrationClock>& narration_clocks() const { return narration_clocks_; }
+    DescriptionHistory& description_history() { return description_history_; }
 private:
     Speech& speech_;
     RouteBeaconOutput& beacon_;
     std::filesystem::path audio_settings_file_;
     AudioSettings audio_settings_;
+    DescriptionHistory description_history_;
+    unreal::UObject* description_save_manager_{};
+    unreal::UObject* description_save_data_{};
+    std::int64_t description_save_stamp_{};
+    unsigned long long next_description_save_probe_{};
+    bool description_save_confirmed_{};
+    void refresh_description_save(bool title, bool force);
     AccessibilityMenu accessibility_menu_;
     ReaderCore core_;
     BattleCore battle_core_;
@@ -83,6 +92,11 @@ private:
     bool menu_focus_changed_{};
     JournalScrollInput journal_scroll_;
     std::vector<NarrationClock> narration_clocks_;
+    std::string arrival_scene_;
+    unsigned long long arrival_at_{};
+    unsigned long long arrival_number_{};
+    std::string battle_movie_player_;
+    unsigned long long battle_movie_number_{};
     std::function<bool(const Frame&)> description_observer_;
     bool description_busy_{};
     bool read_subtitles_{};
@@ -156,6 +170,7 @@ private:
     PathSnapshot navigation_path_;
     double navigation_path_sample_{};
     std::optional<StoryCrossing> navigation_crossing_;
+    std::optional<StoryCrossing> raft_exit_;
     std::optional<double> navigation_activation_arrival_metres_;
     std::string navigation_room_door_;
     bool navigation_door_approach_{},antlion_warning_announced_{};
@@ -179,6 +194,7 @@ private:
     std::string navigation_speech_stop_pending_;
     resonance::unreal::UObject* refresh_navigation_target(resonance::unreal::UObject*);
     NavigationFrame flight_frame(resonance::unreal::UObject*,NavigationFrame,bool refresh);
+    bool raft_exit_commands(resonance::unreal::UObject*,unsigned commands);
     NavigationFrame rowing_frame(resonance::unreal::UObject*,NavigationFrame,bool refresh);
     NavigationFrame navigation_frame(resonance::unreal::UObject*,bool refresh,bool eligible,bool foreground,bool physical_input,bool automatic);
     bool recheck_floor_turn(resonance::unreal::UObject*,NavigationFrame&,std::size_t next);

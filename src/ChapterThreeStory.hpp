@@ -111,6 +111,28 @@ inline std::optional<GateLeg> cave_return_gate(int phase,int area,Vec3 position)
 }
 
 inline const char* exit_label(int map,int id,int destination,int point) {
+    if(map==3080&&destination==3080) {
+        struct Passage {int id,point;const char* label;};
+        static constexpr Passage passages[]{
+            {0,1,"Passage from the entrance to the first pool"},
+            {1,11,"Drained passage to the ladder chamber"},
+            {3,12,"Passage from the ladder chamber to the drained passage"},
+            {4,10001,"Return passage to the far bank of the first pool"},
+            {5,10000,"Passage from the far bank to the second pool"},
+            {6,10002,"Passage to the main third pool"},
+            {7,10004,"Passage to the third pool side chamber"},
+            {8,10003,"Main return channel to the second pool"},
+            {10,10005,"Side chamber return channel to the second pool"},
+            {11,2,"Passage from the first pool to the entrance hall"},
+            {12,5,"Passage from the third pool to the upper hall"},
+            {13,6,"Passage from the upper hall to the third pool"},
+            {15,8,"Passage from the Water Maiden chamber to the upper hall"},
+            {16,9,"Passage toward Lake Dorr"},
+            {17,10,"Drained passage back to the entrance hall"}
+        };
+        for(const auto& passage:passages)
+            if(passage.id==id&&passage.point==point)return passage.label;
+    }
     if(destination!=1000)return nullptr;
     if(map==2070&&id==9&&point==2071)return "South exit of Olderion";
     if(map==2090&&id==15&&point==2091)return "South exit of Amore";

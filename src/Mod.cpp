@@ -75,6 +75,11 @@ struct State {
     DescriptionFrame captured_description;
     bool dialogue_deferred{};
     std::set<std::string> paced_scenes;
+    struct DescriptionPlayback {
+        std::string save, scene, cue;
+        std::uint64_t after_generation;
+    };
+    std::optional<DescriptionPlayback> waiting_for_description_;
     std::vector<std::string> notices;
     unsigned long long last_capture{};
     NativeWalkingStartup walking_startup;
@@ -101,6 +106,7 @@ struct State {
             failure.reset();
         }
         paced_scenes.clear();
+        waiting_for_description_.reset();
         descriptions.set_cues({},{});
         std::vector<NarrationCue> timed;
         std::vector<PacedNarrationCue> paced;
@@ -163,6 +169,17 @@ struct State {
         capture.output_ready=(recorded||describe_with_screen_reader)&&speech.ready();
         if(recorded)capture.audio=recorded->status();
         else if(describe_with_screen_reader)capture.audio=speech.description_status();
+        auto& history=reader.description_history();
+        if(waiting_for_description_&&waiting_for_description_->save!=history.save())
+            waiting_for_description_.reset();
+        if(waiting_for_description_&&capture.audio.generation>waiting_for_description_->after_generation&&
+           !capture.audio.queued) {
+            if(!capture.audio.error&&(capture.audio.active||capture.audio.completed)&&
+               capture.audio.scene==waiting_for_description_->scene&&capture.audio.cue_id==waiting_for_description_->cue&&
+               !history.remember(capture.audio.scene))
+                log("NARRATION description history could not be saved");
+            waiting_for_description_.reset();
+        }
         if(capture.audio.active&&!capture.audio.queued&&
             (capture.audio.generation!=captured_description.audio.generation||captured_description.audio.queued))
             log("NARRATION OUTPUT "+capture.audio.scene+" "+capture.audio.cue_id);
@@ -177,6 +194,27 @@ struct State {
             capture.user_paused=native.user_pause==NarrationFact::Yes;
             capture.voice_known=native.event_voice_busy!=NarrationFact::Unknown&&native.any_talk_voice_busy!=NarrationFact::Unknown;
             capture.voice_busy=native.event_voice_busy==NarrationFact::Yes||native.any_talk_voice_busy==NarrationFact::Yes;
+            std::optional<NarrationClock> extra;
+            unsigned extra_candidates=0;
+            for(const auto& clock:capture.clocks) {
+                if(clock.valid&&(clock.playing||clock.paused)&&
+                   DescriptionHistory::tracks(clock.scene)&&descriptions.has_scene(clock.scene)) {
+                    extra=clock;
+                    ++extra_candidates;
+                }
+            }
+            std::erase_if(capture.clocks,[](const auto& clock){return DescriptionHistory::tracks(clock.scene);});
+            if(!capture.native_event_active&&extra_candidates==1&&
+               history.allow_run(extra->scene,extra->session)) {
+                capture.clocks={*extra};
+                capture.native_scene=extra->scene;
+                capture.native_session=extra->session;
+                capture.native_event_known=capture.native_event_active=true;
+                capture.pause_known=true;
+                capture.user_paused=extra->paused;
+                capture.voice_known=true;
+                capture.voice_busy=dialogue_ready||native.any_talk_voice_busy!=NarrationFact::No;
+            }
             if(dialogue_ready&&frame.dialogue->source_event.empty()&&descriptions.has_caption_fallback(native.scene)) {
                 const auto& previous=captured_description.ui.dialogue;
                 capture.caption_sha256=previous&&previous->text==frame.dialogue->text&&!captured_description.caption_sha256.empty()?
@@ -194,7 +232,15 @@ struct State {
         dialogue_deferred=result.defer_dialogue;
         // Localized descriptions share Prism with subtitles. The description
         // actions own their playback and must not flush a subtitle when a cue starts.
-        if(result.stop_speech&&!describe_with_screen_reader)speech.stop();
+        if(result.stop_speech&&!describe_with_screen_reader&&!DescriptionHistory::tracks(capture.native_scene))
+            speech.stop();
+        for(const auto& action:result.actions) {
+            if(action.kind==NarrationActionKind::Play&&DescriptionHistory::tracks(action.scene)&&
+               !history.heard(action.scene)) {
+                waiting_for_description_=DescriptionPlayback{std::string(history.save()),action.scene,action.cue_id,
+                    capture.audio.generation};
+            }
+        }
         apply_descriptions(result.actions);
         if(!result.notice.empty())notices.push_back(result.notice);
         return result.defer_dialogue;
@@ -478,7 +524,7 @@ void start_reloaded() {
 
         const auto folder = std::filesystem::path(dll_path).parent_path();
         set_log_path(folder / L"ResonanceAccess.log");
-        log("START Visions of Grandshelt 0.2.83-dev; Reloaded native mod");
+        log("START Visions of Grandshelt 0.2.84-dev; Reloaded native mod");
         if (sha256(exe_path) != "b8c588e46ebadbe37feca7bdf2da0ae63a8538099d14a53ec0c2241b086e5ffa") {
             log("ERROR unsupported game executable; native reader disabled");
             return;

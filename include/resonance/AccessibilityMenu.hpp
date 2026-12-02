@@ -3,12 +3,14 @@
 #include "resonance/AudioSettings.hpp"
 #include "resonance/Core.hpp"
 #include "resonance/UnrealApi.hpp"
+#include <functional>
 
 namespace resonance {
 namespace accessibility_menu_detail { enum class Action; }
 class AccessibilityMenu {
 public:
-    void tick(unreal::UObject* active, AudioSettings& settings);
+    void tick(unreal::UObject* active, AudioSettings& settings, std::string_view save,
+              const std::function<bool(std::string_view)>& reset_battle_descriptions);
     bool before_event(unreal::UObject*, unreal::UFunction*, void* params);
     bool open() const { return open_; }
     const std::optional<MenuSnapshot>& snapshot() const { return snapshot_; }
@@ -21,6 +23,8 @@ private:
     unreal::UObject* title_{};
     unreal::UObject* entry_{};
     std::optional<MenuSnapshot> snapshot_;
+    std::optional<bool> battle_reset_result_;
+    std::string armed_reset_save_;
     accessibility_menu_detail::Action request_{};
     int request_index_{-1};
     bool open_{};

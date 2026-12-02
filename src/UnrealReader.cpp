@@ -215,7 +215,9 @@ std::wstring string_value(UObject* o,const wchar_t* name) {
 class Call {
     UFunction* fn_{};
     FProperty* result_property_{};
+    FProperty* output_property_{};
     int result_offset_{};
+    int output_offset_{};
     std::vector<std::max_align_t> storage_;
 public:
     Call(UObject* object,const wchar_t* name,int size,int result,int void_extent=0,bool static_library=false) {
@@ -245,10 +247,26 @@ public:
             result_property_->InitializeValue(reinterpret_cast<char*>(storage_.data())+result_offset_);
         }
     }
-    ~Call() { if(result_property_) {stage="destroy return "+utf8(path(fn_));result_property_->DestroyValue(reinterpret_cast<char*>(storage_.data())+result_offset_);} }
+    ~Call() {
+        if(output_property_) output_property_->DestroyValue(reinterpret_cast<char*>(storage_.data())+output_offset_);
+        if(result_property_) {stage="destroy return "+utf8(path(fn_));result_property_->DestroyValue(reinterpret_cast<char*>(storage_.data())+result_offset_);}
+    }
     Call(const Call&)=delete;
     Call& operator=(const Call&)=delete;
     explicit operator bool() const { return fn_!=nullptr; }
+    bool initialize_struct_output(const wchar_t* name,const wchar_t* type,int offset,int size) {
+        if(!fn_||output_property_||offset<0||size<=0||offset>fn_->GetParmsSize()-size)return false;
+        auto* field=fn_->FindProperty(FName(name,FNAME_Find));
+        if(!field||!field->field_class()||field->field_class()->GetName()!=L"StructProperty"||
+           field->GetOffset_Internal()!=offset||field->GetSize()!=size||
+           !field->HasAnyPropertyFlags(0x100))return false;
+        auto* shape=static_cast<FStructProperty*>(field)->GetStruct().pointer;
+        if(!shape||path(shape)!=type||shape->GetPropertiesSize()!=size)return false;
+        field->InitializeValue(reinterpret_cast<char*>(storage_.data())+offset);
+        output_property_=field;
+        output_offset_=offset;
+        return true;
+    }
     template<class T> void put(size_t offset,T value) { std::memcpy(reinterpret_cast<char*>(storage_.data())+offset,&value,sizeof(T)); }
     template<class T> T get(size_t offset) const { T result{}; std::memcpy(&result,reinterpret_cast<const char*>(storage_.data())+offset,sizeof(T)); return result; }
     void invoke(UObject* o) { stage="ProcessEvent "+utf8(path(fn_));o->ProcessEvent(fn_,storage_.data()); }
@@ -262,6 +280,25 @@ template<class T> std::optional<T> getter(UObject* o,const wchar_t* name,int siz
 }
 UObject* get_object(UObject* o,const wchar_t* name) { auto p=getter<UObject*>(o,name); return p&&valid(*p)?*p:nullptr; }
 bool get_bool(UObject* o,const wchar_t* name,bool fallback=false) { return getter<bool>(o,name).value_or(fallback); }
+std::optional<int> saved_description_slot(UObject* manager,std::int64_t stamp) {
+    const auto count=getter<int>(manager,L"GetSaveSlotNum");
+    if(!count||*count<=0||*count>128||stamp<=0)return {};
+    const auto* summary_date=field_descriptor(L"/Script/mucha.MuchaGameSaveDataSummary",L"DateTime");
+    if(!summary_date||summary_date->size!=8||summary_date->offset!=8)return {};
+    std::optional<int> match;
+    for(int slot=0;slot<*count;++slot) {
+        Call summary(manager,L"FindGameSaveDataSummary",72,64);
+        if(!summary.initialize_struct_output(L"OutSummary",L"/Script/mucha.MuchaGameSaveDataSummary",8,56))
+            return {};
+        summary.put(0,slot);
+        summary.invoke(manager);
+        if(!summary.get<bool>(64)||!(summary.get<unsigned char>(8)&1)||summary.get<std::int64_t>(16)!=stamp)
+            continue;
+        if(match)return {};
+        match=slot;
+    }
+    return match;
+}
 std::wstring get_text(UObject* o,const wchar_t* name=L"GetText") { Call c(o,name,16,0); if(!c) return {}; c.invoke(o); return c.get_text(0); }
 std::optional<Vec3> controlled_agent_position(UObject* pawn) {
     auto* root=object(pawn,L"RootComponent");
@@ -1183,6 +1220,7 @@ std::optional<WalkingAxes> walking_input_axes(UObject* pawn,std::string* reason=
     report(diagnostic);
     return axes;
 }
+constexpr std::size_t exits_category=3;
 constexpr std::size_t story_category=5;
 constexpr std::size_t destination_category=6;
 constexpr std::size_t markers_category=7;
@@ -2052,6 +2090,11 @@ bool cave_world_north_entrance(UObject* target) {
 }
 bool water_shrine_world(UObject* actor) {
     return path(actor_world(actor))==L"/Game/Map/Dng/05Old/05Old_44/Dng_05Old_44_PL.Dng_05Old_44_PL";
+}
+bool cave_of_waters_shard(UObject* target) {
+    return is(target,L"/Script/mucha.CPP_MapGimmick_FieldItem")&&read<int>(target,L"m_UniqueId")==38&&
+        path(target)==L"/Game/Map/Dng/05Old/05Old_40/GD/Dng_05Old_40_01_GD.Dng_05Old_40_01_GD:"
+                      L"PersistentLevel.BP_MapGimmick_FieldItem_Medal_C_1";
 }
 std::optional<int> water_shrine_dry_passage(UObject* target) {
     if(!is(target,L"/Script/mucha.CPP_MapTransitionTrigger")||!water_shrine_world(target))return {};
@@ -5413,6 +5456,27 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
         if(auto route=sanctissimus_pot_ladder_route(p,target,*start,*axes,*scale,ground_check,path_id,log_query))return route;
     if(transition||is(target,L"/Script/mucha.CPP_MapGimmickLadder"))
         if(auto route=cave_lake_walking_route(p,target,*start,destination,*axes,*scale,ground_check,path_id))return route;
+    if(cave_of_waters_shard(target)) {
+        // The shard is on the rim of the far bank, beyond both walking meshes.
+        // Check the native prompt and collision along the controller-walked approach.
+        constexpr ActivationBox bank{{2440,11350,2.15},{205,285,85},0};
+        constexpr std::array turns{Vec3{2533.82,11100.22,2.15}};
+        if(auto route=verified_interaction_turns(p,target,*start,bank,turns,*axes,*scale,ground_check,path_id,
+            log_query?"Cave of Waters far-bank Tablet Shard":""))return route;
+    }
+    const bool waterfall_chest=is(target,L"/Script/mucha.CPP_MapGimmick_TreasureBox")&&
+        read<int>(target,L"m_UniqueId")==41&&path(target)==
+        L"/Game/Map/Dng/05Old/05Old_40/GD/Dng_05Old_40_01_GD.Dng_05Old_40_01_GD:PersistentLevel.BP_MapGimmick_TreasureBox002_C_1";
+    const bool waterfall_raft=is(target,L"/Script/mucha.CPP_MapGimmick_Object_Raft")&&
+        read<int>(target,L"m_UniqueId")==46&&path(target)==
+        L"/Game/Map/Dng/05Old/05Old_40/GD/Dng_05Old_40_01_GD.Dng_05Old_40_01_GD:PersistentLevel.BP_MapGimmick_Raft001_C_4";
+    if(waterfall_chest||waterfall_raft) {
+        // The native disembark spot is outside the LocalMap polygons.
+        constexpr ActivationBox bank{{1600,14025,2.15},{230,270,80},0};
+        const std::array turns{waterfall_raft?Vec3{1560,13825,2.15}:Vec3{1560,14063.28,2.15}};
+        if(auto route=verified_interaction_turns(p,target,*start,bank,turns,*axes,*scale,ground_check,path_id,
+            !log_query?"":waterfall_raft?"Cave of Waters waterfall raft":"Cave of Waters waterfall chest"))return route;
+    }
     if(const auto passage=water_shrine_dry_passage(target))
         if(auto route=shrine_dry_passage_approach(p,target,*passage,*start,*axes,*scale,ground_check,path_id))return route;
     if(shrine_crate_push_goal(target,destination)) {
@@ -6121,15 +6185,23 @@ std::optional<NativeRoute> route_snapshot(UObject* pawn,UObject* target,Vec3 des
     // Some levels stream only the Default mesh. Use it only when the player
     // has no surface on the preferred mesh and their real capsule fits the route.
     auto* alternate=preferred?default_walking_surface(pawn,system,preferred,*start):nullptr;
+    // At the Cave of Waters' waterfall dock, LocalMap can project to the
+    // shelf farther from the water even though only Default covers the
+    // party's actual disembark position. Require a nearby sample on this bank.
+    constexpr ActivationBox waterfall_dock{{1580,14020,2.15},{250,285,75},0};
+    const auto dock_interaction=path(world)==L"/Game/Map/Dng/05Old/05Old_40/Dng_05Old_40_PL.Dng_05Old_40_PL"&&
+        inside_box(waterfall_dock,*start)?capture_interaction_box(target,pawn):std::nullopt;
+    const bool cave_dock=dock_interaction&&inside_box(waterfall_dock,dock_interaction->center);
     if(!alternate&&(town_world(world)||wandering_crystal_gate(target)||
-       crystal_tower_spiral(world)||shrine_walkway)) {
+       crystal_tower_spiral(world)||shrine_walkway||cave_dock)) {
         // The local bake can cover the party while leaving a connected
         // walkway or landing on the Default bake. Check the party's feet
         // before using that surface for an onward route.
         auto* candidate=registered_default_surface(pawn,system);
         const auto projected=candidate&&candidate!=preferred?
             project_navigation(pawn,system,candidate,*start):std::nullopt;
-        if(projected&&projected->on_mesh&&std::hypot(projected->position.x-start->x,projected->position.y-start->y)<25.)
+        if(projected&&projected->on_mesh&&std::hypot(projected->position.x-start->x,projected->position.y-start->y)<25.&&
+           (!cave_dock||std::abs(projected->position.z-start->z)<25.))
             alternate=candidate;
     }
     if(alternate) {
@@ -6342,12 +6414,15 @@ FieldWallCues capture_field_walls(UObject* pawn,const StorySpatialContext& spati
     }
     return cues;
 }
-bool native_rowing(UObject* pawn) {
-    if(!is(pawn,L"/Script/mucha.CPP_MapUnit_Ship")||read<unsigned char>(pawn,L"m_MapMovementMethod")!=4)
-        return false;
+int raft_map(UObject* pawn) {
     const auto world=path(actor_world(pawn));
-    return world==L"/Game/Map/Dng/05Old/05Old_40/Dng_05Old_40_PL.Dng_05Old_40_PL"||
-           world==L"/Game/Map/Dng/05Old/05Old_44/Dng_05Old_44_PL.Dng_05Old_44_PL";
+    if(world==L"/Game/Map/Dng/05Old/05Old_40/Dng_05Old_40_PL.Dng_05Old_40_PL")return 3080;
+    if(world==L"/Game/Map/Dng/05Old/05Old_44/Dng_05Old_44_PL.Dng_05Old_44_PL")return 3110;
+    return 0;
+}
+bool native_rowing(UObject* pawn) {
+    return is(pawn,L"/Script/mucha.CPP_MapUnit_Ship")&&read<unsigned char>(pawn,L"m_MapMovementMethod")==4&&
+        raft_map(pawn)!=0;
 }
 bool native_airship(UObject* pawn) {
     return is(pawn,L"/Script/mucha.CPP_MapUnit_AirShip")&&read<unsigned char>(pawn,L"m_MapMovementMethod")==2&&
@@ -6466,9 +6541,50 @@ NavigationGuard capture_navigation_guard(bool controller_gate_only=false) {
     }
     return result;
 }
-std::vector<NarrationClock> capture_narration_clocks(bool foreground) {
+std::optional<NarrationClock> sequence_clock(UObject* player,std::string session,
+                                            std::string_view prefix,double sampled,bool foreground) {
+    auto* asset=get_object(player,L"GetSequence");
+    if(!asset)return {};
+    // The exact QualifiedFrameTime return includes a FrameNumber, SubFrame,
+    // and FrameRate numerator and denominator.
+    struct QualifiedTime { int frame; float fraction; int numerator,denominator; };
+    const auto current=getter<QualifiedTime>(player,L"GetCurrentTime");
+    const auto rate=getter<float>(player,L"GetPlayRate");
+    if(!current||!rate||current->numerator<=0||current->denominator<=0||
+       !std::isfinite(current->fraction)||current->fraction<0||current->fraction>=1)return {};
+    const auto seconds=(static_cast<double>(current->frame)+current->fraction)*current->denominator/current->numerator;
+    return NarrationClock{std::move(session),std::string(prefix)+utf8(path(asset)),seconds,
+        sampled,*rate,true,get_bool(player,L"IsPlaying"),get_bool(player,L"IsPaused"),foreground,false};
+}
+
+std::optional<NarrationClock> movie_clock(UObject* player,double sampled,bool foreground,
+                                        bool battle_cinematic) {
+    auto* source=get_object(player,L"GetMovieSource");
+    if(!source)source=object(player,L"ManaMovie");
+    const auto ticks=getter<long long>(player,L"GetMovieTime");
+    const auto rate=getter<float>(player,L"GetRate");
+    if(!source||!ticks||*ticks<0||!rate||!std::isfinite(*rate))return {};
+    const auto source_path=path(source);
+    auto name=utf8(source->GetNamePrivate().ToString());
+    if(name.ends_with("_vp9"))name.resize(name.size()-4);
+    const bool battle_movie=(source_path.starts_with(L"/Game/Movies/Summon/")&&name.starts_with("MV_summon"))||
+        (source_path.starts_with(L"/Game/Movies/Skill/")&&name.starts_with("MV_Skill"));
+    const bool playing=get_bool(player,L"IsPlaying"),paused=get_bool(player,L"IsPaused");
+    if(battle_cinematic&&(!battle_movie||(!playing&&!paused)))return {};
+    return NarrationClock{utf8(path(player)),battle_movie?"battle:movie:"+name:"movie:"+utf8(source_path),
+        static_cast<double>(*ticks)/10000000.,sampled,*rate,true,playing,paused,foreground,
+        get_bool(player,L"IsSeeking")};
+}
+
+std::vector<NarrationClock> capture_narration_clocks(UObject* top,bool foreground,bool battle_present) {
     std::vector<NarrationClock> result;
     const auto sampled=static_cast<double>(GetTickCount64())/1000.;
+    constexpr std::string_view epilogue_sequence=
+        "sequence:/Game/Sequencer/Event/Main_Event/C08/Ev_C08_822_02/SEQ_C08_822_02.SEQ_C08_822_02";
+    constexpr std::string_view epilogue_movie="movie:/Game/Movies/Event/C08/MV_C08_822_02.MV_C08_822_02";
+    constexpr std::string_view epilogue_movie_vp9="movie:/Game/Movies/Event/C08/MV_C08_822_02_vp9.MV_C08_822_02_vp9";
+    std::optional<NarrationClock> epilogue_owner;
+    unsigned epilogue_owners=0;
     // Only a manager's current scene/player is authoritative. Loaded sequence
     // assets, templates, preloaded future scenes and unrelated players are ignored.
     for(auto* manager:find(L"CPP_TalkEventManager")) {
@@ -6477,35 +6593,74 @@ std::vector<NarrationClock> capture_narration_clocks(bool foreground) {
         auto* event=object(scene,L"m_pEventPlayer");
         if(!is(event,L"/Script/mucha.CPP_TalkEventSequenceBase")||object(event,L"m_pEventManager")!=manager) continue;
         auto* sequence_player=object(event,L"m_pSequencePlayer");
-        auto* asset=get_object(sequence_player,L"GetSequence");
-        if(!asset) continue;
-        // Exact reflected QualifiedFrameTime: FrameNumber.Value int32,
-        // SubFrame float32, FrameRate numerator/denominator int32.
-        struct QualifiedTime { int frame; float fraction; int numerator,denominator; };
-        const auto current=getter<QualifiedTime>(sequence_player,L"GetCurrentTime");
-        const auto rate=getter<float>(sequence_player,L"GetPlayRate");
-        if(!current||!rate||current->numerator<=0||current->denominator<=0||
-           !std::isfinite(current->fraction)||current->fraction<0||current->fraction>=1) continue;
-        const auto seconds=(static_cast<double>(current->frame)+current->fraction)*current->denominator/current->numerator;
-        result.push_back({utf8(path(scene))+"|"+utf8(path(sequence_player)),"sequence:"+utf8(path(asset)),
-            seconds,sampled,*rate,true,get_bool(sequence_player,L"IsPlaying"),get_bool(sequence_player,L"IsPaused"),foreground,false});
+        if(auto clock=sequence_clock(sequence_player,utf8(path(scene))+"|"+utf8(path(sequence_player)),
+                                    "sequence:",sampled,foreground)) {
+            if(clock->scene==epilogue_sequence) {
+                if(clock->playing||clock->paused) {
+                    ++epilogue_owners;
+                    epilogue_owner=std::move(*clock);
+                }
+            } else result.push_back(std::move(*clock));
+        }
+    }
+    constexpr auto cinematic_class=L"/Game/UI/Battle/Cinematic/Widget/WBP_BtlCinematicLayout.WBP_BtlCinematicLayout_C";
+    const bool cinematic_layout=visible(top)&&is(top,cinematic_class);
+    if(battle_present||cinematic_layout) {
+        const auto managers=find(L"CPP_BtlManager");
+        if(managers.size()==1) {
+            auto* jobs=object(managers.front(),L"m_pBattleJobManager");
+            for(auto* job:array<UObject*>(jobs,L"m_WorkingJobList")) {
+                if(!valid(job)||!is(job,L"/Script/mucha.CPP_BtlJobSkill")||!object(job,L"m_pSkill"))continue;
+                auto* actor=object(job,L"m_pLevelSequenceActor");
+                auto* player=object(actor,L"SequencePlayer");
+                if(auto clock=sequence_clock(player,utf8(path(job))+"|"+utf8(path(player)),
+                                            "battle:sequence:",sampled,foreground);
+                   clock&&(clock->playing||clock->paused))
+                    result.push_back(std::move(*clock));
+            }
+        }
     }
     // Movie screens can also be played outside a TalkEvent root. Require the
     // actual live viewport projector rather than enumerating all Mana assets.
     std::set<UObject*> seen;
+    std::optional<NarrationClock> epilogue_projection;
+    unsigned epilogue_projections=0;
     for(const auto* type:{L"CPP_WBP_MovieScreen",L"CPP_WBP_Movie"}) for(auto* screen:find(type)) {
         if(!visible(screen)) continue;
         auto* projector=object(screen,L"Projector");
         if(!get_bool(screen,L"IsInViewport")&&!get_bool(projector,L"IsInViewport")) continue;
         auto* movie_player=object(screen,L"m_pManaPlayer");
         if(!movie_player||!seen.insert(movie_player).second) continue;
-        auto* source=get_object(movie_player,L"GetMovieSource");
-        if(!source) source=object(movie_player,L"ManaMovie");
-        const auto ticks=getter<long long>(movie_player,L"GetMovieTime");
-        const auto rate=getter<float>(movie_player,L"GetRate");
-        if(!source||!ticks||!rate) continue;
-        result.push_back({utf8(path(movie_player)),"movie:"+utf8(path(source)),static_cast<double>(*ticks)/10000000.,
-            sampled,*rate,true,get_bool(movie_player,L"IsPlaying"),get_bool(movie_player,L"IsPaused"),foreground,get_bool(movie_player,L"IsSeeking")});
+        if(auto clock=movie_clock(movie_player,sampled,foreground,false)) {
+            if(clock->scene==epilogue_movie||clock->scene==epilogue_movie_vp9) {
+                if(clock->playing||clock->paused) {
+                    ++epilogue_projections;
+                    epilogue_projection=std::move(*clock);
+                }
+            } else result.push_back(std::move(*clock));
+        }
+    }
+    // Caption waits can hold Sequencer while the visible montage advances.
+    // Keep the event's occurrence identity and schedule against its movie.
+    if(epilogue_owners==1&&epilogue_projections==1) {
+        epilogue_projection->scene=std::move(epilogue_owner->scene);
+        epilogue_projection->session=std::move(epilogue_owner->session);
+        result.push_back(std::move(*epilogue_projection));
+    }
+    // The battle cinematic layout composites a Mana texture outside MovieScreen.
+    // Its player can keep looping after the layout disappears. Require the
+    // visible native cinematic and just one active battle movie while it is up.
+    if(cinematic_layout) {
+        std::optional<NarrationClock> cinematic;
+        bool ambiguous=false;
+        for(auto* player:find(L"ManaPlayer")) {
+            if(seen.contains(player))continue;
+            auto clock=movie_clock(player,sampled,foreground,true);
+            if(!clock)continue;
+            if(cinematic){ambiguous=true;break;}
+            cinematic=std::move(clock);
+        }
+        if(cinematic&&!ambiguous)result.push_back(std::move(*cinematic));
     }
     return result;
 }
@@ -6788,13 +6943,17 @@ NavigationFrame UnrealReader::rowing_frame(UObject* pawn,NavigationFrame frame,b
     frame.field_eligible=!frame.world.empty();
     frame.target_available=false;
     const auto& story=story_.snapshot();
-    if(!story.ready||story.world!=frame.world||story.player!=frame.player||!story.crossing) {
-        frame.target_unavailable_reason="The current Story crossing is unavailable.";
+    const bool browse_exits=navigation_category_==exits_category;
+    const bool live_story=story.ready&&story.world==frame.world&&story.player==frame.player&&story.crossing;
+    const auto selected=browse_exits?raft_exit_:live_story?story.crossing:std::nullopt;
+    if(!selected) {
+        frame.target_unavailable_reason=browse_exits?"No reachable raft exit could be verified.":
+            "The current Story crossing is unavailable.";
         return frame;
     }
-    const auto crossing=chapter_three::crossing(*story.crossing);
-    if(!crossing||story.map_id!=crossing->map)return frame;
-    frame.target="rowing:"+std::to_string(static_cast<unsigned>(*story.crossing));
+    const auto crossing=chapter_three::crossing(*selected);
+    if(!crossing||crossing->map!=raft_map(pawn))return frame;
+    frame.target="rowing:"+std::to_string(static_cast<unsigned>(*selected));
     frame.target_label=tr(crossing->label);
     frame.arrival_message=trf(crossing->landing?"Near {0}. Row toward the landing until the interaction appears.":
         "At {0}. Row through it to continue.",{frame.target_label});
@@ -6806,12 +6965,13 @@ NavigationFrame UnrealReader::rowing_frame(UObject* pawn,NavigationFrame frame,b
     }
     frame.position={hull->x,hull->y,hull->z-*half};
     if(!crossing->water.contains(frame.position)) {
-        frame.target_unavailable_reason="The raft is outside the current Story crossing.";
+        frame.target_unavailable_reason=browse_exits?"The selected exit is in another raft channel.":
+            "The raft is outside the current Story crossing.";
         return frame;
     }
     frame.target_available=true;
     const bool stale=frame.sample_seconds-navigation_path_sample_>=.25;
-    const bool refresh_path=refresh||stale||navigation_crossing_!=story.crossing;
+    const bool refresh_path=refresh||stale||navigation_crossing_!=selected;
     const bool near_landing=crossing->landing&&
         std::hypot(frame.position.x-crossing->goal.x,frame.position.y-crossing->goal.y)<100.;
     const auto target=refresh_path||near_landing?rowing_target(pawn,*crossing):std::nullopt;
@@ -6836,7 +6996,7 @@ NavigationFrame UnrealReader::rowing_frame(UObject* pawn,NavigationFrame frame,b
         const auto approach=activation_approach(target->box,{sweep->radius,sweep->half_height},goal,spatial->world_to_metres);
         const auto leg=navigation_.leg();
         bool reuse=false;
-        if(approach&&!refresh&&navigation_crossing_==story.crossing&&navigation_path_.valid&&leg) {
+        if(approach&&!refresh&&navigation_crossing_==selected&&navigation_path_.valid&&leg) {
             auto end=leg->second;end.z=frame.position.z;
             const auto length=std::hypot(end.x-frame.position.x,end.y-frame.position.y);
             if(length>0) {
@@ -6850,7 +7010,7 @@ NavigationFrame UnrealReader::rowing_frame(UObject* pawn,NavigationFrame frame,b
             auto points=approach?chapter_three::rowing_path(frame.position,goal,*crossing,clear):std::vector<Vec3>{};
             navigation_path_={std::move(points),spatial->right,spatial->up,spatial->world_to_metres,true,false};
             navigation_path_.valid=navigation_path_.points.size()>=2;
-            navigation_crossing_=story.crossing;
+            navigation_crossing_=selected;
             if(++navigation_path_id_==0)++navigation_path_id_;
             navigation_path_reason_=navigation_path_.valid?std::string{}:"A clear water route to this Story destination could not be verified.";
             log("NAV rowing "+frame.target+" points="+std::to_string(navigation_path_.points.size())+
@@ -6872,6 +7032,45 @@ NavigationFrame UnrealReader::rowing_frame(UObject* pawn,NavigationFrame frame,b
     frame.route_unavailable_reason=navigation_path_reason_;
     frame.arrival_metres=navigation_activation_arrival_metres_.value_or(.15);
     return frame;
+}
+bool UnrealReader::raft_exit_commands(UObject* pawn,unsigned commands) {
+    const bool change_category=(commands&(PreviousCategory|NextCategory))!=0;
+    if(change_category) {
+        stop_navigation("");
+        story_walk_.reset();
+        raft_exit_.reset();
+        navigation_category_=navigation_category_==exits_category?story_category:exits_category;
+    }
+    if(navigation_category_!=exits_category)return false;
+
+    constexpr unsigned previous=Previous|PreviousPageTarget,next=Next|NextPageTarget;
+    const bool browse=change_category||(commands&(previous|next|ReviewNavigation));
+    const auto hull=getter<Vec3>(pawn,L"K2_GetActorLocation");
+    std::vector<StoryCrossing> exits;
+    if(hull)for(const auto candidate:chapter_three::raft_exits(raft_map(pawn),*hull)) {
+        const auto crossing=chapter_three::crossing(candidate);
+        if(crossing&&rowing_target(pawn,*crossing))exits.push_back(candidate);
+    }
+    if(exits.empty()) {
+        raft_exit_.reset();
+        speech_.say(tr("No reachable raft exit could be verified."));
+        return true;
+    }
+    const auto found=std::find(exits.begin(),exits.end(),raft_exit_);
+    const auto count=exits.size();
+    auto index=found==exits.end()?(commands&previous?count-1:0):static_cast<std::size_t>(found-exits.begin());
+    if(found!=exits.end()&&(commands&(previous|next)))
+        index=(index+(commands&previous?count-1:1))%count;
+    if(raft_exit_!=exits[index]) {
+        stop_navigation("");
+        story_walk_.reset();
+        raft_exit_=exits[index];
+    }
+    if(!browse)return false;
+    const auto label=tr(chapter_three::crossing(exits[index])->label);
+    speech_.say(tr(target_categories[exits_category])+". "+label+". "+
+        trf("{0} of {1}",{std::to_string(index+1),std::to_string(count)}));
+    return true;
 }
 NavigationFrame UnrealReader::flight_frame(UObject* pawn,NavigationFrame frame,bool refresh) {
     const auto& story=story_.snapshot();
@@ -7087,7 +7286,8 @@ NavigationFrame UnrealReader::navigation_frame(resonance::unreal::UObject* pawn,
     }
     if(!navigation_door_approach_&&is(live_target,L"/Script/mucha.CPP_MapGimmickLadder")&&
        (story_target(target_id_)||is_town_ladder(live_target)||is_thunderclap_ladder(live_target)||is_mobliz_ladder(live_target)||
-        is_wind_shrine_ladder(live_target)||sanctissimus_pot_ladder(live_target,active_target_->position))) {
+        is_wind_shrine_ladder(live_target)||is_water_dungeon_ladder(live_target)||
+        sanctissimus_pot_ladder(live_target,active_target_->position))) {
         const auto axes=navigation_path_.valid?std::optional<WalkingAxes>{{navigation_path_.right,navigation_path_.up}}:
             walking_input_axes(pawn);
         auto instruction=live_ladder_instruction(live_target,active_target_->position,axes);
@@ -7256,18 +7456,16 @@ unsigned UnrealReader::controller_commands() {
     if(context!=controller_context_) {controller_context_=context;++controller_epoch_;}
     const auto& story=story_.snapshot();
     bool crossing_ready=!guard.rowing;
-    if(guard.rowing&&story.ready&&story.crossing&&
-        story.world==utf8(path(actor_world(guard.pawn)))&&story.player==utf8(path(guard.pawn))) {
-        const auto crossing=chapter_three::crossing(*story.crossing);
+    if(guard.rowing) {
         const auto hull=getter<Vec3>(guard.pawn,L"K2_GetActorLocation");
-        crossing_ready=crossing&&hull&&crossing->water.contains(*hull);
+        crossing_ready=hull&&!chapter_three::raft_exits(raft_map(guard.pawn),*hull).empty();
     }
     if(guard.flying)crossing_ready=story.ready&&story.field_control&&story.flight_destination&&
         controller_context_==story.world+"|"+story.player;
     const bool permitted=guard.eligible&&guard.controller_allowed&&speech_.ready()&&crossing_ready;
     controller_unavailable_reason_=!guard.eligible?guard.reason:!guard.controller_allowed?
         "The modifier has another game binding or its binding could not be read.":!crossing_ready?
-        "No current Story crossing could be verified.":!speech_.ready()?"Speech output is unavailable.":"";
+        "No current crossing could be verified.":!speech_.ready()?"Speech output is unavailable.":"";
     const bool reserve_field_rb=guard.foreground&&guard.field_surface&&guard.controller_allowed&&speech_.ready()&&
         crossing_ready&&(guard.ground||guard.rowing||guard.flying);
     publish_controller_permission(permitted,controller_epoch_,reserve_field_rb);
@@ -8011,10 +8209,58 @@ void UnrealReader::observe_story_walk(UObject* pawn,bool battle) {
 
 UnrealReader::UnrealReader(Speech& speech,RouteBeaconOutput& beacon,std::filesystem::path audio_settings_file)
     :speech_(speech),beacon_(beacon),audio_settings_file_(std::move(audio_settings_file)),
-     audio_settings_(load_audio_settings(audio_settings_file_)) {
+     audio_settings_(load_audio_settings(audio_settings_file_)),
+     description_history_(audio_settings_file_.parent_path()/L"DescriptionHistory") {
     beacon_.set_settings(audio_settings_);
 }
 UnrealReader::~UnrealReader()=default;
+
+void UnrealReader::refresh_description_save(bool title,bool force) {
+    if(title) {
+        description_history_.select_save({});
+        description_save_confirmed_=false;
+        description_save_manager_=description_save_data_=nullptr;
+        description_save_stamp_=0;
+        next_description_save_probe_=0;
+        return;
+    }
+    const auto now=GetTickCount64();
+    if(!force&&now<next_description_save_probe_)return;
+    next_description_save_probe_=now+1000;
+    if(!valid(description_save_manager_)) {
+        description_save_confirmed_=false;
+        const auto managers=find(L"CPP_MuchaSaveDataManager");
+        if(managers.size()!=1)return;
+        description_save_manager_=managers.front();
+    }
+    auto* data=object(description_save_manager_,L"m_pGameSaveData");
+    std::int64_t stamp{};
+    if(auto* value=struct_field(data,L"Player",L"SavedDateTime",L"StructProperty",sizeof stamp))
+        std::memcpy(&stamp,value,sizeof stamp);
+    const bool same_save=data&&data==description_save_data_;
+    if(same_save&&stamp==description_save_stamp_&&!description_history_.save().empty()) {
+        description_save_confirmed_=true;
+        return;
+    }
+    const auto slot=is(data,L"/Script/mucha.CPP_MuchaGameSaveData") ?
+        saved_description_slot(description_save_manager_,stamp) : std::nullopt;
+    if(!slot) {
+        description_save_confirmed_=false;
+        if(!same_save) {
+            description_history_.select_save({});
+            description_save_data_=data;
+            description_save_stamp_=0;
+        }
+        return;
+    }
+    const auto key="save-"+std::to_string(*slot)+"-"+std::to_string(stamp);
+    if(!same_save||!description_history_.continue_save(key))
+        description_history_.select_save(key);
+    description_save_data_=data;
+    description_save_stamp_=stamp;
+    description_save_confirmed_=true;
+    log("NARRATION save history bound to slot "+std::to_string(*slot));
+}
 
 bool UnrealReader::before_event(unreal::UObject* object,unreal::UFunction* function,void* params) {
     return accessibility_menu_.before_event(object,function,params);
@@ -8024,9 +8270,20 @@ void UnrealReader::tick(unsigned commands) {
     game_thread_=GetCurrentThreadId();
     stage="capture root and player";
     auto* top=top_widget(); auto* p=player();
+    const auto top_path=path(top);
+    const bool title=top_path.ends_with(L".WBP_TitleLayout_C")||top_path.find(L".WBP_TitleLayout_C_")!=std::wstring::npos;
+    if(p||title||accessibility_menu_.open())
+        refresh_description_save(title,accessibility_menu_.open());
     const auto previous_audio=audio_settings_;
     stage="capture Accessibility Options";
-    accessibility_menu_.tick(top,audio_settings_);
+    const auto active_save=description_save_confirmed_?std::string(description_history_.save()):std::string{};
+    accessibility_menu_.tick(top,audio_settings_,active_save,[this](std::string_view save) {
+        const auto expected=std::string(save);
+        refresh_description_save(false,true);
+        const bool reset=description_save_confirmed_&&description_history_.reset_battle(expected);
+        log(reset?"NARRATION battle descriptions reset":"NARRATION battle description reset unavailable");
+        return reset;
+    });
     if(previous_audio!=audio_settings_) {
         beacon_.set_settings(audio_settings_);
         if(!save_audio_settings(audio_settings_file_,audio_settings_)) {
@@ -8061,7 +8318,7 @@ void UnrealReader::tick(unsigned commands) {
            current_player!=active_target_->player)active_target_.reset();
     }
     const auto world=p?utf8(path(p->GetOuterPrivate())):std::string{};
-    const auto context=world+"|"+utf8(path(top));
+    const auto context=world+"|"+utf8(top_path);
     const bool battle_results=battle_result_layout(top);
     battle_results_layout_=battle_results?top:nullptr;
     const bool finishing_battle=battle_results&&!battle_context_.empty()&&!world.empty()&&context_.starts_with(world+"|");
@@ -8071,7 +8328,6 @@ void UnrealReader::tick(unsigned commands) {
         context_=context;
         core_.reset();
         if(!continuing_battle&&!finishing_battle)speech_.stop();
-        const bool title=context.ends_with(".WBP_TitleLayout_C")||context.find(".WBP_TitleLayout_C_")!=std::string::npos;
         targets_.clear();
         ++area_browse_revision_;
         if(title) {
@@ -8132,7 +8388,41 @@ void UnrealReader::tick(unsigned commands) {
     stage="capture Story input";
     auto story_capture=capture_story_input(p);
     stage="capture active narration clocks";
-    narration_clocks_=capture_narration_clocks(foreground==GetCurrentProcessId());
+    const bool in_foreground=foreground==GetCurrentProcessId();
+    narration_clocks_=capture_narration_clocks(top,in_foreground,battle.active);
+    const auto battle_movie=std::find_if(narration_clocks_.begin(),narration_clocks_.end(),[](const auto& clock) {
+        return clock.scene.starts_with("battle:movie:")&&(clock.playing||clock.paused);
+    });
+    if(battle_movie==narration_clocks_.end())battle_movie_player_.clear();
+    else {
+        const auto identity=battle_movie->session+"|"+battle_movie->scene;
+        if(battle_movie_player_!=identity) {
+            battle_movie_player_=identity;
+            ++battle_movie_number_;
+        }
+        battle_movie->session=identity+"|"+std::to_string(battle_movie_number_);
+    }
+    const bool has_native_scene=std::any_of(narration_clocks_.begin(),narration_clocks_.end(),[](const auto& clock) {
+        return clock.valid&&(clock.playing||clock.paused);
+    });
+    const bool field_ready=is(top,field_layout_class)&&story_capture.field_control&&
+        story_capture.map_id>0&&!battle.active&&!frame.menu&&!frame.dialogue&&!has_native_scene;
+    if(title) {
+        arrival_scene_.clear();
+        arrival_at_=0;
+    } else if(field_ready) {
+        const auto area="area:"+std::to_string(story_capture.map_id);
+        if(area!=arrival_scene_) {
+            arrival_scene_=area;
+            arrival_at_=frame.observed_at;
+            ++arrival_number_;
+        }
+        const auto elapsed=frame.observed_at-arrival_at_;
+        if(elapsed<=15000)
+            narration_clocks_.push_back({"arrival|"+std::to_string(arrival_number_),arrival_scene_,
+                static_cast<double>(elapsed)/1000.,static_cast<double>(frame.observed_at)/1000.,
+                1,true,true,false,in_foreground,false});
+    }
     description_busy_=description_observer_&&description_observer_(frame);
     if(description_busy_)beacon_.publish(NavigationMode::Off,{});
     const auto proximity_now=std::chrono::steady_clock::now();
@@ -8346,9 +8636,10 @@ void UnrealReader::tick(unsigned commands) {
     if(guard.rowing||guard.flying) {
         if(commands&ToggleAutomatic) {
             speech_.say(tr(guard.flying?"Steer the airship with the left stick. Use manual guidance for the beacon.":
-                "Steer the raft with the game's movement controls. Use manual guidance for the Story crossing."));
+                "Steer the raft with the game's movement controls. Use manual guidance for the selected exit or Story crossing."));
             return;
         }
+        if(guard.rowing&&raft_exit_commands(guard.pawn,commands))return;
         if(commands&ToggleGuidance&&navigation_.mode()==NavigationMode::Manual) {
             if(commands&ControllerOrigin)speech_.say(tr("Guidance is already on."));
             else navigation_output(navigation_.toggle(NavigationMode::Manual,{}));
@@ -8381,6 +8672,7 @@ void UnrealReader::tick(unsigned commands) {
         return;
     }
     navigation_crossing_.reset();
+    raft_exit_.reset();
     if(commands&PreviousPageTarget)commands|=Previous;
     if(commands&NextPageTarget)commands|=Next;
     if(!(commands&navigation_commands))return;

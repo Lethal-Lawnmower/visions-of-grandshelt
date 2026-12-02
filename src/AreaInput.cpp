@@ -2,7 +2,7 @@
 #include <windows.h>
 #include "resonance/AreaInput.hpp"
 #include "ChapterTwoStory.hpp"
-#include "ChapterThreeStory.hpp"
+#include "ChapterThreeWaterShrine.hpp"
 #include "ChapterFourStory.hpp"
 #include "ChapterSixLab.hpp"
 #include "resonance/Localization.hpp"
@@ -700,6 +700,17 @@ bool thunderclap_far_passage(int map_id,UObject* actor) {
         path(actor)==L"/Game/Map/Dng/04Dir/04Dir_40/GD/Dng_04Dir_40_01_GD.Dng_04Dir_40_01_GD:"
                      L"PersistentLevel.BP_MapTransitionTrigger_C_5";
 }
+const char* water_dungeon_story_exit(int map,UObject* actor) {
+    if(map!=3080&&map!=3110)return nullptr;
+    const auto id=read<int>(actor,L"m_UniqueId",1040);
+    if(map==3080&&id==14&&path(actor)==L"/Game/Map/Dng/05Old/05Old_40/GD/Dng_05Old_40_01_GD.Dng_05Old_40_01_GD:"
+                                     L"PersistentLevel.BP_MapTransitionTrigger_C_6")
+        return "Passage to the Water Maiden chamber";
+    if(map==3110&&id==17&&path(actor)==L"/Game/Map/Dng/05Old/05Old_44/GD/Dng_05Old_44_01_GD.Dng_05Old_44_01_GD:"
+                                     L"PersistentLevel.BP_MapTransitionTrigger_C_6")
+        return "Arch to the Water Crystal chamber";
+    return nullptr;
+}
 constexpr std::wstring_view oblivion_palace_level=
     L"/Game/Map/Town/02Lan/02Lan_22/GD/Town_02Lan_22_01_GD.Town_02Lan_22_01_GD:PersistentLevel.";
 struct OblivionRewardDoor {
@@ -728,7 +739,18 @@ const char* authored_transition_label(int map_id,UObject* actor,const EffectiveT
         if(transition.event_only&&transition.map_id==-1&&transition.point_id==-1)return "Far-side mountain passage";
         if(!transition.event_only&&transition.map_id==1000&&transition.point_id==43)return "Far-side exit to the world map";
     }
+    if(transition.event_only&&(map_id==3080||map_id==3110))
+        if(const auto* label=water_dungeon_story_exit(map_id,actor))return label;
     if(transition.point_id) {
+        if(map_id==3110) {
+            const auto id=read<int>(actor,L"m_UniqueId",1040);
+            if(id)if(const auto* label=chapter_three::water_shrine_exit_label(
+                *id,transition.map_id,*transition.point_id))return label;
+        } else if(map_id==3080) {
+            const auto id=read<int>(actor,L"m_UniqueId",1040);
+            if(id)if(const auto* label=chapter_three::exit_label(
+                map_id,*id,transition.map_id,*transition.point_id))return label;
+        }
         if(map_id==1000&&!transition.event_only&&transition.map_id==2050) {
             const auto exit=read<int>(actor,L"m_UniqueId",1040);
             if(exit==10&&transition.point_id==2)return "South entrance to the Dwarven Forge";
@@ -768,6 +790,51 @@ const char* authored_transition_label(int map_id,UObject* actor,const EffectiveT
         const auto exit=read<int>(actor,L"m_UniqueId",1040);
         if(exit==14||exit==15||exit==16)return "Enterprise takeoff point";
     }
+    return nullptr;
+}
+
+constexpr std::wstring_view water_shrine_gimmicks=
+    L"/Game/Map/Dng/05Old/05Old_44/GD/Dng_05Old_44_01_GD.Dng_05Old_44_01_GD:PersistentLevel.";
+constexpr std::wstring_view cave_of_waters_gimmicks=
+    L"/Game/Map/Dng/05Old/05Old_40/GD/Dng_05Old_40_01_GD.Dng_05Old_40_01_GD:PersistentLevel.";
+const char* water_dungeon_ladder_label(UObject* actor) {
+    if(!native_kind(actor,AreaKind::Ladder))return nullptr;
+    const auto name=path(actor);
+    const auto id=read<int>(actor,L"m_UniqueId",808);
+    if(name.starts_with(cave_of_waters_gimmicks)) {
+        const auto instance=std::wstring_view(name).substr(cave_of_waters_gimmicks.size());
+        if(id==0&&instance==L"BP_MapGimmickLadder_C_4")return "Entrance hall shortcut ladder";
+        if(id==1&&instance==L"BP_MapGimmick_Object_Ladderwood_C_0")return "Lower ladder in the Lake Dorr chamber";
+        if(id==2&&instance==L"BP_MapGimmick_Object_Ladderwood_C_1")return "Middle ladder in the Lake Dorr chamber";
+        if(id==3&&instance==L"BP_MapGimmick_Object_Ladderwood_C_2")return "Upper ladder by the Lake Dorr exit";
+        return nullptr;
+    }
+    if(!name.starts_with(water_shrine_gimmicks))return nullptr;
+    const auto instance=std::wstring_view(name).substr(water_shrine_gimmicks.size());
+    if(id==2&&instance==L"BP_MapGimmick_Object_Ladderwood_C_6")return "Ladder between the upper and lower hall";
+    if(id==30&&instance==L"BP_MapGimmick_Object_Ladderwood_C_2")return "Ladder between the lower hall and central walkway";
+    if(id==1&&instance==L"BP_MapGimmick_Object_Ladderwood_C_4")return "Ladder between the central walkway and lift landing";
+    if(id==76&&instance==L"BP_MapGimmickLadder_SplineMesh_C_1")return "Seal tower ladder";
+    return nullptr;
+}
+const char* water_dungeon_object_label(int map,AreaKind kind,UObject* actor) {
+    if(map!=3080&&map!=3110)return nullptr;
+    const auto name=path(actor);
+    const auto id=read<int>(actor,L"m_UniqueId",808);
+    if(kind==AreaKind::FieldItem) {
+        const auto prefix=map==3080?cave_of_waters_gimmicks:water_shrine_gimmicks;
+        const int first=map==3080?38:58;
+        if(id&&*id>=first&&*id<=first+2&&name.starts_with(prefix)&&
+           std::wstring_view(name).substr(prefix.size()).starts_with(L"BP_MapGimmick_FieldItem_Medal_C_"))
+            return "Tablet Shard";
+    }
+    if(map==3110&&kind==AreaKind::Elevator&&id==72&&name.starts_with(water_shrine_gimmicks)&&
+       name.ends_with(L":PersistentLevel.BP_MapGimmick_Floor_Elevator_Interact2_004_C_1"))
+        return "Lift between the lower floors of the Water Shrine";
+    if(map==3080&&kind==AreaKind::Interaction&&id==55&&
+       name==L"/Game/Map/Dng/05Old/05Old_40/EV/Dng_05Old_40_01_EV.Dng_05Old_40_01_EV:"
+             L"PersistentLevel.BP_MapGimmick_EventTrigger_C_1")
+        return "Pure Water";
     return nullptr;
 }
 std::string transition_label(MapContext& map,UObject* actor,const EffectiveTransition& transition,bool doorway=false) {
@@ -915,8 +982,9 @@ std::vector<AreaTarget> scan(UObject* pawn,const std::string* only,const StorySp
         const auto& info=area_kind_info(kind);
         const auto category=town?town->category:info.category;
         const bool mountain_ladder=kind==AreaKind::Ladder&&is_thunderclap_ladder(actor);
+        const auto* water_ladder=kind==AreaKind::Ladder?water_dungeon_ladder_label(actor):nullptr;
         const bool ladder=kind==AreaKind::Ladder&&
-            (is_town_ladder(actor)||mountain_ladder||is_mobliz_ladder(actor)||is_wind_shrine_ladder(actor));
+            (is_town_ladder(actor)||mountain_ladder||is_mobliz_ladder(actor)||is_wind_shrine_ladder(actor)||water_ladder);
         const auto end=ladder?capture_interaction_box(actor,pawn):std::nullopt;
         if(ladder&&!end)return;
         const auto position=end?std::optional{end->center}:navigation_position(actor);
@@ -944,6 +1012,7 @@ std::vector<AreaTarget> scan(UObject* pawn,const std::string* only,const StorySp
         std::string label=tr(kind==AreaKind::Person?person_label(actor):
             object_appearance_label(kind,actor->GetClassPrivate()->GetNamePrivate().ToString(),object_state));
         if(town)label=tr(town->label);
+        if(water_ladder)label=tr(water_ladder);
         if(mountain_ladder) {
             const auto ladder_id=read<int>(actor,L"m_UniqueId",808);
             label=tr(ladder_id==1?"Ladder between the main trail and middle ledge":
@@ -954,6 +1023,7 @@ std::vector<AreaTarget> scan(UObject* pawn,const std::string* only,const StorySp
                 label=tr(name);
             if(const auto* rope=thunderclap_rope_label(actor))label=tr(rope);
         }
+        if(const auto* name=water_dungeon_object_label(map.current_map().value_or(-1),kind,actor))label=tr(name);
         if(kind==AreaKind::AutomaticLift)if(const auto* lift=siren_lift(actor))label=tr(lift->label);
         if(kind==AreaKind::Door) {
             if(const auto* door=mitra_door(actor)) label=tr(door->label);
@@ -1046,6 +1116,8 @@ std::vector<AreaTarget> scan(UObject* pawn,const std::string* only,const StorySp
         }
         if(kind->kind==AreaKind::Interaction&&
            (byte_call(actor,L"GetGimmickCondition")!=0||!capture_interaction_box(actor,pawn)))continue;
+        if(kind->kind==AreaKind::Raft&&((map.current_map()!=3080&&map.current_map()!=3110)||
+           byte_call(actor,L"GetGimmickCondition")!=0||!capture_interaction_box(actor,pawn)))continue;
         if(town&&(map.current_map()!=town->map||
            !field_gimmick_offers_event(actor,utf8(std::wstring(town->event_id)))))continue;
         if(kind->kind==AreaKind::ElevatorCall||kind->kind==AreaKind::Elevator||kind->kind==AreaKind::Book) {
@@ -1088,7 +1160,9 @@ std::vector<AreaTarget> scan(UObject* pawn,const std::string* only,const StorySp
         const auto facts=exit_facts(actor,map,pawn);
         const bool mountain_passage=thunderclap_far_passage(map.current_map().value_or(-1),actor)&&
             facts.transition.transition.map_id==-1&&facts.transition.transition.point_id==-1;
-        if(tally.admit(exit_verdict(facts,mountain_passage),AreaKind::Exit))
+        const bool water_passage=facts.transition.transition.event_only&&
+            water_dungeon_story_exit(map.current_map().value_or(-1),actor);
+        if(tally.admit(exit_verdict(facts,mountain_passage||water_passage),AreaKind::Exit))
             add(actor,*id,AreaKind::Exit,std::nullopt,&facts.transition.transition);
     }
     order_targets(result);
@@ -1513,6 +1587,7 @@ bool is_wind_shrine_ladder(UObject* actor) {
         path(actor)==L"/Game/Map/Dng/04Dir/04Dir_42/GD/Dng_04Dir_42_01_GD.Dng_04Dir_42_01_GD:"
             L"PersistentLevel.BP_MapGimmick_Object_Ladderwood_C_1";
 }
+bool is_water_dungeon_ladder(UObject* actor) {return water_dungeon_ladder_label(actor)!=nullptr;}
 
 std::optional<ActivationBox> capture_interaction_box(UObject* actor,UObject* pawn) {
     const auto player_overlap=[&](UObject* component)->std::optional<ActivationBox> {
@@ -1536,7 +1611,8 @@ std::optional<ActivationBox> capture_interaction_box(UObject* actor,UObject* paw
         const auto end=mysidia_warp_end(actor,pawn);
         return end?std::optional{end->box}:std::nullopt;
     }
-    if((is_town_ladder(actor)||is_thunderclap_ladder(actor)||is_mobliz_ladder(actor)||is_wind_shrine_ladder(actor))&&
+    if((is_town_ladder(actor)||is_thunderclap_ladder(actor)||is_mobliz_ladder(actor)||is_wind_shrine_ladder(actor)||
+        is_water_dungeon_ladder(actor))&&
        actor_world(actor)==actor_world(pawn)&&
        byte_call(actor,L"GetGimmickCondition")==0) {
         const auto origin=navigation_position(pawn);
@@ -1547,7 +1623,7 @@ std::optional<ActivationBox> capture_interaction_box(UObject* actor,UObject* paw
         if(!origin||!bottom||!top||top->center.z<=bottom->center.z)return {};
         const bool upper=std::abs(top->center.z-origin->z)<std::abs(bottom->center.z-origin->z);
         if(interaction_box_enabled(actor,upper?high:low)!=true)return {};
-        if(upper&&is_wind_shrine_ladder(actor)) {
+        if(upper&&(is_wind_shrine_ladder(actor)||is_water_dungeon_ladder(actor))) {
             // The overlap box is on the drop. Use the native standing point
             // on the walkway, where the player can start the climb down.
             auto* landing=object_value(actor,L"m_TopLandingPoint",984);
@@ -1606,6 +1682,7 @@ std::optional<ActivationBox> capture_interaction_box(UObject* actor,UObject* paw
 bool requires_checked_interaction_box(UObject* actor) {
     return town_interaction(actor)||mysidia_warp(actor)||is_town_ladder(actor)||research_lab_warp(actor)||research_lab_rope(actor)||
         is_thunderclap_ladder(actor)||thunderclap_rope_label(actor)||is_mobliz_ladder(actor)||is_wind_shrine_ladder(actor)||
+        is_water_dungeon_ladder(actor)||
         research_lab_pickup_or_console(actor)||
         native_kind(actor,AreaKind::TreasureChest)||
         native_kind(actor,AreaKind::Door)||native_kind(actor,AreaKind::ElevatorCall)||native_kind(actor,AreaKind::Elevator)||

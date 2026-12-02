@@ -58,24 +58,66 @@ inline constexpr std::array shrine_home_turns{
 };
 inline constexpr std::array shrine_tower_turns{Vec3{-1470,11990,0},Vec3{-1130,11990,0}};
 inline constexpr std::array shrine_west_turns{Vec3{-2230,11810,0}};
+inline constexpr std::array cave_first_chest_turns{Vec3{770,10430,0},Vec3{830,9750,0},Vec3{990,9650,0}};
+inline constexpr std::array cave_second_chest_turns{Vec3{810,39250,0},Vec3{1210,39790,0},Vec3{1950,39490,0}};
+inline constexpr std::array cave_side_pool_turns{
+    Vec3{2390,37870,0},Vec3{2610,37570,0}
+};
+inline constexpr auto cave_pocket_turns=[] {
+    auto turns=first_pool_turns;
+    turns[turns.size()-2]={1569,12004,0};
+    turns.back()={1545,12824,0};
+    return turns;
+}();
 inline std::optional<Crossing> crossing(StoryCrossing id) {
-    constexpr WaterBounds first_cave{-490,2750,8600,12795},second_cave{525,2900,36550,40450},
+    constexpr WaterBounds first_cave{-490,2750,8600,13760},second_cave{525,2900,36550,40450},
         third_cave{-415,2510,65800,69950},shrine_entry{340,2130,41520,43850},
         shrine_basin{-2760,-880,11500,12680};
     switch(id) {
     case StoryCrossing::CaveFarBank:
-        return Crossing{3080,11,-1,L"GetOffAreaBoxComponent2","Landing on the far bank",
+        return Crossing{3080,11,-1,L"GetOffAreaBoxComponent2","Far landing toward the second pool",
             {2110,11510,0},first_cave,first_pool_turns};
+    case StoryCrossing::CaveFirstDock:
+        return Crossing{3080,11,-1,L"GetOffAreaBoxComponent","First pool landing by the entrance",
+            {650,10870,0},first_cave,{}};
+    case StoryCrossing::CaveFirstChestDock:
+        return Crossing{3080,11,-1,L"CPP_MapGimmick_Raft_GetOff_BoxComponent_0","First pool chest landing",
+            {1395,9635,0},first_cave,cave_first_chest_turns};
+    case StoryCrossing::CavePocketDock:
+        return Crossing{3080,11,-1,L"CPP_MapGimmick_Raft_GetOff_Box1","Side landing beyond the waterfall",
+            {1560,13651,0},first_cave,cave_pocket_turns};
     case StoryCrossing::CaveNextPool:
-        return Crossing{3080,6,10002,nullptr,"Passage to the third pool",{2705,38725,0},second_cave,second_pool_turns};
+        return Crossing{3080,6,10002,nullptr,"Passage to the main third pool",{2705,38725,0},second_cave,second_pool_turns};
+    case StoryCrossing::CaveSidePool:
+        return Crossing{3080,7,10004,nullptr,"Passage to the third pool side chamber",
+            {2705,37565,0},second_cave,cave_side_pool_turns};
+    case StoryCrossing::CaveSecondDock:
+        return Crossing{3080,12,-1,L"GetOffAreaBoxComponent","Second pool landing by the entrance",
+            {805,39255,0},second_cave,{}};
+    case StoryCrossing::CaveSecondChestDock:
+        return Crossing{3080,12,-1,L"GetOffAreaBoxComponent2","Second pool chest landing",
+            {1995,39385,0},second_cave,cave_second_chest_turns};
     case StoryCrossing::CaveUpperPassage:
         return Crossing{3080,12,-1,L"CPP_MapGimmick_Raft_GetOff_Box","Landing below the upper passage",
             {630,67550,0},third_cave,north_channel_turns};
+    case StoryCrossing::CaveLastChestDock:
+        return Crossing{3080,12,-1,L"CPP_MapGimmick_Raft_GetOff_Box2","Landing by the third pool water switch",
+            {1915,66375,0},third_cave,{}};
+    case StoryCrossing::CaveLastReturn:
+        return Crossing{3080,8,10003,nullptr,"Main return channel to the second pool",
+            {-318,69380,0},third_cave,{}};
+    case StoryCrossing::CaveSideChestDock:
+        return Crossing{3080,12,-1,L"CPP_MapGimmick_Raft_GetOff_Box1","Third pool side chamber chest landing",
+            {90,67510,0},{-430,465,67430,68080},{}};
     case StoryCrossing::CaveHiddenReturn:
         return Crossing{3080,10,10005,nullptr,"Passage back to the second pool",
             {-318,67645,0},{-430,465,67430,68080},{}};
     case StoryCrossing::ShrinePedestalPassage:
-        return Crossing{3110,3,7,nullptr,"Passage to the pedestal room",{1910,42310,0},shrine_entry,shrine_outbound_turns};
+        return Crossing{3110,3,7,nullptr,"Left channel to the seal bank",{1910,42310,0},shrine_entry,shrine_outbound_turns};
+    case StoryCrossing::ShrineMiddlePassage:
+        return Crossing{3110,5,8,nullptr,"Middle channel to the second boat room",{1910,43100,0},shrine_entry,shrine_outbound_turns};
+    case StoryCrossing::ShrineRightPassage:
+        return Crossing{3110,6,9,nullptr,"Right channel to the second boat room",{1910,43500,0},shrine_entry,shrine_outbound_turns};
     case StoryCrossing::ShrinePedestalLanding:
         return Crossing{3110,7,-1,L"GetOffAreaBoxComponent2","Landing by the large crystal pedestal",
             {108,50450,0},{-620,240,50060,50840},{}};
@@ -83,11 +125,17 @@ inline std::optional<Crossing> crossing(StoryCrossing id) {
         return Crossing{3110,0,10,nullptr,"Passage back to the first boat room",
             {-475,50450,0},{-620,240,50060,50840},{}};
     case StoryCrossing::ShrineSecondChannelReturn:
-        return Crossing{3110,12,11,nullptr,"Passage back to the first boat room",
+        return Crossing{3110,12,11,nullptr,"Middle return channel to the first boat room",
             {-475,51450,0},{-620,240,51060,51770},{}};
     case StoryCrossing::ShrineThirdChannelReturn:
-        return Crossing{3110,13,12,nullptr,"Passage back to the first boat room",
+        return Crossing{3110,13,12,nullptr,"Right return channel to the first boat room",
             {-475,52100,0},{-620,240,51800,52440},{}};
+    case StoryCrossing::ShrineMiddleLanding:
+        return Crossing{3110,7,-1,L"\u8239\u7740\u304d\u58343","Middle channel chest landing",
+            {108,51450,0},{-620,240,51060,51770},{}};
+    case StoryCrossing::ShrineRightLanding:
+        return Crossing{3110,7,-1,L"\u8239\u7740\u304d\u58344","Right channel chest landing",
+            {108,52100,0},{-620,240,51800,52440},{}};
     case StoryCrossing::ShrineHomeLanding:
         return Crossing{3110,7,-1,L"GetOffAreaBoxComponent","Landing by the central hall passage",
             {750,43545,0},shrine_entry,shrine_home_turns};
@@ -98,6 +146,32 @@ inline std::optional<Crossing> crossing(StoryCrossing id) {
         return Crossing{3110,8,-1,L"GetOffAreaBoxComponent","Landing below the water pedestal",
             {-2365,11748,0},shrine_basin,shrine_west_turns};
     }
+    return {};
+}
+
+inline std::span<const StoryCrossing> raft_exits(int map,Vec3 position) {
+    using enum StoryCrossing;
+    if(map==3080) {
+        static constexpr std::array first{CaveFarBank,CaveFirstChestDock,CavePocketDock,CaveFirstDock};
+        static constexpr std::array second{CaveNextPool,CaveSidePool,CaveSecondChestDock,CaveSecondDock};
+        static constexpr std::array third{CaveUpperPassage,CaveLastChestDock,CaveLastReturn};
+        static constexpr std::array side{CaveSideChestDock,CaveHiddenReturn};
+        if(crossing(side.front())->water.contains(position))return side;
+        if(crossing(first.front())->water.contains(position))return first;
+        if(crossing(second.front())->water.contains(position))return second;
+        if(crossing(third.front())->water.contains(position))return third;
+        return {};
+    }
+    if(map!=3110)return {};
+    static constexpr std::array first{ShrinePedestalPassage,ShrineMiddlePassage,ShrineRightPassage,ShrineHomeLanding};
+    static constexpr std::array left{ShrinePedestalLanding,ShrineReturnPassage};
+    static constexpr std::array middle{ShrineMiddleLanding,ShrineSecondChannelReturn};
+    static constexpr std::array right{ShrineRightLanding,ShrineThirdChannelReturn};
+    static constexpr std::array basin{ShrineTowerLanding,ShrineWestLanding};
+    for (const std::span<const StoryCrossing> exits : {std::span<const StoryCrossing>(first),
+         std::span<const StoryCrossing>(left),std::span<const StoryCrossing>(middle),
+         std::span<const StoryCrossing>(right),std::span<const StoryCrossing>(basin)})
+        if(crossing(exits.front())->water.contains(position))return exits;
     return {};
 }
 

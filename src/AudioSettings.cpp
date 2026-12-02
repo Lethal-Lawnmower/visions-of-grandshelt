@@ -1,22 +1,12 @@
 #include "resonance/AudioSettings.hpp"
+#include "AtomicTextFile.hpp"
 #include <algorithm>
 #include <array>
-#include <atomic>
 #include <charconv>
 #include <fstream>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <utility>
-#ifdef _WIN32
-#define WIN32_LEAN_AND_MEAN
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
-#else
-#include <unistd.h>
-#endif
 
 namespace resonance {
 namespace {
@@ -59,26 +49,6 @@ void apply_setting(AudioSettings& settings,std::string_view key,std::string_view
     }
 }
 
-std::filesystem::path temporary_name(std::filesystem::path path) {
-    static std::atomic<unsigned long long> sequence{};
-#ifdef _WIN32
-    const auto pid=GetCurrentProcessId();
-#else
-    const auto pid=getpid();
-#endif
-    path += ".tmp."+std::to_string(pid)+"."+std::to_string(sequence.fetch_add(1,std::memory_order_relaxed));
-    return path;
-}
-
-bool replace_file(const std::filesystem::path& from,const std::filesystem::path& to) {
-#ifdef _WIN32
-    return MoveFileExW(from.c_str(),to.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)!=0;
-#else
-    std::error_code error;
-    std::filesystem::rename(from,to,error);
-    return !error;
-#endif
-}
 }
 
 AudioSettings load_audio_settings(const std::filesystem::path& path) {
@@ -94,23 +64,12 @@ AudioSettings load_audio_settings(const std::filesystem::path& path) {
 }
 
 bool save_audio_settings(const std::filesystem::path& path,const AudioSettings& settings) {
-    if(path.filename().empty())return false;
-    std::error_code error;
-    const auto parent=path.parent_path();
-    if(!parent.empty())std::filesystem::create_directories(parent,error);
-    if(error)return false;
-
-    const auto temporary=temporary_name(path);
-    std::ofstream file(temporary,std::ios::binary|std::ios::trunc);
-    if(!file)return false;
+    std::string text;
     for(const auto& [name,member]:volume_fields)
-        file<<name<<'='<<bounded_volume(settings.*member)<<'\n';
+        text += std::string(name) + '=' + std::to_string(bounded_volume(settings.*member)) + '\n';
     for(const auto& [name,member]:toggle_fields)
-        file<<name<<'='<<(settings.*member?'1':'0')<<'\n';
-    file.close();
-    if(file&&replace_file(temporary,path))return true;
-    std::filesystem::remove(temporary,error);
-    return false;
+        text += std::string(name) + '=' + (settings.*member ? '1' : '0') + '\n';
+    return write_atomic_text(path, text);
 }
 
 double audio_gain(int percent,bool enabled) noexcept {
