@@ -1,4 +1,5 @@
 #include "../src/ChapterSixShrines.hpp"
+#include "../src/ChapterSixRoads.hpp"
 
 #include <iostream>
 #include <stdexcept>
@@ -13,6 +14,27 @@ void require(bool condition, const char* description) {
 void expect_leg(Location location, TrialState state, Kind kind, int id) {
     const auto leg = next_leg(location, state);
     require(leg && leg->kind == kind && leg->id == id, "unexpected shrine continuation");
+}
+
+void roads_distinguish_bridge_levels_and_mountain_exit() {
+    using namespace resonance::chapter_six_roads;
+    const auto low=shrine_road({12218,-18013,1264},true);
+    const auto high=shrine_road({12218,-18013,1538},true);
+    require(low.front().y < -19000 && low.front().z < 1300 && high.front().z > 1400,
+        "under the bridge, return to the ramp instead of joining the deck");
+    const auto mountain=shrine_road({16790,-18445,1517},false);
+    const auto town=shrine_road({15492,-18753,1303},false);
+    require(mountain.front().x>16000 && town.front().z<1400 && town.back().x==mountain.back().x,
+        "the mountain and town start at different heights on the way to Gronoa");
+    const auto threshold=shrine_road({12164.50,-20277.20,1620.41},true);
+    require(threshold.front().x<12170 && threshold.front().y>-20277 && threshold.front().y<-20000 &&
+        threshold.back().x==low.back().x,"leave the recessed shrine entrance before joining the road");
+    const auto ledge=shrine_road({13104.28,-19709.12,1531.94},true);
+    require(ledge.front().x>13200 && ledge.front().y<-19600,"clear the rock before turning toward the ramp");
+    const auto across=shrine_road({15492,-18753,1303},true);
+    require(across.front().x==town.front().x && across.back().y==low.back().y && across.back().y>-17000,
+        "onward from Duggle, turn toward the crossing to Sanctissimus");
+    require(town.back().y<-20200 && low.back().x==high.back().x,"keep each entrance distinct");
 }
 
 void gronoa_routes_each_floor_and_reopens_the_return() {
@@ -74,6 +96,7 @@ void lifts_and_courtyard_follow_the_authored_sequence() {
 
 int main() {
     try {
+        roads_distinguish_bridge_levels_and_mountain_exit();
         gronoa_routes_each_floor_and_reopens_the_return();
         shrine_trials_require_the_current_check();
         lifts_and_courtyard_follow_the_authored_sequence();

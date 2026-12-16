@@ -3,6 +3,7 @@
 #include <array>
 #include <cmath>
 #include <optional>
+#include <string_view>
 
 namespace resonance::chapter_six_lab {
 inline constexpr int map_id = 3220;
@@ -22,7 +23,7 @@ inline bool between(double value, double lower, double upper) {
 
 // Native MapAreaId scopes the observation. Elevation and horizontal bounds
 // distinguish adjacent RecastNavMesh-LocalMap components within that area.
-inline Place locate(int area, Vec3 feet) {
+inline Place locate(int area, Vec3 feet, int phase = jade_objective) {
     if (!std::isfinite(feet.x) || !std::isfinite(feet.y) || !std::isfinite(feet.z))
         return Place::Unknown;
     const auto x = [&](double lower, double upper) { return between(feet.x, lower, upper); };
@@ -71,7 +72,10 @@ inline Place locate(int area, Vec3 feet) {
         if (x(-1400,275) && y(19080,19920) && z(3070,3250)) return Place::UpperLift;
         [[fallthrough]];
     case 12:
-        if (x(-425,1530) && y(19080,19920) && z(35,310)) return Place::LowerLift;
+        // Both directions enter the trigger before reaching its center.
+        // On return the opening is already behind the player at x=1576.
+        if (x(-425,phase == return_objective ? 1590 : 1530) && y(19080,19920) && z(35,310))
+            return Place::LowerLift;
         if (x(1530,2075) && y(19080,19920) && z(35,310)) return Place::LowerLabDoor;
         break;
     case 13:
@@ -143,6 +147,22 @@ inline constexpr std::array<Leg, static_cast<std::size_t>(LegId::Count)> legs{{
     {Kind::AutoDoor,48,0,"lab-jade-hall-return-door","Automatic door back to the elevator","Walk through the automatic door toward the elevator."}
 }};
 inline const Leg& describe(LegId id) { return legs[static_cast<std::size_t>(id)]; }
+
+// The lift and the automatic door take control as soon as the player
+// enters their volume, often before the walking target reports arrival.
+inline bool walk_on_handoff(int phase,int from,int to,std::string_view selected,std::string_view next) {
+    const auto match=[&](LegId before,LegId after) {
+        return selected.ends_with(std::string("|step:")+describe(before).key)&&
+            next.ends_with(std::string("|step:")+describe(after).key);
+    };
+    if(phase==jade_objective&&to==12)
+        return (from==11&&match(LegId::LabLiftDown,LegId::JadeHallDoor))||
+            (from==12&&match(LegId::JadeHallDoor,LegId::JadeLabExit));
+    if(phase==return_objective&&from==12)
+        return (to==12&&match(LegId::JadeHallReturnDoor,LegId::LabLiftUp))||
+            (to==11&&match(LegId::LabLiftUp,LegId::NorthReturn));
+    return false;
+}
 
 struct WarpSite {
     int id;

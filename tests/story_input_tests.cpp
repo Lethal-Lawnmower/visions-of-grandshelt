@@ -181,6 +181,14 @@ void research_lab_follows_native_puzzle_changes() {
 }
 void research_lab_routes_each_portal_landing_and_elevator() {
     using namespace chapter_six_lab;
+    require(walk_on_handoff(6030,11,12,"old|step:lab-lift-down","new|step:lab-jade-hall-door")&&
+        walk_on_handoff(6030,12,12,"old|step:lab-jade-hall-door","new|step:lab-jade-exit")&&
+        walk_on_handoff(6040,12,11,"old|step:lab-lift-up","new|step:lab-north-return"),
+        "live lift and sliding door overlaps can move the player before auto-walk announces arrival");
+    require(!walk_on_handoff(6030,11,11,"old|step:lab-lift-down","new|step:lab-jade-hall-door")&&
+        !walk_on_handoff(6040,11,12,"old|step:lab-lift-down","new|step:lab-jade-hall-door")&&
+        !walk_on_handoff(6030,11,12,"old|step:lab-lift-down","new|step:lab-jade-exit"),
+        "a mismatched phase, area or next objective must not resume movement");
     State state;
     const auto choose=[&](int phase, int area, Vec3 point) {return next_leg(phase,locate(area,point),state);};
     constexpr std::array positions{Vec3{103,6150,-100}, Vec3{445,7566,-105}, Vec3{-607,9884,-105},
@@ -196,6 +204,9 @@ void research_lab_routes_each_portal_landing_and_elevator() {
     require(choose(6030,10,{-480,14500,112})==LegId::Card3, "the uncollected third card is the next goal");
     state.cards[2]=true;
     require(choose(6030,10,{-480,14500,112})==LegId::Card3Warp, "the card room's return portal becomes relevant");
+    require(locate(12,{1576,19500,152},6040)==Place::LowerLift&&
+        locate(12,{1576,19500,152},6030)==Place::LowerLabDoor,
+        "the open door overlap leads onward in the current travel direction");
     const Vec3 return_shelf{1510,5880,320};
     require(!choose(6030,7,return_shelf), "an unreadable rope does not supply a climb");
     state.rope_lowered=false;

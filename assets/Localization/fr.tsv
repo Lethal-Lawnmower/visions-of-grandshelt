@@ -1359,8 +1359,8 @@ Critically weakened	Gravement affaibli
 {0} plus {1}	{0} plus {1}
 {0} remains selected. Use Page Up or Page Down to choose another target.	{0} reste sélectionné. Utilisez Page précédente ou Page suivante pour changer de cible.
 {0} {1}	{0} {1}
-{0} {1}, decreased by {2}	{0} {1}, en baisse de {2}
-{0} {1}, increased by {2}	{0} {1}, en hausse de {2}
+{0} {1}, minus {2}	{0} {1}, moins {2}
+{0} {1}, plus {2}	{0} {1}, plus {2}
 {0} {1}.	{0}. {1}.
 {0}%	{0} %
 {0}, target point {1} higher	{0}, cible située {1} plus haut
@@ -1455,3 +1455,10 @@ Platform ride started. Stay on the platform until it stops.	La plateforme est en
 A walking approach to this library platform could not be verified.	L’accès à pied à cette plateforme de la bibliothèque n’a pas pu être vérifié.
 A walking route across the library ramp could not be verified.	L’itinéraire à pied par la rampe de la bibliothèque n’a pas pu être vérifié.
 Automatic walking paused at the north gallery bend. Start the manual beacon to follow the turn.	Marche automatique interrompue au virage de la galerie nord. Activez la balise manuelle pour suivre le virage.
+Gronoa	Gronoa
+At Gronoa. Follow the game's scene.	Arrivée à Gronoa. Suivez la scène du jeu.
+Board the Enterprise to fly to Gronoa.	Montez à bord de l’Entreprise pour rejoindre Gronoa.
+Steer the airship toward Gronoa. Turn on guidance for the beacon.	Dirigez l’aéronef vers Gronoa. Activez le guidage pour entendre la balise.
+Rugged Mountain Path	Sentier de montagne escarpé
+Take the mountain path to the south exit.	Suivez le sentier de montagne jusqu’à la sortie sud.
+Gear. {0}. Character totals. {1}	Équipement. {0}. Totaux du personnage. {1}

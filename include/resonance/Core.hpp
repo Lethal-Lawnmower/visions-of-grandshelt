@@ -24,6 +24,8 @@ struct MenuSnapshot {
     bool speak_value_only_on_change{};
     // The focused label already contains the active modal's visible text.
     bool includes_screen_introduction{};
+    // Gear candidates keep the full visible comparison for explicit review.
+    std::optional<std::string> equipment_review;
 };
 struct OptionObservation {
     std::string label;
@@ -79,6 +81,8 @@ public:
     const std::string& repeat() const { return last_; }
 private:
     std::string context_, menu_, menu_value_, menu_text_, details_, hints_, dialogue_, last_;
+    std::string waiting_equipment_;
+    unsigned long long equipment_since_{};
     std::optional<JournalPassage> journal_page_;
     unsigned long long journal_moved_at_{}, journal_read_input_{};
     bool journal_opening_read_{};

@@ -102,28 +102,42 @@ std::vector<SpeechEvent> ReaderCore::observe(const Frame& frame) {
             }
         }
     } else dialogue_.clear();
+    if(!frame.menu||!frame.menu->equipment_review)waiting_equipment_.clear();
     if(frame.menu) {
         const auto& m=*frame.menu;
         if(m.visible && m.ready && !m.label.empty()) {
             const auto key=m.id+"\n"+std::to_string(m.index)+"\n"+m.label+"\n"+
                 (m.speak_value_only_on_change?"":m.value)+(m.enabled?"+":"-");
             const bool changed=key!=menu_;
+            // The visible effect is often bound a few frames after the row.
+            // Never hold a new selection indefinitely for an absent tooltip.
+            if(changed&&m.equipment_review&&(!m.details||m.details->empty())) {
+                if(waiting_equipment_!=key) {
+                    waiting_equipment_=key;
+                    equipment_since_=frame.observed_at;
+                }
+                if(frame.observed_at-equipment_since_<250)return result;
+            }
+            waiting_equipment_.clear();
             const bool value_changed=m.speak_value_only_on_change&&m.value!=menu_value_;
             std::string supplement;
-            if(changed||value_changed) {
+            const bool effect_changed=m.equipment_review&&m.details&&*m.details!=details_;
+            if(changed||value_changed||effect_changed) {
                 menu_=key;
                 menu_value_=m.value;
                 menu_text_=m.label;
+                details_=m.details.value_or("");
+                if(m.equipment_review)append_sentence(menu_text_,details_);
                 append_sentence(menu_text_,m.value);
                 if(!m.enabled)append_sentence(menu_text_,tr("Unavailable"));
                 if(m.index>=0&&m.count>m.index)
                     append_sentence(menu_text_,trf("{0} of {1}",{std::to_string(m.index+1),std::to_string(m.count)}));
                 last_=menu_text_;
-                details_=m.details.value_or("");
-                append_sentence(last_,details_);
+                if(!m.equipment_review)append_sentence(last_,details_);
                 const bool interrupt=frame.menu_interrupts&&result.empty();
                 const auto selection=interrupt?SpeechDelivery::MenuSelection:SpeechDelivery::LatestSelection;
-                if(changed||!m.value.empty())
+                if(effect_changed&&!changed&&!value_changed)supplement=details_;
+                else if(changed||!m.value.empty())
                     result.push_back({changed?last_:m.value,interrupt,
                         m.index>=0||m.speak_value_only_on_change?selection:SpeechDelivery::Normal});
             } else if(m.details&&*m.details!=details_) {
@@ -186,11 +200,17 @@ std::vector<SpeechEvent> ReaderCore::observe(const Frame& frame) {
     return result;
 }
 void ReaderCore::reset() {
+    waiting_equipment_.clear();equipment_since_=0;
     context_.clear();menu_.clear();menu_value_.clear();menu_text_.clear();details_.clear();hints_.clear();dialogue_.clear();last_.clear();
     journal_page_.reset();journal_moved_at_=journal_read_input_=0;journal_opening_read_=introduced_=false;
 }
 std::string current_review(const Frame& frame,const std::string& previous) {
     auto review=frame;review.introduction.clear();review.menu_hints.clear();
+    if(review.menu&&review.menu->equipment_review) {
+        review.menu->value=*review.menu->equipment_review;
+        if(!review.menu->details||review.menu->details->empty())
+            review.menu->equipment_review.reset();
+    }
     ReaderCore current;current.observe(review);
     auto result=current.repeat();
     if(!result.empty()&&review.menu&&review.menu->visible&&review.menu->ready&&review.menu->journal)

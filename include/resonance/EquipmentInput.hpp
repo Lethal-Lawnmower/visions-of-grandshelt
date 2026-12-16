@@ -29,5 +29,5 @@ std::optional<MenuSnapshot> equipment_row_snapshot(unreal::UObject* scene, unrea
 // nothing for this row. No value means the window still shows the previous
 // candidate, so the caller should wait for the next frame.
 std::optional<std::string> equipment_comparison(unreal::UObject* scene, unreal::UObject* focused,
-    const EquipmentReader& reader);
+    const EquipmentReader& reader, std::optional<std::string>& review);
 }

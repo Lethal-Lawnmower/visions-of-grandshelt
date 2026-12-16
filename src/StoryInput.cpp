@@ -2321,10 +2321,11 @@ bool capture_chapter_six_field_leg(StorySnapshot& story,UObject* pawn,UObject* w
         story_step_actor(story,trigger.first,trigger.second,key,label,true);
         return true;
     };
-    if(map==2150&&(phase==6010||phase==6020||phase==6040||phase==6050||phase==6060)) {
+    const bool shrine_journey=phase==6100||phase==6120;
+    if(map==2150&&(phase==6010||phase==6020||phase==6040||phase==6050||phase==6060||shrine_journey)) {
         const auto field=capture_field_location(pawn);
         if(!field||field->map!=map)return false;
-        const bool leaving=phase==6020||phase==6060;
+        const bool leaving=phase==6020||phase==6060||shrine_journey;
         if(!leaving&&field->area==2) {
             const int id=phase==6050?2:1;
             const char* name=phase==6050?"Fina":"Village Elder";
@@ -2362,11 +2363,18 @@ bool capture_chapter_six_field_leg(StorySnapshot& story,UObject* pawn,UObject* w
         default:return false;
         }
     }
-    if(map==2160&&phase==6100) {
+    if(map==2160&&shrine_journey) {
         const auto field=capture_field_location(pawn);
         if(!field||field->map!=map||field->area!=0)return false;
         return gate(1,1000,2161,"duggle-overworld","Exit to the Gronoa overworld",
-            "Use the town exit to continue toward Gronoa Shrine.");
+            phase==6100?"Use the town exit to continue toward Gronoa Shrine.":"Use the town exit to continue on Gronoa.");
+    }
+    if(map==1000&&shrine_journey&&read<unsigned char>(pawn,L"m_MapMovementMethod",1920)==1) {
+        // The eastern road from Gaberada ends at the mountain. The shrine
+        // entrances are on the far side, beyond the south exit.
+        const auto origin=tracked_actor_position(pawn);
+        if(origin&&origin->x>17600.&&origin->x<21200.&&origin->y<-10000.&&origin->y>-18000.&&origin->z<1250.)
+            return gate(36,3230,0,"rugged-entrance","Rugged Mountain Path","Take the mountain path to the south exit.");
     }
     if(map==1000&&phase==6060) {
         auto closest=event(173,"C06_609_01");
@@ -2386,7 +2394,7 @@ bool capture_chapter_six_field_leg(StorySnapshot& story,UObject* pawn,UObject* w
         if(const auto trigger=event(5,"C06_611_01"))return select_event(*trigger,"rugged-overlook",
             "Story marker at the mountain overlook","Continue to the overlook on the mountain path.");
     }
-    if(map==3230&&phase==6090) {
+    if(map==3230&&(phase==6090||shrine_journey)) {
         return gate(1,1000,3232,"rugged-south","South exit of the mountain path","Leave the mountain path through the south exit.");
     }
     if(map==3240&&phase==6110) {
@@ -2414,7 +2422,7 @@ bool capture_chapter_six_lab(StorySnapshot& story,UObject* pawn,UObject* world,i
     const auto field=capture_field_location(pawn);
     const auto feet=getter<Vec3>(pawn,L"GetNavAgentLocation");
     if(!field||field->map!=map||!feet)return unavailable(tr("The current laboratory room could not be verified."));
-    const auto place=locate(field->area,*feet);
+    const auto place=locate(field->area,*feet,phase);
     if(place==Place::Unknown)return unavailable(tr("The next laboratory approach is unavailable from this position."));
     const auto registry=registered_story_gimmicks(world);
     const auto lab_actor=[&](int id,const wchar_t* type) -> UObject* {
@@ -2559,10 +2567,14 @@ bool capture_chapter_six_lab(StorySnapshot& story,UObject* pawn,UObject* world,i
     if(leg.kind==Kind::Ladder)story.destinations.back().interactable=false;
     return true;
 }
-bool capture_chapter_seven_leg(StorySnapshot& story,UObject* pawn,UObject* world,UObject* game_instance,int map,int quest) {
+bool capture_enterprise_and_chapter_seven(StorySnapshot& story,UObject* pawn,UObject* world,UObject* game_instance,
+        int map,int quest,std::span<const FilteredPoint> points) {
     if(!story.main_progress)return false;
     const int phase=*story.main_progress;
-    if(phase==6180 ? quest!=1006 : (quest!=1007||phase<7000||phase>7090))return false;
+    const bool gronoa=quest==1005&&phase==5310&&std::any_of(points.begin(),points.end(),[](const FilteredPoint& point) {
+        return point.role==0&&point.map_kind==0&&point.map_id==1000;
+    });
+    if(!gronoa&&(phase==6180 ? quest!=1006 : (quest!=1007||phase<7000||phase>7090)))return false;
 
     const auto gate=[&](int id,int to,int point,const char* key,const char* label,const char* instruction) {
         const auto manager=world_scoped(L"CPP_MapManager",world);
@@ -2581,7 +2593,19 @@ bool capture_chapter_seven_leg(StorySnapshot& story,UObject* pawn,UObject* world
         story_step_actor(story,point->first,point->second,key,label,true);
         return true;
     };
-    if(phase==6180||phase==7090) {
+    if(gronoa||phase==6180||phase==7090) {
+        if(gronoa&&map==1000&&read<unsigned char>(pawn,L"m_MapMovementMethod",1920)==1) {
+            // The visible world pin is across the sea. On foot the ship
+            // can be parked at any landing, so use its current prompt.
+            story_step(story,"gronoa-board","Board the Enterprise to fly to Gronoa.");
+            const auto registry=registered_story_gimmicks(world);
+            auto* ship=registered_gimmick(registry,world,90000,L"/Script/mucha.CPP_MapGimmick");
+            if(ship&&story_actor_available(pawn,ship)&&getter<unsigned char>(ship,L"GetGimmickCondition")==0) {
+                const auto prompt=capture_interaction_box(ship,pawn);
+                if(prompt)story_step_actor(story,ship,prompt->center,"gronoa-board","Enterprise takeoff point");
+            }
+            return true;
+        }
         if(map==20002)return gate(0,20001,22,"enterprise-interior","Door into the Enterprise",
             "Go inside the Enterprise and make your way to the helm.");
         if(map==20001)return gate(1,1000,-1,"enterprise-helm","Enterprise helm",
@@ -2589,9 +2613,14 @@ bool capture_chapter_seven_leg(StorySnapshot& story,UObject* pawn,UObject* world
         if(map==1000&&is(pawn,L"/Script/mucha.CPP_MapUnit_AirShip")&&
            read<unsigned char>(pawn,L"m_MapMovementMethod",1920)==2) {
             const bool tower=phase==7090;
-            const auto approach=trigger(tower?74:14,tower?"C08_801_MapTransition":"C07_701_Trigger");
+            const auto approach=gronoa?trigger(172,"C06_601_Trigger"):
+                tower?trigger(74,"C08_801_MapTransition"):trigger(14,"C07_701_Trigger");
             if(!approach)return false;
-            if(tower) {
+            if(gronoa) {
+                story_step(story,"gronoa-flight","Steer the airship toward Gronoa. Turn on guidance for the beacon.");
+                story.flight_destination=StoryFlightDestination{approach->second,
+                    "flight:gronoa",tr("Gronoa"),tr("At Gronoa. Follow the game's scene.")};
+            } else if(tower) {
                 story_step(story,"crystal-tower-flight","Steer the airship toward the Crystal Tower. Turn on guidance for the beacon.");
                 story.flight_destination=StoryFlightDestination{approach->second,
                     "flight:crystal-tower",tr("Crystal Tower"),tr("At the Crystal Tower. Follow the game's scene.")};
@@ -3422,7 +3451,7 @@ StorySnapshot capture_story_input(UObject* pawn,const StorySnapshot& previous) {
             if(chapter_six_shrines::capture(result,pawn,world,*map,*main_id))return result;
             if(capture_chapter_six_field_leg(result,pawn,world,*map,*main_id))return result;
             if(capture_chapter_six_lab(result,pawn,world,*map,*main_id,*points))return result;
-            if(capture_chapter_seven_leg(result,pawn,world,game_instance,*map,*main_id))return result;
+            if(capture_enterprise_and_chapter_seven(result,pawn,world,game_instance,*map,*main_id,*points))return result;
             if(capture_chapter_eight_leg(result,pawn,world,*map,*main_id))return result;
             if(mitra_house_story(result,pawn,world,*map,*main_id,*points))return result;
             if(burning_castle_story(result,pawn,world,*map,*main_id,*points))return result;
@@ -3650,6 +3679,33 @@ std::optional<NativeMapMarker> mobliz_blueprints_approach(UObject* pawn,UObject*
     if(approach.step==chapter_two::LiftStep::Call)label=trf("Call pedestal for the {0}",{label});
     return NativeMapMarker{blueprints_marker,trf("{0}. {1}",{title,label}),approach.actor,approach.position,true};
 }
+
+// The building icons remain visible while the doors are closed. Guide to
+// the interaction first, then use the active entrance once the door opens.
+std::optional<std::pair<UObject*,Vec3>> gaberada_marker_entrance(UObject* pawn,UObject* world,UObject* pin,
+        std::wstring_view tag) {
+    const bool inn=tag==L"Field.Object.Interact.Type.Shop.Inn";
+    if(!inn&&tag!=L"Field.Object.Interact.Type.Shop.Weapon"&&tag!=L"Field.Object.Interact.Type.Shop.Armor"&&
+       tag!=L"Field.Object.Interact.Type.Shop.Tool")return {};
+    if(!path(pin).starts_with(L"/Game/Map/Town/08Gro/08Gro_01/GD/"
+            L"Town_08Gro_01_01_GD.Town_08Gro_01_01_GD:PersistentLevel.BP_MapIconPoint_C_"))return {};
+    const auto location=capture_field_location(pawn);
+    if(!location||location->map!=2150||(location->area!=0&&location->area!=1))return {};
+    const auto registry=registered_story_gimmicks(world);
+    auto* door=registered_gimmick(registry,world,inn?2:3,L"/Script/mucha.CPP_MapGimmick_Object_DoorBase");
+    if(!door)return {};
+    const auto open=gaberada_facility_door_open(door);
+    if(!open)return {};
+    if(!*open) {
+        if(const auto box=capture_interaction_box(door,pawn))return std::pair{door,box->center};
+        return {};
+    }
+    const auto manager=world_scoped(L"CPP_MapManager",world);
+    if(manager.ambiguous)return {};
+    const auto entry=active_story_gate(pawn,world,manager.object,inn?4:2,2150,inn?2154:2152);
+    if(entry)return std::pair{entry->actor,entry->position};
+    return {};
+}
 }
 
 std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_instance,UObject* minimap_vm,
@@ -3831,6 +3887,12 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
                 if(label.empty())label=tr("Local resident");
             }
             if(label.empty())continue;
+            if(*map==2150&&!side_quest) {
+                if(const auto door=gaberada_marker_entrance(pawn,world,actor,tag_name)) {
+                    target=door->first;
+                    target_position=door->second;
+                }
+            }
             NativeMapMarker marker;
             marker.id=std::move(marker_id);
             marker.label=std::move(label);

@@ -1359,8 +1359,8 @@ Critically weakened	빈사 상태
 {0} plus {1}	{0} 더하기 {1}
 {0} remains selected. Use Page Up or Page Down to choose another target.	{0} 선택이 유지됩니다. 다른 대상을 고르려면 Page Up이나 Page Down을 누르세요.
 {0} {1}	{0} {1}
-{0} {1}, decreased by {2}	{0} {1}, {2} 감소
-{0} {1}, increased by {2}	{0} {1}, {2} 증가
+{0} {1}, minus {2}	{0} {1}, 마이너스 {2}
+{0} {1}, plus {2}	{0} {1}, 플러스 {2}
 {0} {1}.	{0}. {1}.
 {0}%	{0}%
 {0}, target point {1} higher	{0}, 목표 지점은 {1} 더 높습니다
@@ -1455,3 +1455,10 @@ Platform ride started. Stay on the platform until it stops.	승강대가 출발�
 A walking approach to this library platform could not be verified.	이 도서관 승강대로 가는 도보 경로를 확인할 수 없습니다.
 A walking route across the library ramp could not be verified.	도서관 경사로를 지나는 도보 경로를 확인할 수 없습니다.
 Automatic walking paused at the north gallery bend. Start the manual beacon to follow the turn.	북쪽 회랑 모퉁이에서 자동 걷기를 멈췄습니다. 수동 비콘을 켜 모퉁이를 돌아가세요.
+Gronoa	고로노아
+At Gronoa. Follow the game's scene.	고로노아에 도착했습니다. 게임의 장면을 따라가세요.
+Board the Enterprise to fly to Gronoa.	엔터프라이즈에 탑승해 고로노아로 날아가세요.
+Steer the airship toward Gronoa. Turn on guidance for the beacon.	비공정을 고로노아 쪽으로 조종하세요. 안내를 켜면 비콘 소리가 들립니다.
+Rugged Mountain Path	험준한 산길
+Take the mountain path to the south exit.	산길을 따라 남쪽 출구까지 가세요.
+Gear. {0}. Character totals. {1}	장비. {0}. 캐릭터 총 능력치. {1}

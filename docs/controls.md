@@ -12,6 +12,8 @@ On the victory screen, use **Up/Down** on the keyboard or **D-pad Up/Down** to r
 
 Moving through a menu prioritizes the current selection. If you move quickly through several rows, speech can skip rows you already passed. In Equipment & Abilities, the readout pairs the selected slot type with its equipped item or ability.
 
+When you browse gear for a slot, the reader announces the item, its displayed effect, and only the character stats that change. “Physical Defense 358, plus 10” means the new total would be 358, up 10. **F5** reads the full comparison, including visible gear values and unchanged character totals. **F9** also reads the control hints. Turn on the game’s tips to hear item effects.
+
 ## Battle status
 
 The review starts on the acting ally when their party row is visible. You can change the review selection independently of the combat cursor.
@@ -93,7 +95,11 @@ In the Village of Kol, Story guides you to the inn door, the innkeeper, and the 
 
 While flying the Enterprise, use Home and End or RB with D-pad Left and Right to browse Story, Destinations, Map Markers, and tracked Side Quests when the game shows those targets. Choose a target with Page Up or Page Down, or RB with D-pad Up and Down. F8 reads the heading and distance. Delete or RB with the left-stick click starts the beacon. F9 reads whether the game currently allows landing. Steer and land with the game's controls.
 
-When Story sends you to the helm of the Enterprise, follow the deck door and the helm route. Select Story in flight and start the beacon for the tornado over Pharm. Story offers the entrance to Sian when field control returns after the encounter.
+For the trip from Dirnado to Gronoa, select **Story** aboard the Enterprise and follow the route to the helm. In flight, start the Story beacon and steer toward Gronoa until the scene starts. You can leave the shrine destinations for later.
+
+In Gaberada, choose the shop or inn under **Map Markers**. Open the door with the game’s interaction control. At the Research Center Ruins, take the portal after collecting the Level 3 card. Follow Story to the rolled ladder and lower it. At the top, hold Down to climb down. After reaching the floor, release the movement control and follow Story back to the hall.
+
+For the later trip to Pharm, follow the deck door and the helm route. Select Story in flight and start the beacon for the tornado over Pharm. Story offers the entrance to Sian when field control returns after the encounter.
 
 After Umbra, follow Story to the helm again. Once the Enterprise is airborne, press Delete or hold RB and click the left stick. Steer toward the Crystal Tower with the beacon. In the tower, Story announces the next passage or interaction as the game opens it. Use Exits to find the side chamber, the Middle Reach and Upper Reach landings, and the summit rest stop.
 

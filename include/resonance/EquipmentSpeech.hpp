@@ -54,10 +54,10 @@ inline std::string equipment_stat_label(std::string_view label) {
     return std::string(label);
 }
 
-inline std::string equipment_comparison_speech(const std::vector<EquipmentComparisonStat>& stats) {
+inline std::string equipment_comparison_speech(const std::vector<EquipmentComparisonStat>& stats, bool full = false) {
     std::string result;
     for (const auto& stat : stats) {
-        if (stat.stat.empty() || stat.displayed_value.empty()) continue;
+        if ((!full && !stat.difference) || stat.stat.empty() || stat.displayed_value.empty()) continue;
         const auto label = equipment_stat_label(stat.stat);
         if (!result.empty()) result += ". ";
         if (!stat.difference) {
@@ -66,7 +66,7 @@ inline std::string equipment_comparison_speech(const std::vector<EquipmentCompar
         }
         auto amount = std::to_string(stat.difference);
         if (stat.difference < 0) amount.erase(0, 1);
-        result += trf(stat.difference > 0 ? "{0} {1}, increased by {2}" : "{0} {1}, decreased by {2}",
+        result += trf(stat.difference > 0 ? "{0} {1}, plus {2}" : "{0} {1}, minus {2}",
             {label, stat.displayed_value, amount});
     }
     return result;

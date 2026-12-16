@@ -1359,8 +1359,8 @@ Critically weakened	瀕死
 {0} plus {1}	{0}と{1}を同時に
 {0} remains selected. Use Page Up or Page Down to choose another target.	{0}を引き続き選択しています。Page UpかPage Downで別の対象を選んでください。
 {0} {1}	{0} {1}
-{0} {1}, decreased by {2}	{0} {1}、{2}低下
-{0} {1}, increased by {2}	{0} {1}、{2}上昇
+{0} {1}, minus {2}	{0} {1}, マイナス {2}
+{0} {1}, plus {2}	{0} {1}, プラス {2}
 {0} {1}.	{0}。{1}。
 {0}%	{0}%
 {0}, target point {1} higher	{0}、目的地は{1}上です
@@ -1455,3 +1455,10 @@ Platform ride started. Stay on the platform until it stops.	昇降台が動き�
 A walking approach to this library platform could not be verified.	この昇降台までの歩行ルートを確認できませんでした。
 A walking route across the library ramp could not be verified.	図書館の坂道を通る歩行ルートを確認できませんでした。
 Automatic walking paused at the north gallery bend. Start the manual beacon to follow the turn.	北の回廊の曲がり角で自動歩行を一時停止しました。手動ビーコンを使って曲がってください。
+Gronoa	ゴロノア
+At Gronoa. Follow the game's scene.	ゴロノアに着きました。ゲームのシーンに従ってください。
+Board the Enterprise to fly to Gronoa.	エンタープライズに乗り、ゴロノアへ向かってください。
+Steer the airship toward Gronoa. Turn on guidance for the beacon.	飛空艇をゴロノアへ向けてください。ガイドをオンにするとビーコンが聞こえます。
+Rugged Mountain Path	険しい山道
+Take the mountain path to the south exit.	山道を南の出口まで進んでください。
+Gear. {0}. Character totals. {1}	装備。{0}。キャラクターの合計値。{1}

@@ -30,17 +30,19 @@ int main() {
         require(equipment_candidate_label({"", true, false, {}}).empty(), "a blank row must stay blank");
 
         require(equipment_comparison_speech({{"Phys. Atk.", "24", 2}, {"Mag. Atk.", "18", 4}}) ==
-            "Physical Attack 24, increased by 2. Magic Attack 18, increased by 4",
+            "Physical Attack 24, plus 2. Magic Attack 18, plus 4",
             "announce each native preview and compare it on the same line");
-        require(equipment_comparison_speech({{"Phys. Def.", "132", -4}}) == "Physical Defense 132, decreased by 4",
+        require(equipment_comparison_speech({{"Phys. Def.", "132", -4}}) == "Physical Defense 132, minus 4",
             "a lower preview must include the displayed value and decrease");
-        require(equipment_comparison_speech({{"Phys. Def.", "136"}}) == "Physical Defense 136",
-            "an unchanged visible stat keeps its value");
+        require(equipment_comparison_speech({{"Phys. Def.", "136"}}).empty(),
+            "unchanged totals do not bury the effect");
         require(equipment_comparison_speech({{"", "9", 4}, {"HP", "", 1}}).empty(),
             "a missing label or missing value must stay silent");
         require(equipment_comparison_speech({{"HP", "1,502", 70}, {"Atk", "21"}, {"Mag. Def.", "1", -2}}) ==
-            "HP 1,502, increased by 70. Attack 21. Magic Defense 1, decreased by 2",
+            "HP 1,502, plus 70. Magic Defense 1, minus 2",
             "keep native display order and number formatting");
+        require(equipment_comparison_speech({{"Phys. Def.", "136"}, {"HP", "1,502", 70}}, true) ==
+            "Physical Defense 136. HP 1,502, plus 70", "review retains unchanged totals");
         require(equipment_comparison_speech({}).empty(), "no visible comparison must stay silent");
 
         // Displayed numbers as the native text blocks render them.
@@ -66,7 +68,7 @@ int main() {
                 if (tab == line.npos) continue;
                 const auto key = line.substr(0, tab);
                 if (key == "Equipped" || key == "Equipped by {0}" || key == "another party member" ||
-                    key == "{0} {1}, increased by {2}" || key == "{0} {1}, decreased by {2}") ++found;
+                    key == "{0} {1}, plus {2}" || key == "{0} {1}, minus {2}") ++found;
             }
             require(found == 5, "every language catalog must translate the equipment speech keys");
         }

@@ -27,6 +27,8 @@
 #include "ChapterFourStory.hpp"
 #include "ChapterFiveLibrary.hpp"
 #include "ChapterFiveStory.hpp"
+#include "ChapterSixRoads.hpp"
+#include "ChapterSixLab.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -1046,7 +1048,7 @@ std::string equipment_parameter_name(UObject* brush) {
     return label.starts_with("MISSING STRING TABLE ENTRY")||label.starts_with("<MISSING")
         ?std::string{}:equipment_stat_label(label);
 }
-std::optional<std::string> selected_tooltip(UObject* instance,UObject* entry) {
+std::optional<std::string> selected_tooltip(UObject* instance,UObject* entry,std::string* item_stats=nullptr) {
     if(!instance)return {};
     constexpr auto layout_class=L"/Game/UI/Common/Info/Tooltip/Widget/WBP_TooltipLayout.WBP_TooltipLayout_C";
     constexpr auto tip_class=L"/Game/UI/Common/Info/Tooltip/Widget/WBP_Tooltip.WBP_Tooltip_C";
@@ -1089,6 +1091,10 @@ std::optional<std::string> selected_tooltip(UObject* instance,UObject* entry) {
             if(presented_within(label,widget))append_menu_text(description,clean(text(label,L"Text")));
         }
     });
+    if(item_stats&&!stats.empty()) {
+        *item_stats=std::move(stats);
+        return description;
+    }
     append_menu_text(description,stats);
     return description.empty()?std::nullopt:std::optional<std::string>{std::move(description)};
 }
@@ -1226,11 +1232,15 @@ std::optional<MenuSnapshot> menu_snapshot(UObject* top,UObject* instance,
             if(auto equipment=equipment_row_snapshot(equipment_scene,menu,s.entry,s.index,s.count,label,equipment_reader)) {
                 equipment->ready=equipment->ready&&ready;
                 if(equipment->ready) {
-                    // Announce the comparison with the selection. The tooltip
-                    // updates separately as the game finishes binding it.
-                    if(const auto compare=equipment_comparison(equipment_scene,s.entry,equipment_reader)) {
+                    auto& review=equipment->equipment_review;
+                    if(const auto compare=equipment_comparison(equipment_scene,s.entry,equipment_reader,review)) {
                         append_menu_text(equipment->value,*compare);
-                        equipment->details=selected_tooltip(instance,s.entry);
+                        std::string item_stats;
+                        equipment->details=selected_tooltip(instance,s.entry,review?&item_stats:nullptr);
+                        if(review&&!item_stats.empty()) {
+                            review=review->empty()?std::move(item_stats):
+                                trf("Gear. {0}. Character totals. {1}",{item_stats,*review});
+                        }
                     } else {
                         equipment->ready=false;
                     }
@@ -3891,7 +3901,8 @@ std::optional<NativeRoute> capsule_route(UObject* pawn,UObject* target,UObject* 
 }
 std::optional<NativeRoute> verified_walking_turns(const CapsuleSweep& sweep,const ActivationBox& walkway,
         Vec3 start,std::span<const Vec3> turns,WalkingAxes axes,double scale,bool ground_check,
-        std::uint64_t path_id,double arrival,std::size_t probes=1600,std::string_view diagnostic={},bool repair_corner=false) {
+        std::uint64_t path_id,double arrival,std::size_t probes=1600,std::string_view diagnostic={},bool repair_corner=false,
+        double join_metres=8.) {
     if(turns.empty()||!inside_box(walkway,start))return {};
     const auto end=turns.back();
     if(std::hypot(start.x-end.x,start.y-end.y)<=scale*arrival&&std::abs(start.z-end.z)<scale*.15)
@@ -3900,7 +3911,7 @@ std::optional<NativeRoute> verified_walking_turns(const CapsuleSweep& sweep,cons
         Vec3{.707,.707,0},Vec3{.707,-.707,0},Vec3{-.707,.707,0},Vec3{-.707,-.707,0}};
     for(std::size_t index=turns.size();index>0&&probes;--index) {
         const auto first=index-1;
-        if(index>1&&std::hypot(start.x-turns[first].x,start.y-turns[first].y)>scale*8.)continue;
+        if(index>1&&std::hypot(start.x-turns[first].x,start.y-turns[first].y)>scale*join_metres)continue;
         std::vector<Vec3> points{start};
         std::size_t previous_leg_start=0;
         std::size_t i=first;
@@ -3988,7 +3999,8 @@ std::optional<NativeRoute> olderion_tree_approach(UObject* pawn,UObject* target,
 }
 std::optional<NativeRoute> verified_trigger_turns(UObject* pawn,UObject* target,Vec3 start,
         const ActivationBox& bounds,std::span<const Vec3> turns,WalkingAxes axes,double scale,
-        bool ground_check,std::uint64_t path_id,std::size_t probes=1600,std::string_view diagnostic={},bool repair_corner=false) {
+        bool ground_check,std::uint64_t path_id,std::size_t probes=1600,std::string_view diagnostic={},bool repair_corner=false,
+        double join_metres=8.) {
     if(!inside_box(bounds,start)||turns.empty())return {};
     const auto box=capture_activation_box(target);
     const auto sweep=box?capture_capsule_sweep(pawn):std::nullopt;
@@ -4006,7 +4018,7 @@ std::optional<NativeRoute> verified_trigger_turns(UObject* pawn,UObject* target,
         return {};
     }
     return verified_walking_turns(*sweep,bounds,start,turns,axes,scale,ground_check,path_id,approach->arrival_metres,
-        probes,diagnostic,repair_corner);
+        probes,diagnostic,repair_corner,join_metres);
 }
 std::optional<NativeRoute> grandshelt_world_gate_approach(UObject* pawn,UObject* target,Vec3 start,
         WalkingAxes axes,double scale,bool ground_check,std::uint64_t path_id) {
@@ -4414,7 +4426,8 @@ std::optional<NativeRoute> old_town_story_route(UObject* pawn,UObject* target,in
 }
 std::optional<NativeRoute> verified_interaction_turns(UObject* pawn,UObject* target,Vec3 start,
         const ActivationBox& bounds,std::span<const Vec3> turns,WalkingAxes axes,double scale,
-        bool ground_check,std::uint64_t path_id,std::string_view diagnostic={},bool repair_corner=false) {
+        bool ground_check,std::uint64_t path_id,std::string_view diagnostic={},bool repair_corner=false,
+        double join_metres=8.) {
     if(!inside_box(bounds,start)||turns.empty())return {};
     const auto box=capture_interaction_box(target,pawn);
     const auto sweep=box?capture_capsule_sweep(pawn):std::nullopt;
@@ -4425,7 +4438,50 @@ std::optional<NativeRoute> verified_interaction_turns(UObject* pawn,UObject* tar
         return {};
     }
     return verified_walking_turns(*sweep,bounds,start,turns,axes,scale,ground_check,path_id,
-        approach->arrival_metres,1600,diagnostic,repair_corner);
+        approach->arrival_metres,1600,diagnostic,repair_corner,join_metres);
+}
+
+std::optional<NativeRoute> gaberada_street(UObject* pawn,UObject* target,Vec3 start,WalkingAxes axes,double scale,
+        bool ground_check,std::uint64_t path_id,bool log_query) {
+    constexpr ActivationBox town{{2050,-1900,95},{2350,2050,270},0};
+    if(!inside_box(town,start))return {};
+    // The navmesh cuts into the kerb near the upper street. Step clear,
+    // then use the ramps on the correct side of the row of buildings.
+    constexpr Vec3 corner{2670.76,-3517.02,161.97};
+    constexpr Vec3 ramp{2720.76,-3367.02,161.97};
+    constexpr Vec3 store{1560,-2610,82.15};
+    constexpr Vec3 lodging{3770,-2110,240.17};
+    if(path(target)==L"/Game/Map/Town/08Gro/08Gro_01/GD/Town_08Gro_01_01_GD.Town_08Gro_01_01_GD:"
+            L"PersistentLevel.BP_MapTransitionTrigger_C_2"&&start.y<-2600.&&start.x>2200.) {
+        constexpr std::array leave{corner,ramp,Vec3{2375.76,-1567.02,156.30},Vec3{1790.76,-1112.02,156.30},
+            Vec3{1270.76,-787.02,81.24},Vec3{-80,-300,-97.85}};
+        return verified_trigger_turns(pawn,target,start,town,leave,axes,scale,ground_check,path_id,1600,
+            log_query?"Gaberada exit":"",false,20.);
+    }
+    if(gaberada_facility_door_open(target)!=false)return {};
+    const bool inn=read<int>(target,L"m_UniqueId")==2;
+    const auto walk=[&](std::span<const Vec3> turns) {
+        return verified_interaction_turns(pawn,target,start,town,turns,axes,scale,ground_check,path_id,
+            log_query?"Gaberada street":"",false,20.);
+    };
+    if(inn) {
+        constexpr std::array from_town{Vec3{1390,-860,96.43},Vec3{2300,-1490,156.30},Vec3{2440,-1770,156.30},
+            Vec3{2440,-1910,156.30},Vec3{2510,-1980,156.30},lodging};
+        constexpr std::array from_store{Vec3{1485,-2335,82.15},Vec3{1485,-1620,164.74},Vec3{1650,-1455,211.08},
+            Vec3{2255,-1455,156.30},Vec3{2475,-1675,156.30},Vec3{2475,-1950,156.30},Vec3{2585,-2005,156.30},lodging};
+        constexpr std::array from_street{corner,Vec3{3670.76,-2167.02,240.18},lodging};
+        if(start.x>=2300.)return walk(from_street);
+        if(start.y<-1530.)return walk(from_store);
+        return walk(from_town);
+    }
+    constexpr std::array from_town{Vec3{1416,-876,105.02},Vec3{1480,-2540,82.15},store};
+    constexpr std::array from_street{corner,ramp,Vec3{2320.76,-1517.02,156.30},Vec3{2220.76,-1467.02,156.30},
+        Vec3{1620.76,-1467.02,211.08},Vec3{1520.76,-1567.02,183.72},Vec3{1470.76,-2467.02,82.15},store};
+    constexpr std::array from_inn{Vec3{2540,-2000,156.30},Vec3{2375,-1835,156.30},Vec3{2320,-1505,156.30},
+        Vec3{1880,-1450,178.19},Vec3{1605,-1505,202.13},Vec3{1495,-1615,167.52},Vec3{1440,-2440,82.15},store};
+    if(start.x<1700.)return walk(from_town);
+    if(start.x>3000.&&start.y>-2800.)return walk(from_inn);
+    return walk(from_street);
 }
 
 std::optional<NativeRoute> mysidia_story_walk(UObject* pawn,UObject* target,Vec3 start,Vec3 goal,
@@ -6415,12 +6471,71 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
         constexpr std::array turns{Vec3{19159,-14603.066,537.189566},Vec3{19420.893,-14603.066,525.0267}};
         if(auto route=verified_trigger_turns(p,target,*start,road,turns,*axes,*scale,ground_check,path_id))return route;
     }
+    if(path(world)==L"/Game/Map/Town/08Gro/08Gro_01/Town_08Gro_01_PL.Town_08Gro_01_PL") {
+        if(auto route=gaberada_street(p,target,*start,*axes,*scale,ground_check,path_id,log_query))return route;
+    }
     if(transition&&read<int>(target,L"m_UniqueId")==0&&
        path(target)==L"/Game/Map/Town/08Gro/08Gro_01/GD/Town_08Gro_01_01_GD.Town_08Gro_01_01_GD:"
            L"PersistentLevel.BP_MapTransitionTrigger_C_1") {
         constexpr ActivationBox doorstep{{5490.,-3780.,490.},{220.,145.,110.},0.};
         constexpr std::array crossing{Vec3{5418.731,-3769.290,482.150},Vec3{5580.,-3776.,482.150}};
         if(auto route=verified_trigger_turns(p,target,*start,doorstep,crossing,*axes,*scale,ground_check,path_id))return route;
+    }
+    if(transition&&read<int>(target,L"m_UniqueId")==0&&path(target)==L"/Game/Map/Dng/08Gro/08Gro_40/GD/"
+       L"Dng_08Gro_40_01_GD.Dng_08Gro_40_01_GD:PersistentLevel.BP_MapTransitionTrigger_C_0") {
+        // From the Level 3 doorway the baked path is partial. Check the
+        // straight center aisle, including the threshold of the open door.
+        constexpr ActivationBox aisle{{1100,0,30},{1750,270,90},0};
+        constexpr std::array turns{Vec3{-435,0,31.93}};
+        if(auto route=verified_trigger_turns(p,target,*start,aisle,turns,*axes,*scale,ground_check,path_id,900,
+                log_query?"Research Center Ruins exit":""))return route;
+    }
+    // On returning from the east wing the closed east door is just
+    // behind the player. Cross the raised strip into the north aisle.
+    if(read<int>(target,L"m_UniqueId")==43&&path(target)==L"/Game/Map/Dng/08Gro/08Gro_40/GD/"
+       L"Dng_08Gro_40_01_GD.Dng_08Gro_40_01_GD:PersistentLevel.BP_MapGimmick_Object_Door_Slid_C_8") {
+        constexpr ActivationBox hall{{2000,550,30},{680,600,90},0};
+        constexpr std::array turns{Vec3{1585,959.54,28.67},Vec3{1970,399.54,4.9},Vec3{2565,0,9.90}};
+        if(auto route=verified_interaction_turns(p,target,*start,hall,turns,*axes,*scale,ground_check,path_id,
+            log_query?"Level 3 lab door":"",true))return route;
+    }
+    // The lift floor is separate from the baked walkway. Only join
+    // the lower corridor when all samples are supported, including the
+    // gap that opens if the lift is at the other landing.
+    constexpr ActivationBox lower_lab{{720,19500,150},{1120,410,85},0};
+    if(inside_box(lower_lab,*start)&&path(world)==L"/Game/Map/Dng/08Gro/08Gro_40/Dng_08Gro_40_PL.Dng_08Gro_40_PL") {
+        const auto id=read<int>(target,L"m_UniqueId");
+        const auto entry=id==47?capture_research_lab_lift_entry(p,target):
+            id==48?capture_research_lab_doorway(p,target):std::nullopt;
+        const auto sweep=entry?capture_capsule_sweep(p):std::nullopt;
+        if(sweep) {
+            // Approach the near edge of the trigger. The closed door
+            // blocks the center until the player walks into the trigger.
+            const std::array turns{Vec3{id==47?entry->center.x:1572.,entry->center.y,id==47?153.29:152.15}};
+            const WalkingCapsule capsule{sweep->radius,sweep->half_height};
+            const auto approach=activation_approach(*entry,capsule,turns.back(),*scale);
+            if(approach)if(auto route=verified_walking_turns(*sweep,lower_lab,*start,turns,*axes,*scale,ground_check,
+                    path_id,approach->arrival_metres,600,log_query?"Lower laboratory":""))return route;
+        }
+    }
+    // The upper east wing portal faces a railing. Approach the gap on
+    // the right before turning toward the rope or the lowered ladder.
+    if(start->z>250.&&start->z<495.&&start->x>=1160.&&start->x<=1690.&&
+       start->y>=5580.&&start->y<=6135.) {
+        constexpr ActivationBox shelf{{1425,5850,375},{280,305,130},0};
+        constexpr std::array turns{Vec3{1564,6058,296.65},Vec3{1430,6058,296.65},Vec3{1368,6005,296.65}};
+        if(read<int>(target,L"m_UniqueId")==6&&path(target)==L"/Game/Map/Dng/08Gro/08Gro_40/GD/"
+           L"Dng_08Gro_40_01_GD.Dng_08Gro_40_01_GD:PersistentLevel.BP_MapGimmick_StringLadder_C_3") {
+            if(auto route=verified_interaction_turns(p,target,*start,shelf,turns,*axes,*scale,ground_check,path_id,
+                log_query?"East wing rope":"",true))return route;
+        }
+        if(read<int>(target,L"m_UniqueId")==20&&path(target)==L"/Game/Map/Dng/08Gro/08Gro_40/GD/"
+           L"Dng_08Gro_40_01_GD.Dng_08Gro_40_01_GD:PersistentLevel.BP_MapGimmickLadder_C_2") {
+            constexpr std::array landing{turns[0],turns[1],Vec3{1334,6005,296.65}};
+            if(const auto sweep=capture_capsule_sweep(p))
+                if(auto route=verified_walking_turns(*sweep,shelf,*start,landing,*axes,*scale,ground_check,path_id,
+                    .25,1600,log_query?"East wing ladder":"",true))return route;
+        }
     }
     if(read<int>(target,L"m_UniqueId")==41&&
        path(target)==L"/Game/Map/Dng/08Gro/08Gro_40/GD/Dng_08Gro_40_01_GD.Dng_08Gro_40_01_GD:"
@@ -6577,69 +6692,34 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
         constexpr std::array turns{Vec3{18306.,-17460.,788.83},Vec3{18306.,-17669.,789.03}};
         if(auto route=verified_trigger_turns(p,target,*start,lane,turns,*axes,*scale,ground_check,path_id,1200,
             log_query?"Rugged Mountain Path entrance":""))return route;
+        constexpr ActivationBox road{{18700,-16100,680},{1050,1900,280},0};
+        if(auto route=verified_trigger_turns(p,target,*start,road,chapter_six_roads::mountain,*axes,*scale,
+            ground_check,path_id,1800,log_query?"Gaberada to mountain":"",false,20.))return route;
     }
-    if(transition&&read<int>(target,L"m_UniqueId")==39&&
-       path(target)==L"/Game/Map/Wld/GD/Wld_GD.Wld_GD:PersistentLevel.BP_MapTransitionTrigger_C_47") {
-        constexpr ActivationBox road{{14570.,-19200.,1450.},{2750.,1550.,245.},0};
-        // The baked road clips the rocks by town and ends below the bridge.
-        // Recheck the controller-walked road and the supported bridge crossing.
-        constexpr std::array turns{Vec3{15492.,-19045.,1347.15},Vec3{15492.,-19137.,1359.48},
-            Vec3{15512.,-19214.,1369.99},Vec3{15569.83,-19328.80,1392.12},
-            Vec3{16152.14,-19328.80,1516.05},Vec3{16152.14,-19221.61,1515.21},
-            Vec3{16113.22,-19221.61,1514.80},Vec3{16113.22,-19114.28,1511.30},
-            Vec3{16037.12,-18982.35,1514.01},Vec3{15720.44,-18607.62,1531.77},
-            Vec3{15659.71,-18544.18,1535.75},Vec3{15583.63,-18493.45,1541.70},
-            Vec3{15531.99,-18466.37,1548.60},Vec3{15205.59,-18283.13,1537.33},
-            Vec3{15117.02,-18283.13,1535.99},Vec3{15035.83,-18204.03,1513.90},
-            Vec3{14862.22,-18285.03,1430.19},Vec3{14832.73,-18311.31,1414.89},
-            Vec3{14522.32,-18726.80,1384.05},Vec3{14454.51,-18810.43,1384.17},
-            Vec3{14391.22,-18863.29,1384.18},Vec3{14303.48,-18904.71,1384.19},
-            Vec3{14217.63,-18930.32,1384.19},Vec3{14183.90,-18938.20,1384.19},
-            Vec3{14094.69,-18948.55,1384.19},Vec3{13967.24,-18930.76,1384.19},
-            Vec3{13668.04,-18908.49,1384.84},Vec3{13336.78,-18908.49,1389.67},
-            Vec3{13254.79,-18969.11,1399.17},Vec3{13192.33,-19030.05,1421.40},
-            Vec3{13107.68,-19088.46,1454.61},Vec3{13057.21,-19112.09,1476.80},
-            Vec3{12754.23,-19462.18,1565.35},Vec3{12192.14,-20118.98,1625.42},
-            Vec3{12165.09,-20195.91,1615.11},Vec3{12094.47,-20216.27,1621.32}};
-        if(auto route=verified_trigger_turns(p,target,*start,road,turns,*axes,*scale,ground_check,path_id,5000,
-            log_query?"Duggle to Gronoa Shrine":"",true))return route;
+    if(transition&&read<int>(target,L"m_UniqueId")==41&&
+       path(target)==L"/Game/Map/Wld/GD/Wld_GD.Wld_GD:PersistentLevel.BP_MapTransitionTrigger_C_49") {
+        constexpr ActivationBox road{{19900,-12500,800},{1250,2360,420},0};
+        if(auto route=verified_trigger_turns(p,target,*start,road,chapter_six_roads::lab,*axes,*scale,
+            ground_check,path_id,2400,log_query?"Gaberada to ruins":"",false,15.))return route;
+        if(inside_box(road,*start)&&start->y>-13700.&&start->x<19800.) {
+            using namespace chapter_six_roads;
+            std::vector<Vec3> turns(lab_hillside.begin(),lab_hillside.end());
+            turns.insert(turns.end(),lab.begin()+2,lab.end());
+            if(auto route=verified_trigger_turns(p,target,*start,road,turns,*axes,*scale,
+                ground_check,path_id,1800,log_query?"Ruins hillside":""))return route;
+        }
     }
-    if(transition&&read<int>(target,L"m_UniqueId")==40&&
-       path(target)==L"/Game/Map/Wld/GD/Wld_GD.Wld_GD:PersistentLevel.BP_MapTransitionTrigger_C_48") {
-        // The road crosses two gaps in the baked surface. The west face of
-        // the entrance has the clear overlap. Sweep the controller-walked route.
-        constexpr ActivationBox road{{12665.,-18550.,1490.},{1510.,1800.,235.},0};
-        constexpr std::array crossing{
-            Vec3{12181.26,-20184.64,1625.32},Vec3{12181.26,-20132.52,1625.32},
-            Vec3{12744.62,-19473.83,1567.39},Vec3{13051.42,-19115.11,1479.49},
-            Vec3{13104.,-19091.,1453.64},Vec3{13177.,-19045.,1425.66},
-            Vec3{13236.61,-18983.,1403.52},Vec3{13317.14,-18907.30,1388.59},
-            Vec3{13495.35,-18767.,1384.02},Vec3{13554.,-18762.,1384.02},
-            Vec3{13607.,-18774.,1384.19},Vec3{13674.,-18755.,1384.19},
-            Vec3{13736.,-18704.,1384.19},Vec3{13810.88,-18648.,1401.83},
-            Vec3{13873.23,-18593.91,1433.08},Vec3{13904.,-18579.,1445.16},
-            Vec3{13910.,-18533.,1463.06},Vec3{13932.,-18481.,1482.81},
-            Vec3{13932.,-18429.,1507.22},Vec3{13917.57,-18345.16,1535.55},
-            Vec3{13534.89,-18345.16,1538.15},Vec3{13497.,-18374.,1543.47},
-            Vec3{13488.,-18423.,1542.47},Vec3{13448.79,-18412.,1542.47},
-            Vec3{13161.41,-18403.04,1537.13},Vec3{13104.,-18412.,1545.},
-            Vec3{13055.,-18392.,1543.47},Vec3{12830.,-18259.,1539.15},
-            Vec3{12727.,-18223.,1539.04},Vec3{12649.,-18202.,1538.89},
-            Vec3{12602.,-18185.,1538.89},Vec3{12564.,-18162.,1543.47},
-            Vec3{12427.,-18080.,1530.04},Vec3{12378.,-18037.,1527.95},
-            Vec3{12304.,-17962.,1535.95},Vec3{12229.,-17887.,1543.47},
-            Vec3{12120.,-17884.,1537.},Vec3{12051.,-17882.,1539.57},
-            Vec3{11922.,-17837.,1539.57},Vec3{11845.,-17815.73,1539.57},
-            Vec3{11519.,-17815.73,1539.57},Vec3{11519.,-17703.,1539.57},
-            Vec3{11494.,-17651.,1539.29},Vec3{11488.,-17479.,1525.64},
-            Vec3{11405.47,-17352.29,1477.66},Vec3{11385.,-17342.,1472.},
-            Vec3{11371.,-17309.,1466.},Vec3{11361.,-17280.,1459.},
-            Vec3{11351.,-17234.15,1448.75},
-            Vec3{11338.12,-17141.83,1423.67},Vec3{11338.05,-17054.25,1400.52},
-            Vec3{11497.,-17054.25,1352.28},Vec3{11497.,-16911.78,1352.28},
-            Vec3{11574.47,-16899.63,1352.28}};
-        if(auto route=verified_trigger_turns(p,target,*start,road,crossing,*axes,*scale,ground_check,path_id,3200,
-            log_query?"Gronoa to Sanctissimus":"",true))return route;
+    if(transition) {
+        constexpr ActivationBox road{{14100,-18500,1470},{3100,2150,285},0};
+        const auto id=read<int>(target,L"m_UniqueId");
+        if((id==39||id==40)&&inside_box(road,*start)&&
+           path(target)==(id==39?L"/Game/Map/Wld/GD/Wld_GD.Wld_GD:PersistentLevel.BP_MapTransitionTrigger_C_47":
+               L"/Game/Map/Wld/GD/Wld_GD.Wld_GD:PersistentLevel.BP_MapTransitionTrigger_C_48")) {
+            const auto turns=chapter_six_roads::shrine_road(*start,id==40);
+            const auto name=id==39?"Gronoa Shrine road":"Sanctissimus Shrine road";
+            if(auto route=verified_trigger_turns(p,target,*start,road,turns,*axes,*scale,ground_check,path_id,2600,
+                log_query?name:"",false,19.))return route;
+        }
     }
     if(auto route=sian_ayaka_approach(p,target,*start,*axes,*scale,ground_check,path_id,log_query))return route;
     if(auto route=chapter_seven_walking_route(p,target,*start,*axes,*scale,ground_check,path_id,log_query))return route;
@@ -8861,6 +8941,7 @@ NavigationFrame UnrealReader::navigation_frame(resonance::unreal::UObject* pawn,
         zoldaad_factory_west_ladder(live_target,active_target_->position)||zoldaad_factory_west_pedestal(live_target,38)||
         zoldaad_factory_west_pedestal(live_target,52)||
         amore_south_exit(live_target)||gaberada_elder_door_open(live_target)==false||
+        path(live_target).starts_with(L"/Game/Map/Town/08Gro/08Gro_01/GD/")||
         path(live_target).starts_with(L"/Game/Map/Dng/08Gro/08Gro_40/GD/")||
         wardens_cape_trigger(live_target)||water_shrine_bridge_exit(live_target)||water_shrine_dry_passage(live_target)||
         burning_castle_world(actor_world(pawn))||kol_village_world(actor_world(pawn))||kolobos_ruins_world(actor_world(pawn))||
@@ -9689,7 +9770,10 @@ void UnrealReader::observe_story_walk(UObject* pawn,bool battle) {
     const bool crossed_kolobos_bridge=current&&trip.continuation.pending()&&trip.departure.point.map==3040&&
         (trip.departure.area==1||trip.departure.area==6)&&current->area==3&&trip.progress==1190&&snapshot.main_progress==1190&&
         trip.selected.ends_with("|step:kolobos-bridge-event")&&snapshot.destination_epoch.ends_with("|step:kolobos-bridge-ladder");
-    const bool next_step=(trip.at_target||crossed_tower_entrance||crossed_kolobos_bridge)&&
+    const bool crossed_lab=current&&trip.continuation.pending()&&trip.departure.point.map==chapter_six_lab::map_id&&
+        trip.progress&&trip.progress==snapshot.main_progress&&chapter_six_lab::walk_on_handoff(*trip.progress,
+            trip.departure.area,current->area,trip.selected,snapshot.destination_epoch);
+    const bool next_step=(trip.at_target||crossed_tower_entrance||crossed_kolobos_bridge||crossed_lab)&&
         current&&current->point==trip.departure.point&&
         !snapshot.next_step.empty()&&snapshot.destination_epoch!=trip.epoch;
     if(current&&(trip.continuation.pending()||progressed||next_step||recover_route||current->point!=trip.departure.point||
@@ -10130,7 +10214,7 @@ void UnrealReader::tick(unsigned commands) {
             tutorial?tutorial_review:
             (accessibility_options||is(top,L"/Script/mucha.CPP_OP_Layout"))?
             (frame.menu&&frame.menu->ready?frame.menu->label+(frame.menu->value.empty()?"":". "+frame.menu->value):tr("Current option is loading")):
-            (journal||(frame.menu&&frame.menu->ready&&frame.menu->details&&!frame.menu->details->empty()))?
+            (journal||(frame.menu&&frame.menu->ready&&(frame.menu->equipment_review||(frame.menu->details&&!frame.menu->details->empty()))))?
             current_review(frame,{}):widget_text(top,false,false,true);
         if(main_menu_root) {
             append_menu_text(screen,gil);
@@ -10142,9 +10226,10 @@ void UnrealReader::tick(unsigned commands) {
             if(control.eligible)append_menu_text(screen,airship_landing_status(p));
         }
         if(const auto timer=displayed_timer();!timer.empty())screen+=(screen.empty()?"":". ")+timer;
-        if(const auto& snapshot=story_.snapshot();snapshot.field_control&&!snapshot.nearby_clue.empty())
+        const bool gear_review=frame.menu&&frame.menu->equipment_review.has_value();
+        if(const auto& snapshot=story_.snapshot();!gear_review&&snapshot.field_control&&!snapshot.nearby_clue.empty())
             screen+=(screen.empty()?"":". ")+snapshot.nearby_clue;
-        if(const auto& snapshot=story_.snapshot();snapshot.field_control&&!snapshot.next_step.empty()&&
+        if(const auto& snapshot=story_.snapshot();!gear_review&&snapshot.field_control&&!snapshot.next_step.empty()&&
             (snapshot.crossing||navigation_category_==story_category)) {
             if(screen.empty())screen=story_status(snapshot);
             else screen+=". "+snapshot.next_step;

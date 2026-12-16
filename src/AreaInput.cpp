@@ -1573,6 +1573,17 @@ std::optional<ActivationBox> capture_library_platform(UObject* pawn,UObject* act
 std::optional<bool> chapter_four_story_door_open(UObject* actor) {
     return chapter_four_story_door(actor)?story_door_box_open(actor):std::nullopt;
 }
+std::optional<bool> gaberada_facility_door_open(UObject* actor) {
+    if(!native_kind(actor,AreaKind::Door))return {};
+    constexpr std::wstring_view prefix=L"/Game/Map/Town/08Gro/08Gro_01/GD/Town_08Gro_01_01_GD.Town_08Gro_01_01_GD:"
+        L"PersistentLevel.BP_MapGimmick_Object_Door_Single002_C_";
+    const auto name=path(actor);
+    if(!name.starts_with(prefix))return {};
+    const auto id=read<int>(actor,L"m_UniqueId",808);
+    if((id==2&&name.substr(prefix.size())==L"3")||(id==3&&name.substr(prefix.size())==L"5"))
+        return story_door_box_open(actor);
+    return {};
+}
 std::optional<bool> gaberada_elder_door_open(UObject* actor) {
     if(!native_kind(actor,AreaKind::Door)||read<int>(actor,L"m_UniqueId",808)!=1||
        path(actor)!=L"/Game/Map/Town/08Gro/08Gro_01/GD/Town_08Gro_01_01_GD.Town_08Gro_01_01_GD:"
@@ -1591,11 +1602,14 @@ std::optional<bool> research_lab_rope_lowered(UObject* pawn,UObject* rope,UObjec
     if(!research_lab_rope(rope)||!research_lab_actor(ladder,20,L"BP_MapGimmickLadder_C_2")||
        actor_world(rope)!=actor_world(pawn)||actor_world(ladder)!=actor_world(pawn)||
        !native_kind(ladder,AreaKind::Ladder)||blueprint_object_value(rope,L"m_Ladder",1192)!=ladder)return {};
-    auto* blocker=object_value(rope,L"m_pBlockingBox",1184);
-    if(!owned_navigation_box(rope,blocker))return {};
-    const auto collision=byte_call(blocker,L"GetCollisionEnabled");
-    if(!collision||*collision>5)return {};
-    if(*collision==0)return true;
+    // m_pBlockingBox is a separate actor. The rope prompt and the linked
+    // ladder entrance swap their overlap state when the player lowers it.
+    auto* prompt=object_value(rope,L"m_pRootBoxComponent",760);
+    auto* top=object_value(ladder,L"m_pTopBoxComponent",992);
+    if(!owned_navigation_box(rope,prompt)||!owned_navigation_box(ladder,top))return {};
+    const auto pull=interaction_box_enabled(rope,prompt),climb=interaction_box_enabled(ladder,top);
+    if(!pull||!climb||*pull==*climb)return {};
+    if(*climb)return true;
     return story_actor_available(pawn,rope)&&byte_call(rope,L"GetGimmickCondition")==0&&
         byte_value(rope,L"m_MapInteractType",833)==4?std::optional(false):std::nullopt;
 }
@@ -1736,6 +1750,14 @@ std::optional<ActivationBox> capture_interaction_box(UObject* actor,UObject* paw
         if(byte_value(actor,L"m_MapInteractType",833)!=4||byte_call(actor,L"GetGimmickCondition")!=0||
            !story_actor_available(pawn,actor))return {};
         return player_overlap(object_value(actor,L"m_pRootBoxComponent",760));
+    }
+    // Initially parked in the persistent world, or spawned in Wld_GD
+    // when the player chooses Land on the field map.
+    if(read<int>(actor,L"m_UniqueId",808)==90000) {
+        const auto ship=path(actor);
+        if(ship.starts_with(L"/Game/Map/Wld/Wld_PL.Wld_PL:PersistentLevel.BP_MapGimmick_Vehicle_AirShipe_C_")||
+           ship.starts_with(L"/Game/Map/Wld/GD/Wld_GD.Wld_GD:PersistentLevel.BP_MapGimmick_Vehicle_AirShipe_C_"))
+            return player_overlap(object_value(actor,L"m_pRootBoxComponent",760));
     }
     if(native_kind(actor,AreaKind::Person))
         return player_overlap(object_value(actor,L"m_pEventTriggerBox",2448));

@@ -437,12 +437,14 @@ std::optional<MenuSnapshot> equipment_row_snapshot(UObject* scene, UObject* menu
     return MenuSnapshot{utf8(path(menu)), std::move(name), "", index, count, true, true, true};
 }
 
-std::optional<std::string> equipment_comparison(UObject* scene, UObject* focused, const EquipmentReader& reader) {
+std::optional<std::string> equipment_comparison(UObject* scene, UObject* focused, const EquipmentReader& reader,
+        std::optional<std::string>& review) {
     if (!reader.walk || !is(scene, equipment_scene) || !visible(scene) || !is(focused, item_candidate)) return std::string{};
     auto* vm = object(focused, L"EquippableActionVM");
     const auto key = read<ActionKey>(vm, L"ActionKey", L"StructProperty", 0x88);
     if (!is(vm, candidate_model) || !key || key->category != static_cast<unsigned char>(ActionCategory::Item) ||
         key->id < 0) return std::string{};
+    review.emplace();
     auto* window = object(scene, L"WBP_UnitWindow");
     if (!is(window, unit_window) || !visible(window)) return std::string{};
     // The layout model names the candidate the window is told to compare. Rows
@@ -464,6 +466,7 @@ std::optional<std::string> equipment_comparison(UObject* scene, UObject* focused
     });
     if (gauges && rows) comparison_vitals(gauges, key->id, reader, stats);
     const bool pending = announced && !rows;
+    *review = equipment_comparison_speech(stats, true);
     auto speech = equipment_comparison_speech(stats);
     note("compare", "item=" + std::to_string(key->id) + " announced=" + std::to_string(announced) +
         " rows=" + std::to_string(rows) + " pending=" + std::to_string(pending) + " speech=" + speech);

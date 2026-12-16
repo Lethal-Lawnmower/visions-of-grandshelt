@@ -1359,8 +1359,8 @@ Critically weakened	瀕危
 {0} plus {1}	{0}加{1}
 {0} remains selected. Use Page Up or Page Down to choose another target.	{0}仍處於選取狀態。按 Page Up 或 Page Down 選擇其他目標。
 {0} {1}	{0} {1}
-{0} {1}, decreased by {2}	{0} {1}，減少 {2}
-{0} {1}, increased by {2}	{0} {1}，增加 {2}
+{0} {1}, minus {2}	{0} {1}, 減 {2}
+{0} {1}, plus {2}	{0} {1}, 加 {2}
 {0} {1}.	{0}：{1}。
 {0}%	{0}%
 {0}, target point {1} higher	{0}，目標高出{1}
@@ -1455,3 +1455,10 @@ Platform ride started. Stay on the platform until it stops.	升降台已啟動�
 A walking approach to this library platform could not be verified.	無法確認通往這個圖書館升降台的步行路線。
 A walking route across the library ramp could not be verified.	無法確認經過圖書館坡道的步行路線。
 Automatic walking paused at the north gallery bend. Start the manual beacon to follow the turn.	已在北側迴廊的轉彎處暫停自動行走。請開啟手動信標並沿彎道前進。
+Gronoa	格羅諾亞
+At Gronoa. Follow the game's scene.	已抵達格羅諾亞。請跟隨遊戲的劇情場景。
+Board the Enterprise to fly to Gronoa.	登上企業號飛往格羅諾亞。
+Steer the airship toward Gronoa. Turn on guidance for the beacon.	駕駛飛空艇前往格羅諾亞。開啟引導即可聽到信標聲。
+Rugged Mountain Path	崎嶇山路
+Take the mountain path to the south exit.	沿山路前往南出口。
+Gear. {0}. Character totals. {1}	裝備。{0}。角色综合屬性。{1}

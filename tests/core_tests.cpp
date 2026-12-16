@@ -113,6 +113,44 @@ int main() {
     language.label="Text Language";language.binding_matches=true;
     virtualized.menu=option_menu(language,"language",2,11);
     require(recycled_reader.observe(virtualized).size()==1, "first matching recycled-row capture must speak immediately");
+    ReaderCore picker;
+    Frame gear{"gear",MenuSnapshot{"accessories","Azure Amulet","HP 3648, minus 70",3,4,true,true,true},{}};
+    gear.observed_at=1000;
+    gear.menu->equipment_review="Physical Attack 300. HP 3648, minus 70";
+    require(picker.observe(gear).empty(),"allow the tooltip to bind before announcing the stat change");
+    gear.observed_at+=110;
+    gear.menu->details="Imbues attacks with Water.";
+    auto readout=picker.observe(gear);
+    require(readout.size()==1&&readout[0].text=="Azure Amulet. Imbues attacks with Water. HP 3648, minus 70. 4 of 4",
+        "a visible gear effect precedes changes and the row number");
+    require(current_review(gear,{})=="Azure Amulet. Imbues attacks with Water. Physical Attack 300. HP 3648, minus 70. 4 of 4",
+        "on-demand review keeps unchanged stats without doubling changes");
+    gear.menu->label="Earrings of Health";gear.menu->value.clear();gear.menu->index=0;
+    gear.menu->details.reset();
+    require(picker.observe(gear).empty(),"a new row cannot reuse the old effect");
+    gear.menu->details="Increases HP by 70.";
+    readout=picker.observe(gear);
+    require(readout.size()==1&&readout.front().text=="Earrings of Health. Increases HP by 70. 1 of 4",
+        "an effect-only item has no automatic stat list");
+    gear.menu->label="Ring";gear.menu->details.reset();
+    require(picker.observe(gear).empty(),"wait for a slow tooltip");
+    gear.observed_at+=400;
+    readout=picker.observe(gear);
+    require(readout.size()==1&&readout.front().text=="Ring. 1 of 4","missing tips cannot suppress a row");
+    gear.menu->details="Raises speed.";
+    require(picker.observe(gear).size()==1&&picker.observe(gear).empty(),"late tip spoken only once");
+    gear.menu->label="Chain";gear.menu->details="";
+    require(picker.observe(gear).empty(),"the game can hide a tip briefly while switching rows");
+    gear.observed_at+=110;
+    gear.menu->details="Increases HP.";
+    readout=picker.observe(gear);
+    require(readout.size()==1&&readout.front().text=="Chain. Increases HP. 1 of 4",
+        "empty to bound tip is read with the name");
+    gear.menu->details="";
+    require(picker.observe(gear).empty()&&picker.repeat()=="Chain. 1 of 4","hidden effects leave the repeat buffer");
+    gear.menu->label="Pendant";
+    require(current_review(gear,{})=="Pendant. Physical Attack 300. HP 3648, minus 70. 1 of 4",
+        "immediate review works with hidden tips");
     ReaderCore details_reader;
     Frame details{"items",MenuSnapshot{"inventory","Potion","x 8",0,2,true,true,true},{}};
     auto item=details_reader.observe(details);

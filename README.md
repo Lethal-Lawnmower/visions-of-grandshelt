@@ -25,6 +25,8 @@ Use the game's interaction button when Story guides you to a door, switch or per
 
 The mod follows the game's Text Language setting. French, German, Spanish (Spain), Japanese, Korean, Simplified Chinese and Traditional Chinese use the screen reader for displayed subtitles and audio descriptions. English audio descriptions use recordings.
 
+Version 0.2.103 reads gear effects before changed stats and restores guidance to Gronoa, through the Research Center Ruins and to both shrines. [0.2.103 beta notes](docs/release-notes-0.2.103.md)
+
 Version 0.2.102 restores Story guidance from lower Mysidia to the Arcane Library, through Fina's psyche, and from town to the tower summit. [0.2.102 beta notes](docs/release-notes-0.2.102.md)
 
 Version 0.2.101 reads equipment totals and changes together, announces gil and Vision rewards, and restores guidance for Beyond the Blue. [0.2.101 beta notes](docs/release-notes-0.2.101.md)
