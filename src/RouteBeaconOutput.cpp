@@ -2,6 +2,7 @@
 #include <windows.h>
 #include <mmsystem.h>
 #include "resonance/RouteBeaconOutput.hpp"
+#include "resonance/ControllerInput.hpp"
 #include "resonance/Speech.hpp"
 #include <algorithm>
 #include <array>
@@ -529,14 +530,27 @@ struct RouteBeaconOutput::Impl {
         RouteBeaconCue cue;
         Clock::time_point updated;
     };
+    // Timed on the output thread even when the next game tick is delayed.
+    // A second tap belongs to the same slot and bearing as the first one.
+    struct Pulse {
+        BeaconPattern pattern;
+        unsigned slot;
+        int direction;
+        bool preview;
+        Clock::time_point start;
+        bool on{true};
+    };
     std::mutex mutex;
     std::condition_variable wake;
     std::optional<Sample> current;
+    std::optional<Pulse> pulse;
     NavigationMode active_mode{NavigationMode::Off};
     std::uint64_t generation{};
-    int volume{100};
+    AudioSettings settings;
+    bool retry_stop{};
     bool quit{};
-    std::atomic<bool> ready{};
+    std::atomic<bool> audio_ready{};
+    std::atomic<bool> running{true};
     ProximityOutput proximity;
     std::thread worker{[this]{run();}};
 
@@ -548,30 +562,76 @@ struct RouteBeaconOutput::Impl {
         wake.notify_one();
         worker.join();
     }
-    void set_settings(const AudioSettings& settings) {
-        proximity.set_volumes({{audio_gain(settings.npc_volume,settings.npc_enabled),
-            audio_gain(settings.object_volume,settings.object_enabled)},
-            audio_gain(settings.wall_volume,settings.wall_enabled)});
-        const int percent=std::clamp(settings.beacon_volume,0,100);
+    BeaconChannels channels(const AudioSettings& s,bool allow_retry=false) const {
+        const bool pad=running&&s.beacon_output!=BeaconOutput::Audio&&s.vibration_strength>0&&
+            controller_beacon_pad(allow_retry).has_value();
+        return beacon_channels(s,audio_ready,pad);
+    }
+    void stop_pulse() {
+        if(!pulse)return;
+        if(pulse->on)retry_stop=!stop_controller_tap();
+        pulse.reset();
+    }
+    bool start_pulse(int direction,bool preview) {
+        stop_pulse();
+        const auto pad=controller_beacon_pad(true);
+        const auto pattern=beacon_pattern(direction,settings.vibration_strength);
+        if(!pad||!start_controller_tap(*pad,pattern.motors))return false;
+        pulse=Pulse{pattern,*pad,direction,preview,Clock::now()};
+        return true;
+    }
+    void tick_pulse(Clock::time_point now) {
+        if(!pulse)return;
+        auto& p=*pulse;
+        const auto elapsed=std::chrono::duration_cast<std::chrono::milliseconds>(now-p.start).count();
+        if(!game_focused()||elapsed>=(p.pattern.pair?270u:p.pattern.duration_ms)||
+           controller_beacon_pad()!=p.slot) {
+            stop_pulse();
+            return;
+        }
+        const bool on=p.pattern.on(elapsed);
+        if(on==p.on)return;
+        if(!on)retry_stop=!stop_controller_tap();
+        else if(!start_controller_tap(p.slot,p.pattern.motors)){pulse.reset();return;}
+        p.on=on;
+    }
+    bool preview(int direction) {
+        std::lock_guard lock(mutex);
+        if(!running||!game_focused()||direction<0||direction>=8)return false;
+        if(!start_pulse(direction,true))return false;
+        wake.notify_one();
+        return true;
+    }
+    void cancel_preview() {
+        std::lock_guard lock(mutex);
+        if(pulse&&pulse->preview)stop_pulse();
+    }
+    void set_settings(const AudioSettings& s) {
+        proximity.set_volumes({{audio_gain(s.npc_volume,s.npc_enabled),
+            audio_gain(s.object_volume,s.object_enabled)},
+            audio_gain(s.wall_volume,s.wall_enabled)});
         {
             std::lock_guard lock(mutex);
-            if(volume==percent)return;
-            volume=percent;
-            if(volume==0)++generation;
+            if(settings.beacon_volume==s.beacon_volume&&settings.beacon_output==s.beacon_output&&
+               settings.vibration_strength==s.vibration_strength)return;
+            settings=s;
+            stop_pulse();
+            ++generation;
         }
         wake.notify_one();
     }
     void publish(NavigationMode mode,const std::optional<RouteBeaconCue>& cue) {
-        if(!ready)return;
         const bool valid=mode!=NavigationMode::Off&&cue&&
             std::isfinite(cue->azimuth_degrees)&&std::isfinite(cue->remaining_metres)&&cue->remaining_metres>=0;
         bool changed;
         {
             std::lock_guard lock(mutex);
             changed=valid!=current.has_value()||active_mode!=mode;
-            // A temporarily missing bearing holds the cadence. Stop or
-            // switch modes to cancel an already playing pulse.
+            // A temporarily missing bearing holds the cadence, but must
+            // never leave the motors running or finish a stale pair.
             if(active_mode!=mode)++generation;
+            if(pulse&&!pulse->preview&&(!valid||active_mode!=mode||
+               beacon_direction(cue->azimuth_degrees,pulse->direction)!=pulse->direction))stop_pulse();
             active_mode=mode;
             if(valid)current=Sample{mode,*cue,Clock::now()};
             else current.reset();
@@ -579,45 +639,58 @@ struct RouteBeaconOutput::Impl {
         if(changed)wake.notify_one();
     }
     void run() {
+        std::optional<BeaconBank> bank;
         std::optional<BeaconPlayer> player;
         try {
-            BeaconBank bank(L"ROUTE_BEACON",5,220);
+            bank.emplace(L"ROUTE_BEACON",5,220);
             player.emplace();
-            player->open(bank.pulse_bytes());
-            ready=true;
-            log("BEACON ready HRTF positions="+std::to_string(bank.directions())+" stereo_hz="+std::to_string(sample_rate));
-            play_routes(bank,*player);
+            player->open(bank->pulse_bytes());
+            audio_ready=true;
+            log("BEACON ready HRTF positions="+std::to_string(bank->directions())+" stereo_hz="+std::to_string(sample_rate));
+            play_routes(&*bank,&*player);
         } catch(const std::exception& e) {
-            ready=false;
-            log(std::string("BEACON unavailable: ")+e.what());
+            audio_ready=false;
+            log(std::string("BEACON audio unavailable: ")+e.what());
+            // Audio startup or a later playback error must not cost the
+            // player vibration, practice, or a pending motor stop.
+            try {play_routes(nullptr,nullptr);}
+            catch(...) {log("BEACON vibration unavailable");}
         }
-        ready=false;
+        audio_ready=false;
+        running=false;
+        std::lock_guard lock(mutex);
+        stop_pulse();
     }
-    void play_routes(const BeaconBank& bank,BeaconPlayer& player) {
+    void play_routes(const BeaconBank* bank,BeaconPlayer* player) {
         constexpr auto freshness=450ms;
-        constexpr auto refresh=20ms;
         constexpr auto buffer_timeout=650ms;
         std::uint64_t seen_generation{};
         std::optional<Clock::time_point> last_pulse;
-        int last_reported_angle{},last_reported_spacing{};
+        int last_reported_angle{},last_reported_spacing{},direction=-1;
         std::unique_lock lock(mutex);
         while(!quit) {
+            const auto now=Clock::now();
+            if(retry_stop)retry_stop=!stop_controller_tap();
+            tick_pulse(now);
             if(seen_generation!=generation) {
                 seen_generation=generation;
                 const bool was_playing=last_pulse.has_value();
                 last_pulse.reset();
+                direction=-1;
                 lock.unlock();
-                player.cancel();
+                if(player)player->cancel();
                 if(was_playing)log("BEACON idle");
                 lock.lock();
                 continue;
             }
-            if(!current||volume==0) {
-                wake.wait(lock);
+            if(pulse&&pulse->preview){wake.wait_for(lock,6ms);continue;}
+            if(!current){
+                if(retry_stop)wake.wait_for(lock,50ms);
+                else wake.wait(lock);
                 continue;
             }
-            const auto now=Clock::now();
             if(now-current->updated>=freshness||!game_focused()) {
+                stop_pulse();
                 current.reset();
                 active_mode=NavigationMode::Off;
                 ++generation;
@@ -625,37 +698,43 @@ struct RouteBeaconOutput::Impl {
             }
             const auto sample=*current;
             const double azimuth=std::remainder(sample.cue.azimuth_degrees,360.);
-            const int spacing=static_cast<int>(route_beacon_interval_ms(sample.cue.remaining_metres));
+            const auto output=channels(settings,true);
+            if(!output.any()){stop_pulse();wake.wait_for(lock,20ms);continue;}
+            const int spacing=static_cast<int>(output.vibration?haptic_interval_ms(sample.cue.remaining_metres):
+                route_beacon_interval_ms(sample.cue.remaining_metres));
+            direction=beacon_direction(azimuth,direction);
             if(last_pulse) {
-                if(now-*last_pulse>=buffer_timeout&&player.busy())
+                if(player&&now-*last_pulse>=buffer_timeout&&player->busy())
                     throw std::runtime_error("WinMM beacon buffer did not finish");
                 const auto due=*last_pulse+std::chrono::milliseconds(spacing);
                 if(now<due) {
-                    wake.wait_until(lock,std::min(due,now+refresh));
+                    wake.wait_until(lock,std::min(due,now+(pulse?6ms:20ms)));
                     continue;
                 }
             }
-            const int nearest=bank.angle(azimuth);
-            // A cue just behind the side already needs the rear pitch.
+            const int nearest=bank?bank->angle(azimuth):direction*45;
             const int angle=azimuth>90.&&nearest==90?95:
                 azimuth<-90.&&nearest==270?265:nearest;
-            const int pulse_volume=volume;
+            const int volume=settings.beacon_volume;
+            const bool vibrated=output.vibration&&start_pulse(direction,false);
             lock.unlock();
-            const bool played=game_focused()&&player.play(bank.pulse(angle),pulse_volume);
-            if(played) {
+            const bool played=output.audio&&player&&game_focused()&&player->play(bank->pulse(angle),volume);
+            if(played||vibrated) {
                 const bool report=!last_pulse||std::abs(std::remainder(angle-last_reported_angle,360.))>=30||
                     std::abs(spacing-last_reported_spacing)>=100;
-                last_pulse=Clock::now();
+                last_pulse=now;
                 if(report) {
                     const auto mode=sample.mode==NavigationMode::Automatic?"automatic":"manual";
                     log(std::string("BEACON pulse mode=")+mode+" azimuth="+std::to_string(angle)+
-                        " interval_ms="+std::to_string(spacing)+" remaining_m="+std::to_string(sample.cue.remaining_metres));
+                        " interval_ms="+std::to_string(spacing)+" remaining_m="+std::to_string(sample.cue.remaining_metres)+
+                        " audio="+std::to_string(played)+" vibration="+std::to_string(vibrated)+
+                        " direction="+std::to_string(direction));
                     last_reported_angle=angle;
                     last_reported_spacing=spacing;
                 }
             }
             lock.lock();
-            if(!played&&seen_generation==generation&&!quit)wake.wait_for(lock,10ms);
+            if(!played&&!vibrated&&seen_generation==generation&&!quit)wake.wait_for(lock,10ms);
         }
     }
 };
@@ -665,7 +744,11 @@ RouteBeaconOutput::RouteBeaconOutput() {
     catch(const std::exception& e) {log(std::string("BEACON unavailable: ")+e.what());}
 }
 RouteBeaconOutput::~RouteBeaconOutput()=default;
-bool RouteBeaconOutput::ready() const {return impl_&&impl_->ready;}
+BeaconChannels RouteBeaconOutput::channels(const AudioSettings& s) const {
+    return impl_?impl_->channels(s):BeaconChannels{};
+}
+bool RouteBeaconOutput::preview(int direction) {return impl_&&impl_->preview(direction);}
+void RouteBeaconOutput::cancel_preview() {if(impl_)impl_->cancel_preview();}
 void RouteBeaconOutput::set_settings(const AudioSettings& settings) {
     if(impl_)impl_->set_settings(settings);
 }

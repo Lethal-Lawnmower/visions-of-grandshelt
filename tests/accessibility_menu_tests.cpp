@@ -28,23 +28,32 @@ int main() {
         "volume cannot exceed 100");
     check(adjust(settings, 0, Action::Decrease) && settings.beacon_volume == 90,
         "beacon volume must step down");
-    check(adjust(settings, 1, Action::Confirm) && !settings.wall_enabled,
+    check(adjust(settings, 4, Action::Confirm) && !settings.wall_enabled,
         "Confirm must toggle wall tones");
-    check(adjust(settings, 2, Action::Decrease) && settings.wall_volume == 90 && !settings.wall_enabled,
+    check(adjust(settings, 5, Action::Decrease) && settings.wall_volume == 90 && !settings.wall_enabled,
         "wall tone volume and enabled state must be independent");
-    check(adjust(settings, 3, Action::Decrease) && !settings.npc_enabled && settings.object_enabled,
+    check(adjust(settings, 6, Action::Decrease) && !settings.npc_enabled && settings.object_enabled,
         "NPC and object switches must be independent");
-    check(adjust(settings, 5, Action::Decrease) && !settings.object_enabled && !settings.npc_enabled,
+    check(adjust(settings, 8, Action::Decrease) && !settings.object_enabled && !settings.npc_enabled,
         "object toggle must preserve NPC toggle");
-    check(adjust(settings, 5, Action::Increase) && settings.object_enabled,
+    check(adjust(settings, 8, Action::Increase) && settings.object_enabled,
         "right must enable a disabled switch");
     check(!adjust(settings, static_cast<int>(rows.size()), Action::Decrease),
         "unknown row must have no action");
     settings.object_volume = 4;
-    check(adjust(settings, 6, Action::Decrease) && settings.object_volume == 0,
+    check(adjust(settings, 9, Action::Decrease) && settings.object_volume == 0,
         "volume must clamp at zero");
-    check(value(settings, 2) == "90 percent" && value(settings, 3) == "Off",
+    check(value(settings, 5) == "90 percent" && value(settings, 6) == "Off",
         "only the current value should be provided to speech");
+    check(value(settings, output_index) == "Audio" && adjust(settings, output_index, Action::Increase) &&
+        value(settings, output_index) == "Vibration" && adjust(settings, output_index, Action::Confirm) &&
+        value(settings, output_index) == "Both" && adjust(settings, output_index, Action::Increase) &&
+        value(settings, output_index) == "Audio" && adjust(settings, output_index, Action::Decrease) &&
+        settings.beacon_output == BeaconOutput::Both, "all three choices cycle both ways");
+    check(adjust(settings, strength_index, Action::Decrease) && settings.vibration_strength == 50 &&
+        settings.beacon_volume == 90, "vibration has its own slider");
+    check(value(settings, practice_index, false, 7) == "up-left" &&
+        !adjust(settings, practice_index, Action::Confirm), "practice never changes saved options");
     const auto repeat_index = battle_reset_index - 1;
     check(value(settings, repeat_index) == "Off" &&
         adjust(settings, repeat_index, Action::Confirm) &&

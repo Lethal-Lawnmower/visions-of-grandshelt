@@ -7,6 +7,7 @@
 #include "resonance/DestinationTravel.hpp"
 #include "resonance/RouteBeaconOutput.hpp"
 #include "resonance/Story.hpp"
+#include "resonance/StoryInput.hpp"
 #include "resonance/BattleInput.hpp"
 #include "resonance/ActivationGoal.hpp"
 #include "resonance/AccessibilityMenu.hpp"
@@ -33,7 +34,6 @@ struct JournalScrollInput {
     int quest{};
     unsigned long long at{};
 };
-struct NativeMapMarker;
 class ShipyardAreaProbes;
 const std::string& reader_stage();
 class UnrealReader {
@@ -135,18 +135,24 @@ private:
         bool controller{};
         TravelContinuation continuation;
         bool esper_marker{};
+        std::optional<TrackedQuest> quest;
+        std::string quest_exit;
     };
     std::optional<DestinationLeg> destination_leg_;
     std::string thunderclap_esper_id_;
     std::vector<NativeMapMarker> navigation_markers(resonance::unreal::UObject*,std::string_view only_id={});
-    std::vector<TravelPassage> destination_crossed_;
-    void destination_commands(resonance::unreal::UObject*,unsigned,bool);
+    std::vector<TravelPassage> destination_excluded_;
+    void destination_commands(resonance::unreal::UObject*,unsigned,bool,const TrackedQuest* quest=nullptr,
+        TravelHandoff=TravelHandoff::Wait);
     bool suspend_auto_walk_trip();
     bool pause_field_guidance();
     void cancel_auto_walk_trip();
     void observe_destination(resonance::unreal::UObject*,bool battle);
+    void arm_quest_exit(resonance::unreal::UObject* pawn,resonance::unreal::UObject* actor,
+        const TrackedQuest&,NavigationMode,bool controller);
     void follow_destination_leg(resonance::unreal::UObject*,const TravelLocation&,const TravelPassage&,
-        const std::string& target,NavigationMode,bool controller,TravelHandoff handoff=TravelHandoff::Wait);
+        const std::string& target,NavigationMode,bool controller,TravelHandoff handoff=TravelHandoff::Wait,
+        const TrackedQuest* quest=nullptr);
     struct StoryWalk {
         TravelLocation departure;
         std::optional<TravelPassage> passage;
@@ -195,6 +201,7 @@ private:
     std::string controller_context_,controller_gate_status_,controller_unavailable_reason_;
     std::uint64_t controller_epoch_{1};
     std::string navigation_speech_stop_pending_;
+    bool vibration_fallback_announced_{};
     resonance::unreal::UObject* refresh_navigation_target(resonance::unreal::UObject*);
     std::size_t flight_category_{};
     std::array<std::string,4> flight_targets_;

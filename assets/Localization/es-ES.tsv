@@ -1462,3 +1462,20 @@ Steer the airship toward Gronoa. Turn on guidance for the beacon.	Dirige la aero
 Rugged Mountain Path	Paso de montaña escarpado
 Take the mountain path to the south exit.	Sigue el paso de montaña hasta la salida sur.
 Gear. {0}. Character totals. {1}	Equipo. {0}. Totales del personaje. {1}
+Beacon output	Salida de la baliza
+Audio	Sonido
+Vibration	Vibración
+Both	Ambos
+Vibration strength	Intensidad de la vibración
+Try directions	Probar direcciones
+{0}. Left or right to choose. Confirm to vibrate.	{0}. Elige con izquierda o derecha. Pulsa Confirmar para sentir la vibración.
+Vibration strength is zero.	La intensidad de la vibración es cero.
+Vibration unavailable. Connect one controller with vibration and try again.	Vibración no disponible. Conecta un solo mando con vibración e inténtalo de nuevo.
+Vibration unavailable. Using the audio beacon.	Vibración no disponible. Se usará la baliza sonora.
+Vibration unavailable. Using spoken directions.	Vibración no disponible. Se usarán indicaciones de voz.
+Vibration beacon. One tap for up, a long pulse for sideways, two taps for down. Follow the vibrating grip. Try directions in Accessibility Options.	Baliza de vibración. Un toque para subir, un pulso largo para ir de lado y dos toques para bajar. Sigue el lado del mando que vibra. Prueba las direcciones en Opciones de accesibilidad.
+Side Quests	Misiones secundarias
+The tracked objective changed. Review Side Quests.	Ha cambiado el objetivo en seguimiento. Revisa las misiones secundarias.
+The game gives no destination map for this objective.	El juego no indica un mapa de destino para este objetivo.
+You are in the destination area. No local quest marker is visible.	Estás en la zona de destino. No hay ningún marcador de misión visible aquí.
+The path ahead is blocked. Try guidance again from another position.	El camino está bloqueado. Vuelve a activar la guía desde otra posición.

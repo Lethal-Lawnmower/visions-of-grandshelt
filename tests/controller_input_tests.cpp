@@ -2,6 +2,7 @@
 #include <windows.h>
 #include <Xinput.h>
 #include "resonance/ControllerInput.hpp"
+#include "resonance/BeaconHaptics.hpp"
 #include <atomic>
 #include <filesystem>
 #include <iostream>
@@ -43,6 +44,42 @@ int main(int argc,char** argv){try {
         set(0,TRUE,&raw);
         need(get(0,&out)==ERROR_SUCCESS,"a successful original input result is preserved");
     };
+    sample();
+    {
+        using namespace resonance;
+        auto native=reinterpret_cast<decltype(&XInputSetState)>(GetProcAddress(module,"XInputSetState"));
+        auto motors=reinterpret_cast<XINPUT_VIBRATION(*)(DWORD)>(GetProcAddress(module,"FakeMotors"));
+        need(native&&motors&&controller_beacon_pad()==0,"only the captured pad is eligible");
+        XINPUT_VIBRATION effect{111,222},zero{};
+        need(start_controller_tap(0,{777,0})&&motors(0).wLeftMotorSpeed==777,"left pulse");
+        native(0,&zero);
+        need(motors(0).wLeftMotorSpeed==777,"idle game writes preserve an active tap");
+        native(0,&effect);stop_controller_tap();
+        need(motors(0).wRightMotorSpeed==222&&!start_controller_tap(0,{0,444}),"native rumble preempts guidance");
+        native(0,&zero);
+        need(start_controller_tap(0,{0,444})&&motors(0).wRightMotorSpeed==444,"guide resumes only on next tap");
+        stop_controller_tap();
+        need(!motors(0).wLeftMotorSpeed&&!motors(0).wRightMotorSpeed,"never restore an old game effect");
+        set(1,TRUE,&raw);get(1,&out);
+        need(!controller_beacon_pad()&&!start_controller_tap(0,{111,222}),"never guess between pads");
+        set(1,FALSE,&raw);get(1,&out);
+        focused=false;need(!start_controller_tap(0,{111,222}),"unfocused pad stays quiet");focused=true;
+        set(0,FALSE,&raw);get(0,&out);need(!controller_beacon_pad(),"disconnected pad");
+        sample();need(controller_beacon_pad()==0,"reconnected");
+        auto fail=reinterpret_cast<void(*)()>(GetProcAddress(module,"FakeFailure"));
+        need(fail&&start_controller_tap(0,{265,0}),"start before failed stop");
+        fail();
+        need(!stop_controller_tap()&&!controller_beacon_pad(),"a failed stop needs a retry and spoken fallback");
+        need(stop_controller_tap()&&!motors(0).wLeftMotorSpeed,"retry releases stuck vibration");
+        set(0,FALSE,&raw);get(0,&out);sample();
+        fail();
+        need(!start_controller_tap(0,{0,555})&&!controller_beacon_pad(),"a rejected tap needs spoken fallback");
+        Sleep(2050);sample();
+        need(!controller_beacon_pad()&&controller_beacon_pad(true)==0,"retry window alone cannot suppress speech");
+        need(start_controller_tap(0,{333,0})&&controller_beacon_pad()==0&&stop_controller_tap(),
+             "a successful retry restores vibration");
+        set(0,FALSE,&raw);get(0,&out);sample();
+    }
     resonance::publish_controller_permission(true,1);sample();
     need(out.dwPacketNumber==raw.dwPacketNumber&&out.Gamepad.wButtons==0,"ordinary input must pass through including the native packet number");
     sample();

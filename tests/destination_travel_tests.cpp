@@ -31,6 +31,41 @@ void reachable_places_use_the_right_exit() {
     need(result.size()==3,"Different arrivals in one map do not duplicate the destination");
 }
 
+void a_tracked_quest_uses_only_an_exact_reachable_goal() {
+    const std::array routes{DestinationRoute{2061,0,1},DestinationRoute{3060,1,3},DestinationRoute{2010,2,2}};
+    const std::array goals{3060,2010};
+    const auto route=quest_route(2060,goals,routes);
+    need(route&&route->map==2010&&route->first_leg==2,"Use the shortest reachable objective, ignoring unrelated nearby exits");
+    need(!quest_route(3060,goals,routes),"An objective already here must not send the player away");
+    need(!quest_route(2060,goals,{}),"No reachable first leg means no beacon");
+    need(!quest_route(2060,{},routes),"Keep a quest with no map as a spoken objective only");
+    need(!quest_route(2060,std::array{2011},routes),"A similarly named map cannot substitute for the exact goal");
+
+    const std::array entrances{TravelPassage{1000,11,{2050,1}},TravelPassage{1000,10,{2050,2}}};
+    const std::array forge{2050};
+    const auto other=plan_quest_route(1000,forge,entrances,{},{},[](std::size_t i){return i==1;});
+    need(other.route&&other.route->first_leg==1,"Replan to another entrance when the first walking approach is obstructed");
+    need(!plan_quest_route(1000,forge,entrances,{},{},[](std::size_t){return false;}).route,
+        "Keep the objective without directing the player back into a wall");
+    need(!plan_quest_route(1000,forge,entrances,{},std::span{entrances}.subspan(1),[](std::size_t i){return i==1;}).route,
+        "A blocked approach must not restart a completed leg");
+}
+
+void the_mountain_detour_keeps_the_blocked_entrance_excluded() {
+    const std::array first{TravelPassage{1000,11,{2050,1}},TravelPassage{1000,5,{3050,0}}};
+    const std::array exits{TravelPassage{3050,0,{1000,42}},TravelPassage{3050,4,{1000,43}}};
+    const std::array links{TravelLink{{3050,0},exits[0]},TravelLink{{3050,0},exits[1]},
+        TravelLink{{1000,42},first[0]},TravelLink{{1000,43},{1000,10,{2050,2}}}};
+    const std::array goal{2050};
+    auto plan=plan_quest_route(1000,goal,first,links,{},[](std::size_t i){return i!=0;});
+    need(plan.route&&plan.route->first_leg==1&&plan.route->leg_count==3,"Use the mountain to approach the other side");
+    plan.blocked.push_back(first[1]);
+    const auto onward=plan_quest_route(3050,goal,exits,links,plan.blocked,[](std::size_t){return true;});
+    need(onward.route&&onward.route->first_leg==1,"Take the far-side passage instead of returning to the obstruction");
+    const auto fresh=plan_quest_route(1000,goal,first,links,{},[](std::size_t){return true;});
+    need(fresh.route&&fresh.route->first_leg==0,"A fresh request checks the original entrance again");
+}
+
 void a_completed_exit_can_be_excluded_when_replanning() {
     const std::array first{
         TravelPassage{2000,0,{1000,2}},
@@ -130,6 +165,8 @@ void story_can_advance_through_an_authored_transition() {
 int main() {
     try {
         reachable_places_use_the_right_exit();
+        a_tracked_quest_uses_only_an_exact_reachable_goal();
+        the_mountain_detour_keeps_the_blocked_entrance_excluded();
         a_completed_exit_can_be_excluded_when_replanning();
         a_different_arrival_cannot_advance_the_trip();
         the_audited_gate_uses_the_current_native_variant();

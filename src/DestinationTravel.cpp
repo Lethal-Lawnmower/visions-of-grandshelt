@@ -5,6 +5,34 @@
 #include <set>
 
 namespace resonance {
+std::optional<DestinationRoute> quest_route(int here,std::span<const int> goals,
+        std::span<const DestinationRoute> reachable) {
+    const auto goal=[&](int map){return std::find(goals.begin(),goals.end(),map)!=goals.end();};
+    if(goal(here))return {};
+    std::optional<DestinationRoute> result;
+    for(const auto& route:reachable)
+        if(goal(route.map)&&(!result||route.leg_count<result->leg_count))result=route;
+    return result;
+}
+
+QuestRoutePlan plan_quest_route(int here,std::span<const int> goals,
+        std::span<const TravelPassage> first,std::span<const TravelLink> onward,
+        std::span<const TravelPassage> completed,const std::function<bool(std::size_t)>& clear) {
+    // Check the live walking approach only for viable first legs. The
+    // caller retains blocked passages through handoffs on this trip only.
+    QuestRoutePlan plan;
+    std::vector<TravelPassage> excluded(completed.begin(),completed.end());
+    while(const auto route=quest_route(here,goals,plan_destinations(first,onward,excluded))) {
+        if(clear(route->first_leg)) {
+            plan.route=route;
+            break;
+        }
+        plan.blocked.push_back(first[route->first_leg]);
+        excluded.push_back(first[route->first_leg]);
+    }
+    return plan;
+}
+
 std::vector<DestinationRoute> plan_destinations(std::span<const TravelPassage> first,
         std::span<const TravelLink> onward,std::span<const TravelPassage> completed) {
     std::map<TravelPoint,std::vector<const TravelPassage*>> connections;

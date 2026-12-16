@@ -1462,3 +1462,20 @@ Steer the airship toward Gronoa. Turn on guidance for the beacon.	Steuere das Lu
 Rugged Mountain Path	Schroffer Bergpfad
 Take the mountain path to the south exit.	Folge dem Bergpfad bis zum Südausgang.
 Gear. {0}. Character totals. {1}	Ausrüstung. {0}. Gesamtwerte der Figur. {1}
+Beacon output	Signal der Navigationshilfe
+Audio	Ton
+Vibration	Vibration
+Both	Beides
+Vibration strength	Vibrationsstärke
+Try directions	Richtungen ausprobieren
+{0}. Left or right to choose. Confirm to vibrate.	{0}. Mit Links oder Rechts auswählen. Zum Vibrieren bestätigen.
+Vibration strength is zero.	Die Vibrationsstärke ist auf null eingestellt.
+Vibration unavailable. Connect one controller with vibration and try again.	Vibration nicht verfügbar. Schließe nur einen Controller mit Vibrationsfunktion an und versuche es erneut.
+Vibration unavailable. Using the audio beacon.	Vibration nicht verfügbar. Die Navigationshilfe verwendet Ton.
+Vibration unavailable. Using spoken directions.	Vibration nicht verfügbar. Die Richtungen werden angesagt.
+Vibration beacon. One tap for up, a long pulse for sideways, two taps for down. Follow the vibrating grip. Try directions in Accessibility Options.	Vibrationssignal. Ein kurzer Impuls für oben, ein langer für seitwärts, zwei kurze für unten. Folge der vibrierenden Griffseite. Probiere die Richtungen in den Barrierefreiheitsoptionen aus.
+Side Quests	Nebenaufträge
+The tracked objective changed. Review Side Quests.	Das verfolgte Ziel hat sich geändert. Prüfe die Nebenaufträge.
+The game gives no destination map for this objective.	Das Spiel zeigt für dieses Ziel keine Zielkarte an.
+You are in the destination area. No local quest marker is visible.	Du bist im Zielgebiet. Hier ist keine Auftragsmarkierung sichtbar.
+The path ahead is blocked. Try guidance again from another position.	Der Weg voraus ist versperrt. Versuche die Wegführung von einem anderen Standort aus erneut.

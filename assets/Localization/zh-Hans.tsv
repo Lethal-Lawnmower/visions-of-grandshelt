@@ -1462,3 +1462,20 @@ Steer the airship toward Gronoa. Turn on guidance for the beacon.	驾驶飞空�
 Rugged Mountain Path	崎岖山路
 Take the mountain path to the south exit.	沿山路前往南出口。
 Gear. {0}. Character totals. {1}	装备。{0}。角色综合属性。{1}
+Beacon output	信标输出
+Audio	声音
+Vibration	振动
+Both	两者
+Vibration strength	振动强度
+Try directions	试用方向提示
+{0}. Left or right to choose. Confirm to vibrate.	{0}。按左右键选择，按确认键体验振动。
+Vibration strength is zero.	振动强度为零。
+Vibration unavailable. Connect one controller with vibration and try again.	无法使用振动。请仅连接一个支持振动的手柄后重试。
+Vibration unavailable. Using the audio beacon.	无法使用振动，改用声音信标。
+Vibration unavailable. Using spoken directions.	无法使用振动，改用语音指路。
+Vibration beacon. One tap for up, a long pulse for sideways, two taps for down. Follow the vibrating grip. Try directions in Accessibility Options.	振动信标。短振一次表示向上，长振一次表示横向，短振两次表示向下。往手柄振动的一侧移动。可在辅助功能选项中试用方向提示。
+Side Quests	支线任务
+The tracked objective changed. Review Side Quests.	追踪的目标已更改。请查看支线任务。
+The game gives no destination map for this objective.	游戏未提供此目标的目的地地图。
+You are in the destination area. No local quest marker is visible.	你已在目的地区域。此处没有可见的任务标记。
+The path ahead is blocked. Try guidance again from another position.	前方道路受阻。请换个位置重新开始导航。

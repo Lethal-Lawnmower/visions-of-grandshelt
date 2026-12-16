@@ -18,6 +18,9 @@ struct Row {
 };
 inline constexpr std::array rows{
     Row{"Beacon volume", &AudioSettings::beacon_volume},
+    Row{"Beacon output"},
+    Row{"Vibration strength", &AudioSettings::vibration_strength},
+    Row{"Try directions"},
     Row{"Wall tones", nullptr, &AudioSettings::wall_enabled},
     Row{"Wall tone volume", &AudioSettings::wall_volume},
     Row{"NPC sounds", nullptr, &AudioSettings::npc_enabled},
@@ -28,6 +31,8 @@ inline constexpr std::array rows{
     Row{"Reset Battle Descriptions"},
 };
 inline constexpr auto battle_reset_index = static_cast<int>(rows.size()) - 1;
+inline constexpr int output_index = 1, strength_index = 2, practice_index = 3;
+inline constexpr std::array directions{"up","up-right","right","down-right","down","down-left","left","up-left"};
 
 inline bool confirm_battle_reset(std::string& armed_save, bool selected,
                                  std::string_view current_save, Action action) {
@@ -52,8 +57,15 @@ std::optional<std::vector<Tag>> insert_menu_entry(std::span<const Tag> original,
     return result;
 }
 
-inline std::string value(const AudioSettings& settings, int index, bool spoken = true) {
+inline std::string value(const AudioSettings& settings, int index, bool spoken = true, int direction = 0) {
     if (index < 0 || index >= static_cast<int>(rows.size())) return {};
+    if (index == output_index)
+        return tr(settings.beacon_output == BeaconOutput::Audio ? "Audio" :
+            settings.beacon_output == BeaconOutput::Vibration ? "Vibration" : "Both");
+    if (index == practice_index) {
+        const auto name = tr(directions.at(direction));
+        return spoken ? trf("{0}. Left or right to choose. Confirm to vibrate.", {name}) : name;
+    }
     const auto& row = rows[index];
     if (row.volume)
         return trf(spoken ? "{0} percent" : "{0}%", {std::to_string(settings.*row.volume)});
@@ -63,6 +75,12 @@ inline std::string value(const AudioSettings& settings, int index, bool spoken =
 
 inline bool adjust(AudioSettings& settings, int index, Action action) {
     if (index < 0 || index >= static_cast<int>(rows.size())) return false;
+    if (index == output_index) {
+        if (action != Action::Decrease && action != Action::Increase && action != Action::Confirm) return false;
+        settings.beacon_output = static_cast<BeaconOutput>(
+            (static_cast<int>(settings.beacon_output) + (action == Action::Decrease ? 2 : 1)) % 3);
+        return true;
+    }
     const auto& row = rows[index];
     if (row.volume) {
         if (action != Action::Decrease && action != Action::Increase) return false;

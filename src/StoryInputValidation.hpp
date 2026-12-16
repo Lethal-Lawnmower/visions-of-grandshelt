@@ -295,7 +295,7 @@ template<class Object,class Access> bool rendered_widget_chain(Object* current,c
 // Native relation branch 2 (FUN_1451223b0): one filtered Goal/Map ID plus its
 // native GetGroupMapIdListAtMap group. Areas stay per goal for forward checks.
 struct GoalArea {int map{-1};std::vector<int> maps;};
-template<class Query> std::optional<std::vector<GoalArea>> goal_areas(std::span<const FilteredPoint> points,Query query) {
+inline std::optional<std::vector<int>> filtered_goal_maps(std::span<const FilteredPoint> points) {
     if(points.size()>256)return {};
     std::vector<int> goals;
     for(const auto& point:points) {
@@ -303,8 +303,13 @@ template<class Query> std::optional<std::vector<GoalArea>> goal_areas(std::span<
         if(point.role==0&&point.map_kind==0)goals.push_back(point.map_id);
     }
     std::sort(goals.begin(),goals.end());goals.erase(std::unique(goals.begin(),goals.end()),goals.end());
+    return goals;
+}
+template<class Query> std::optional<std::vector<GoalArea>> goal_areas(std::span<const FilteredPoint> points,Query query) {
+    const auto goals=filtered_goal_maps(points);
+    if(!goals)return {};
     std::vector<GoalArea> result;std::size_t total=0;
-    for(const int goal:goals) {
+    for(const int goal:*goals) {
         const auto group=query(goal);if(!group||group->size()>512)return {};
         GoalArea area{goal,{goal}};
         for(int id:*group) {if(id<0)return {};area.maps.push_back(id);}

@@ -291,6 +291,8 @@ struct State {
         notices.clear();
     }
     void stop_descriptions() {
+        beacon.publish(NavigationMode::Off,{});
+        beacon.cancel_preview();
         apply_descriptions(descriptions.reset());
         if(recorded) {
             const auto status=recorded->status();

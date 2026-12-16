@@ -1060,6 +1060,11 @@ void directional_beacon() {
         require(!nav.observe(f,true).speech.empty(),"explicit directions must stay available");
         f.use_beacon=false;
         require(!nav.observe(f).speech.empty(),"failure of beacon playback must restore spoken directions");
+        f.retry_vibration=true;
+        const auto retry=nav.observe(f);
+        require(retry.beacon&&near(retry.beacon->azimuth_degrees,90)&&retry.speech.empty(),
+            "a motor retry needs a fresh bearing without repeating an unchanged spoken turn");
+        f.retry_vibration=false;
         f.use_beacon=true;
         f.sample_seconds=f.path_sample_seconds=.5;
         f.interaction_available=true;

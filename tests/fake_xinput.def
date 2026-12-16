@@ -1,3 +1,7 @@
 EXPORTS
     XInputGetState=fake_get_state
     FakeSetController=fake_set_state
+    XInputGetCapabilities=fake_caps
+    XInputSetState=fake_vibrate
+    FakeMotors=fake_motors
+    FakeFailure=fake_failure

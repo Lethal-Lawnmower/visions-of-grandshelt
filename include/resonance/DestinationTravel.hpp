@@ -2,6 +2,7 @@
 
 #include <compare>
 #include <cstddef>
+#include <functional>
 #include <optional>
 #include <span>
 #include <vector>
@@ -42,6 +43,17 @@ struct DestinationRoute {
 // authored arrival point so opposite shores and separate floors stay apart.
 std::vector<DestinationRoute> plan_destinations(std::span<const TravelPassage> first,
     std::span<const TravelLink> onward,std::span<const TravelPassage> completed);
+
+// Journal objectives use exact map IDs. Two different interiors can share a display name.
+std::optional<DestinationRoute> quest_route(int here,std::span<const int> goals,
+    std::span<const DestinationRoute> reachable);
+struct QuestRoutePlan {
+    std::optional<DestinationRoute> route;
+    std::vector<TravelPassage> blocked;
+};
+QuestRoutePlan plan_quest_route(int here,std::span<const int> goals,
+    std::span<const TravelPassage> first,std::span<const TravelLink> onward,
+    std::span<const TravelPassage> completed,const std::function<bool(std::size_t)>& clear);
 
 // Call this only once the current player's field and map have settled.
 bool travel_arrived(const TravelLocation& departure,const TravelPassage& passage,const TravelLocation& current);

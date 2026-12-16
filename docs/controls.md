@@ -39,7 +39,19 @@ Turn on **Repeat Resonance and Limit Burst Descriptions** to hear available desc
 
 The screen reader reads the game's displayed subtitles during Vision Resonance movies. Set the game's text language to English for spoken English subtitles.
 
-The beacon, wall tones, NPC sounds, and object sounds have independent volumes. Wall tones, NPC sounds, and object sounds also have separate switches. Settings apply immediately and are saved in `AudioSettings.ini` next to the mod DLL. A beacon volume of zero uses spoken turn directions for manual guidance.
+The beacon, wall tones, NPC sounds, and object sounds have independent volumes. Wall tones, NPC sounds, and object sounds also have separate switches. Settings apply immediately and are saved in `AudioSettings.ini` next to the mod DLL. Beacon volume controls sound only.
+
+### Xbox controller vibration
+
+Choose **Beacon output** and press left, right or Confirm to switch between **Audio** (the default), **Vibration** and **Both**. Set **Vibration strength** in ten-percent steps. It starts at 60 percent. Choose **Try directions**, use left and right to select a direction, then press Confirm to hear its name and feel one example. This works even in Audio mode and never starts a route.
+
+Move the stick toward the grip that vibrates. The length and number of taps tell you whether to push up, sideways or down.
+
+- One short tap on both grips means up. A short tap on one grip means up-left or up-right.
+- One long pulse on the left or right grip means left or right.
+- Two short taps on both grips mean down. Two on one grip mean down-left or down-right.
+
+Patterns repeat faster as the remaining route gets shorter. In Both mode each sound starts with the first tap. Vibration works with beacon volume at zero. The game’s own rumble takes priority. Use one vibration-capable XInput controller. When vibration is unavailable or set to zero, Both keeps the sound if available. If neither selected output is available, the reader speaks turns. Your saved choice stays in place.
 
 ## Dialogue, tutorials, and field controls
 
@@ -77,7 +89,11 @@ Release RB and the right-stick click to begin automatic walking. The mod waits f
 
 The categories are All, People, Objects, Exits/doors/ladders, Save points, Story, and Destinations. The field lists show active targets with a walking route from your current location, including offscreen targets on the same reachable ground. People, objects and exits in another interior stay out of your list until you enter it. Offscreen moving actors update their positions live. Visible inn and shop icons distinguish those attendants. Each selection is remembered for its category and area, and navigation checks the target again when you start.
 
-**Map Markers** appears when the game shows supported minimap icons, such as the Vision shop. **Side Quests** appears when the quest you track in the game's Journal has a visible marker. Use the same category and target controls to choose one, then use F8, the beacon, or auto-walk to request a route. The Journal announces **Tracked** on the quest selected for tracking.
+**Map Markers** appears when the game shows supported minimap icons, such as the Vision shop.
+
+**Side Quests** keeps the objective marked **Tracked** in the game's Journal available when you leave the area or lose sight of its marker. Use the category and target controls to review the objective. Press F8 for directions, Delete for the beacon, or Right Shift+Delete for auto-walk. When the game identifies a reachable destination, guidance leads you to the next exit. Use the game's interaction button if prompted. Guidance checks the objective again after you cross and picks up the local marker when available.
+
+Guidance can take a detour if the direct approach to an exit is blocked. For a hunt marked as an area, it can lead to a walkable spot inside the area. If the route is blocked or the game gives no precise destination, you can still review the objective. After taking a different exit, request guidance again from your new location. To track a different quest, select it in the Journal.
 
 The navigator lists targets with an interaction available first, including ground pickups. You can browse while other routes are checked quietly. Treasure chests appear when the game offers an interaction or the mod verifies a walking route to the interaction point.
 
@@ -93,7 +109,7 @@ Use Page Up/Down or RB and D-pad Up/Down to choose a Story target. Start auto-wa
 
 In the Village of Kol, Story guides you to the inn door, the innkeeper, and the Chocobo Stablehand as the objective advances. While riding a chocobo on the world map, use the field controls for target browsing, F8 directions, the beacon, and auto-walk. The beacon recalculates from where you steer the chocobo, and manual movement cancels auto-walk.
 
-While flying the Enterprise, use Home and End or RB with D-pad Left and Right to browse Story, Destinations, Map Markers, and tracked Side Quests when the game shows those targets. Choose a target with Page Up or Page Down, or RB with D-pad Up and Down. F8 reads the heading and distance. Delete or RB with the left-stick click starts the beacon. F9 reads whether the game currently allows landing. Steer and land with the game's controls.
+While flying the Enterprise, use Home and End or RB with D-pad Left and Right to browse Story, Destinations, Map Markers, and tracked Side Quests. You can review a tracked objective even when it has no visible flight target. Choose a visible target with Page Up or Page Down, or RB with D-pad Up and Down. F8 reads the heading and distance. Delete or RB with the left-stick click starts the beacon. F9 reads whether the game currently allows landing. Steer and land with the game's controls.
 
 For the trip from Dirnado to Gronoa, select **Story** aboard the Enterprise and follow the route to the helm. In flight, start the Story beacon and steer toward Gronoa until the scene starts. You can leave the shrine destinations for later.
 
@@ -117,7 +133,7 @@ Use Right Shift with Delete. Left Shift is the game's Dash binding. Either Shift
 
 Walking is continuous on a 3D surface. F8 speaks the native horizontal walking-control directions and the game's world distances, for example “left 2 metres, then up 4 metres.” Up means pushing the up control. F8 describes route elevation separately. The native control heading can come from control rotation, the view target or the character camera. Guidance requires a fresh, complete route.
 
-Both route modes play a two-note HRTF beacon. Use stereo headphones to hear which way to move for the next turn. The beacon plays at a lower pitch when the turn is behind you, including behind and to either side. The pulse interval follows the remaining route distance. Manual guidance updates the cue sooner after a sharp change in direction. When you start the beacon on a long detour, speech gives the walking distance. If you leave the route during manual guidance, the mod recalculates from your current position. Arrival and route problems are spoken. F8 speaks directions at any time while a route is available. If the audio device is unavailable or a leg has no horizontal direction, guidance uses speech.
+By default, manual guidance and auto-walk play a two-note HRTF beacon. Use stereo headphones to hear which way to move for the next turn. The beacon plays at a lower pitch when the turn is behind you, including behind and to either side. The pulse interval follows the remaining route distance. Manual guidance updates the cue sooner after a sharp change in direction. When you start the beacon on a long detour, speech gives the walking distance. If you leave the route during manual guidance, the mod recalculates from your current position. Arrival and route problems are spoken. F8 speaks directions at any time while a route is available. If a leg has no horizontal direction, guidance uses speech.
 
 During field play, nearby NPCs and interactable objects repeat their distinct positional sounds from Echos of Gaia. Each sound follows its target relative to your movement controls and repeats faster as you get closer. You can hear multiple nearby targets with route guidance off. Selecting an entity reads its name, visible role or object type, along with its direction and straight-line distance when available.
 

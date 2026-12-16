@@ -790,6 +790,17 @@ void filtered_quest_authority() {
     p=point();p.key={0,0};p.field_object_id=12;
     require(point_authorized(p),"a registered main-quest marker may have no typed map-object key");
 }
+void journal_goal_maps() {
+    const std::array<FilteredPoint,6> points{{
+        {0,0,3060,true,{2,53}}, {0,0,3060,false,{}}, {1,0,2060,false,{}},
+        {0,1,1000,false,{}}, {0,2,2061,false,{}}, {0,0,2010,false,{}}
+    }};
+    require(filtered_goal_maps(points)==std::vector<int>{2010,3060},
+        "a tracked step selects only exact goal maps, once per map, excluding hints and region keys");
+    auto bad=points;bad[0].object.id=-1;
+    require(!filtered_goal_maps(bad),"a corrupt row must never authorize travel");
+    require(filtered_goal_maps({})->empty(),"a text-only objective has no inferred coordinates");
+}
 void filtered_point_epoch() {
     const std::array<FilteredPoint,3> points{{{0,0,7,true,{1,5}},{1,0,8,false,{0,0}},{0,0,7,true,{1,5}}}};
     const std::array<FilteredPoint,2> reordered{{points[1],points[0]}};
@@ -1213,7 +1224,8 @@ void siren_story_follows_the_door_ascent_and_return() {
 }
 int main() {
     int failures=0;
-    const std::array<std::pair<const char*,void(*)()>,52> tests{{
+    const std::array<std::pair<const char*,void(*)()>,53> tests{{
+        {"journal_goal_maps",journal_goal_maps},
         {"siren_story_follows_the_door_ascent_and_return",siren_story_follows_the_door_ascent_and_return},
         {"thunderclap_crossing_uses_the_current_mountain_objective",thunderclap_crossing_uses_the_current_mountain_objective},
         {"kolobos_story_follows_the_current_room_and_bridge_state",kolobos_story_follows_the_current_room_and_bridge_state},

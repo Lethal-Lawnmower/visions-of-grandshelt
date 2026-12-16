@@ -97,6 +97,7 @@ struct NavigationFrame {
     bool check_route_turns{}; // Require a live swept proof before following each outgoing world-map leg.
     bool hold_floor_turn{}; // Keep approaching the pivot when its outgoing chord could not be checked.
     bool use_beacon{};
+    bool retry_vibration{}; // Keep the bearing current while speech carries the route.
     // Seconds before sample_seconds the mod itself held the game thread for
     // this frame's checks. Blocked-progress and hold timers skip that time.
     double stall_seconds{};
@@ -173,7 +174,7 @@ private:
     void credit_stall(const NavigationFrame&);
     NavigationMode mode_{NavigationMode::Off};
     std::string world_,player_,target_;
-    bool announced_{},waiting_for_route_{},retried_blockage_{},beacon_audio_{};
+    bool announced_{},waiting_for_route_{},retried_blockage_{},beacon_active_{};
     Vec3 announced_origin_{};
     std::vector<RoutePoint> announced_points_;
     std::optional<double> announced_angle_;

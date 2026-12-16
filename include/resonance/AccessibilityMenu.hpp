@@ -13,6 +13,9 @@ public:
               const std::function<bool(std::string_view)>& reset_battle_descriptions);
     bool before_event(unreal::UObject*, unreal::UFunction*, void* params);
     bool open() const { return open_; }
+    bool practicing() const { return practicing_; }
+    const std::optional<int>& preview() const { return preview_; }
+    std::string direction_name() const;
     const std::optional<MenuSnapshot>& snapshot() const { return snapshot_; }
 
 private:
@@ -27,6 +30,9 @@ private:
     std::string armed_reset_save_;
     accessibility_menu_detail::Action request_{};
     int request_index_{-1};
+    int direction_{};
+    std::optional<int> preview_;
+    bool practicing_{};
     bool open_{};
     bool updating_{};
     bool title_changed_{};

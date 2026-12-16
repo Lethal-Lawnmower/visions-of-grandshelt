@@ -3,6 +3,7 @@
 #include <filesystem>
 
 namespace resonance {
+enum class BeaconOutput { Audio, Vibration, Both };
 struct AudioSettings {
     int beacon_volume=100;
     int wall_volume=100;
@@ -12,6 +13,8 @@ struct AudioSettings {
     bool npc_enabled=true;
     bool object_enabled=true;
     bool repeat_battle_skill_descriptions=false;
+    BeaconOutput beacon_output=BeaconOutput::Audio;
+    int vibration_strength=60;
     bool operator==(const AudioSettings&) const=default;
 };
 

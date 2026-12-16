@@ -12,6 +12,7 @@ namespace resonance {
 namespace {
 constexpr std::array volume_fields{
     std::pair{"beacon_volume",&AudioSettings::beacon_volume},
+    std::pair{"vibration_strength",&AudioSettings::vibration_strength},
     std::pair{"wall_volume",&AudioSettings::wall_volume},
     std::pair{"npc_volume",&AudioSettings::npc_volume},
     std::pair{"object_volume",&AudioSettings::object_volume},
@@ -34,6 +35,12 @@ std::string_view trim(std::string_view text) {
 
 void apply_setting(AudioSettings& settings,std::string_view key,std::string_view value) {
     if(value.empty())return;
+    if(key=="beacon_output") {
+        if(value=="audio")settings.beacon_output=BeaconOutput::Audio;
+        else if(value=="vibration")settings.beacon_output=BeaconOutput::Vibration;
+        else if(value=="both")settings.beacon_output=BeaconOutput::Both;
+        return;
+    }
     for(const auto& [name,member]:volume_fields) {
         if(name!=key)continue;
         int percent{};
@@ -65,7 +72,9 @@ AudioSettings load_audio_settings(const std::filesystem::path& path) {
 }
 
 bool save_audio_settings(const std::filesystem::path& path,const AudioSettings& settings) {
-    std::string text;
+    std::string text="beacon_output=";
+    text+=settings.beacon_output==BeaconOutput::Vibration?"vibration\n":
+        settings.beacon_output==BeaconOutput::Both?"both\n":"audio\n";
     for(const auto& [name,member]:volume_fields)
         text += std::string(name) + '=' + std::to_string(bounded_volume(settings.*member)) + '\n';
     for(const auto& [name,member]:toggle_fields)

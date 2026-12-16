@@ -103,12 +103,22 @@ std::vector<SpeechEvent> ReaderCore::observe(const Frame& frame) {
         }
     } else dialogue_.clear();
     if(!frame.menu||!frame.menu->equipment_review)waiting_equipment_.clear();
+    if(!frame.menu||!frame.menu->shop_row||!frame.menu->ready||!frame.menu->visible||frame.menu->label.empty())
+        waiting_shop_.clear();
     if(frame.menu) {
         const auto& m=*frame.menu;
         if(m.visible && m.ready && !m.label.empty()) {
-            const auto key=m.id+"\n"+std::to_string(m.index)+"\n"+m.label+"\n"+
+            auto key=m.id+"\n"+std::to_string(m.index)+"\n"+m.label+"\n"+
                 (m.speak_value_only_on_change?"":m.value)+(m.enabled?"+":"-");
+            if(m.shop_row)key+="\n"+std::to_string(m.count);
             const bool changed=key!=menu_;
+            // When a category changes the old item can appear at the new
+            // index for one capture. Confirm the row before interrupting speech.
+            if(changed&&m.shop_row&&waiting_shop_!=key) {
+                waiting_shop_=key;
+                return result;
+            }
+            waiting_shop_.clear();
             // The visible effect is often bound a few frames after the row.
             // Never hold a new selection indefinitely for an absent tooltip.
             if(changed&&m.equipment_review&&(!m.details||m.details->empty())) {
@@ -200,12 +210,13 @@ std::vector<SpeechEvent> ReaderCore::observe(const Frame& frame) {
     return result;
 }
 void ReaderCore::reset() {
-    waiting_equipment_.clear();equipment_since_=0;
+    waiting_equipment_.clear();waiting_shop_.clear();equipment_since_=0;
     context_.clear();menu_.clear();menu_value_.clear();menu_text_.clear();details_.clear();hints_.clear();dialogue_.clear();last_.clear();
     journal_page_.reset();journal_moved_at_=journal_read_input_=0;journal_opening_read_=introduced_=false;
 }
 std::string current_review(const Frame& frame,const std::string& previous) {
     auto review=frame;review.introduction.clear();review.menu_hints.clear();
+    if(review.menu)review.menu->shop_row=false;
     if(review.menu&&review.menu->equipment_review) {
         review.menu->value=*review.menu->equipment_review;
         if(!review.menu->details||review.menu->details->empty())

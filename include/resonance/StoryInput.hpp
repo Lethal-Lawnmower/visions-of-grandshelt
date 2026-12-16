@@ -6,6 +6,18 @@
 #include <string_view>
 #include <vector>
 namespace resonance {
+// The current Journal selection can exist without a marker in this world.
+// Map IDs authorize route planning only, never coordinates or hidden actors.
+struct TrackedQuest {
+    int id{};
+    std::string title,destination,step;
+    std::vector<int> goals;
+    std::string prefix() const {return "side-quest:"+std::to_string(id)+":";}
+    std::string journal_id() const {return prefix()+"journal";}
+    bool operator==(const TrackedQuest&) const=default;
+};
+std::optional<TrackedQuest> capture_tracked_quest(unreal::UObject* pawn);
+
 // A currently presented minimap icon, or a verified local passage to a tracked objective.
 // actor is valid only during the calling game-thread frame.
 struct NativeMapMarker {

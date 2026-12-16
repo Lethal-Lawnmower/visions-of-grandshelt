@@ -83,6 +83,25 @@ int main() {
     auto confirm=dialog.observe(purchase);
     require(confirm.size()==1 && confirm[0].text=="Yes. Quantity 3. 1 of 2",
         "when both change the confirmation choice and quantity must be read together");
+    ReaderCore sell;
+    Frame shop{"shop",MenuSnapshot{"trade","Leather Armor. 20 gil","",13,14,true,true,true},{}};
+    shop.menu->shop_row=true;
+    require(sell.observe(shop).empty(),"wait for the shop to finish recycling its rows");
+    auto last_item=sell.observe(shop);
+    require(last_item.size()==1&&last_item[0].text=="Leather Armor. 20 gil. 14 of 14",
+        "a focused row past the first screen uses the full inventory count");
+    shop.menu->index=0;
+    require(sell.observe(shop).empty(),"a tab change can briefly pair the new index with the old item");
+    shop.menu->label="Potion. 25 gil. Owned 2";
+    shop.menu->count=8;
+    require(sell.observe(shop).empty(),"a new binding needs its own confirmation");
+    auto potion=sell.observe(shop);
+    require(potion.size()==1&&potion[0].text=="Potion. 25 gil. Owned 2. 1 of 8",
+        "announce the new tab's item and price");
+    shop.menu->count=14;
+    require(current_review(shop,"")=="Potion. 25 gil. Owned 2. 1 of 14","explicit review reads the current shop row");
+    require(sell.observe(shop).empty()&&sell.observe(shop).size()==1&&sell.observe(shop).empty(),
+        "a different list with the same first item announces the updated position once");
     require(presented_children(2,true,1)==std::vector<int>{1}, "only the active switcher page may enter screen reading");
     require(presented_children(2,true,0)==std::vector<int>{0}, "switching pages must replace the visible branch");
     require(presented_children(2,true,-1).empty(), "unknown switcher state must not expose all pages");

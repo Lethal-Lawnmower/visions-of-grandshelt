@@ -1462,3 +1462,20 @@ Steer the airship toward Gronoa. Turn on guidance for the beacon.	비공정을 �
 Rugged Mountain Path	험준한 산길
 Take the mountain path to the south exit.	산길을 따라 남쪽 출구까지 가세요.
 Gear. {0}. Character totals. {1}	장비. {0}. 캐릭터 총 능력치. {1}
+Beacon output	비콘 출력
+Audio	소리
+Vibration	진동
+Both	둘 다
+Vibration strength	진동 강도
+Try directions	방향 체험
+{0}. Left or right to choose. Confirm to vibrate.	{0}. 좌우로 선택하고 확인을 눌러 진동을 체험하세요.
+Vibration strength is zero.	진동 강도가 0입니다.
+Vibration unavailable. Connect one controller with vibration and try again.	진동을 사용할 수 없습니다. 진동 지원 컨트롤러 한 대만 연결하고 다시 시도하세요.
+Vibration unavailable. Using the audio beacon.	진동을 사용할 수 없어 소리 비콘을 사용합니다.
+Vibration unavailable. Using spoken directions.	진동을 사용할 수 없어 음성으로 방향을 안내합니다.
+Vibration beacon. One tap for up, a long pulse for sideways, two taps for down. Follow the vibrating grip. Try directions in Accessibility Options.	진동 비콘입니다. 짧게 한 번은 위, 길게 한 번은 옆, 짧게 두 번은 아래입니다. 진동하는 손잡이 쪽으로 이동하세요. 접근성 옵션에서 방향을 체험할 수 있습니다.
+Side Quests	서브 퀘스트
+The tracked objective changed. Review Side Quests.	추적 중인 목표가 변경되었습니다. 서브 퀘스트를 확인하세요.
+The game gives no destination map for this objective.	이 목표에는 목적지 지도가 지정되어 있지 않습니다.
+You are in the destination area. No local quest marker is visible.	목적지 지역에 있습니다. 여기에 표시된 퀘스트 마커가 없습니다.
+The path ahead is blocked. Try guidance again from another position.	앞길이 막혀 있습니다. 다른 위치에서 안내를 다시 시작하세요.

@@ -1,6 +1,7 @@
 #pragma once
 #include "resonance/ControllerNavigation.hpp"
 #include <cstdint>
+#include <optional>
 #include <vector>
 namespace resonance {
 enum class ControllerModifier {LeftTrigger,RightTrigger,RightShoulder};
@@ -23,6 +24,10 @@ bool initialize_controller_input(bool (*foreground)(),ControllerModifier modifie
 bool retry_controller_input(); // Game thread; bounded retry only while the provider is not yet loaded.
 ControllerModifier controller_modifier();
 void disable_controller_input();
+struct MotorLevels;
+std::optional<unsigned> controller_beacon_pad(bool allow_retry=false);
+bool start_controller_tap(unsigned pad,MotorLevels levels);
+bool stop_controller_tap();
 ControllerBackendStatus controller_backend_status();
 // A verified field surface can still reserve the replaced Journal shortcut
 // while movement or gesture capture is temporarily unavailable.

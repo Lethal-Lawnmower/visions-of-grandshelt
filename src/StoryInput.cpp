@@ -3638,7 +3638,7 @@ struct MarkerQuest {
     bool preferred{};
     std::string name,subtitle;
 };
-std::optional<MarkerQuest> marker_quest(UObject* subsystem,int quest_id) {
+std::optional<MarkerQuest> marker_quest(UObject* subsystem,int quest_id,TrackedQuest* objective=nullptr) {
     if(!subsystem)return {};
     Call row(subsystem,L"FindQuestData",168,160,1,{L"OutData",8,152,L"/Script/mucha.QuestData",
         L"/Script/mucha.CPP_QuestSubsystem:FindQuestData"});
@@ -3650,9 +3650,30 @@ std::optional<MarkerQuest> marker_quest(UObject* subsystem,int quest_id) {
     if(!row.get<unsigned char>(160))return {};
     const auto* data=row.data()+8;
     if(pod<int>(data,16)!=quest_id||pod<unsigned char>(data,20)!=2)return {};
+    if(objective) {
+        objective->destination=clean(reinterpret_cast<const FText*>(data+56)->ToString());
+        if(const auto points=quest_points(data)) {
+            objective->step=filtered_destination_epoch(std::span<const FilteredPoint>(*points));
+            if(const auto maps=filtered_goal_maps(*points))objective->goals=*maps;
+        }
+    }
     return MarkerQuest{pod<unsigned char>(data,104),pod<unsigned char>(data,128)==1,
         clean(reinterpret_cast<const FText*>(data+24)->ToString()),
         clean(reinterpret_cast<const FText*>(data+40)->ToString())};
+}
+
+std::optional<TrackedQuest> journal_selection(UObject* subsystem,bool include_goals) {
+    if(!subsystem)return {};
+    const auto preferred=read<int>(subsystem,L"PreferredQuestId",156);
+    if(!preferred||*preferred<0)return {};
+    TrackedQuest objective;
+    const auto entry=marker_quest(subsystem,*preferred,include_goals?&objective:nullptr);
+    if(!entry||!entry->preferred||(entry->progression!=1&&entry->progression!=2))return {};
+    objective.id=*preferred;
+    objective.title=entry->name.empty()||entry->subtitle.empty()?entry->name+entry->subtitle:
+        trf("{0}. {1}",{entry->name,entry->subtitle});
+    if(objective.title.empty())return {};
+    return objective;
 }
 
 std::optional<NativeMapMarker> mobliz_blueprints_approach(UObject* pawn,UObject* world,const std::string& title) {
@@ -3708,6 +3729,19 @@ std::optional<std::pair<UObject*,Vec3>> gaberada_marker_entrance(UObject* pawn,U
 }
 }
 
+std::optional<TrackedQuest> capture_tracked_quest(UObject* pawn) {
+    try {
+        auto* world=actor_world(pawn);
+        auto* instance=world?object_value(world,L"OwningGameInstance",552):nullptr;
+        if(!instance)return {};
+        const auto quest=gi_scoped(L"CPP_QuestSubsystem",instance);
+        if(!quest.ambiguous)return journal_selection(quest.object,true);
+    } catch(const std::exception& error) {
+        log(std::string("STORY INPUT tracked quest unavailable: ")+error.what());
+    }
+    return {};
+}
+
 std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_instance,UObject* minimap_vm,
         std::string_view only_id,std::string_view selected_esper,bool flying) {
     std::vector<NativeMapMarker> result;
@@ -3753,21 +3787,11 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
         const auto entries=copy_array(ids.get<NativeArray<int>>(0),1024);
         if(!entries)return result;
         // The one Sub quest the player tracked in the journal, verified from its own row.
-        std::optional<int> tracked;
-        std::string tracked_title;
         const auto quest=gi_scoped(L"CPP_QuestSubsystem",game_instance);
         if(quest.ambiguous)return result;
-        if(quest.object) {
-            const auto preferred=read<int>(quest.object,L"PreferredQuestId",156);
-            if(preferred&&*preferred>=0) {
-                const auto entry=marker_quest(quest.object,*preferred);
-                if(entry&&entry->preferred&&(entry->progression==1||entry->progression==2)) {
-                    tracked_title=entry->name.empty()||entry->subtitle.empty()?entry->name+entry->subtitle:
-                        trf("{0}. {1}",{entry->name,entry->subtitle});
-                    if(!tracked_title.empty())tracked=*preferred;
-                }
-            }
-        }
+        const auto objective=journal_selection(quest.object,false);
+        const std::optional<int> tracked=objective?std::optional{objective->id}:std::nullopt;
+        const auto tracked_title=objective?objective->title:std::string{};
         const bool blueprints_tracked=tracked==beyond_the_blue&&*map==3060;
         const bool selected_blueprints=blueprints_tracked&&only_id==blueprints_marker;
         const auto selected=marker_identity_object(only_id);
@@ -3838,6 +3862,15 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
             if(!offer_title.empty())label=std::move(offer_title);
             else if(tracked_pin) {
                 label=tracked_title;
+                // World-map icons float above the terrain. A walking player
+                // needs the landmark's live entrance, just like Map Markers.
+                if(!flying&&*map==1000&&is(actor,L"/Script/mucha.CPP_MapLandmarkPoint")) {
+                    const auto passage=capture_story_exit_route(pawn,actor);
+                    if(!passage||passage->event_only)continue;
+                    target=passage->actor;
+                    target_position=passage->position;
+                    label=trf("{0}. {1}",{label,passage->label});
+                }
                 // The revealed next-car pin is behind the door. Use the
                 // native passage's activation box while that pin is visible.
                 if(tracked==25&&*map==3121&&path(actor)==L"/Game/Map/Dng/06Zol/06Zol_47/EV/"

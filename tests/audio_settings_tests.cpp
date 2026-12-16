@@ -34,14 +34,19 @@ void missing_or_damaged_settings_use_individual_defaults(const std::filesystem::
         "valid slider values are loaded and bounded to percentages");
     require(!loaded.wall_enabled&&loaded.npc_enabled&&!loaded.object_enabled&&loaded.object_volume==100,
         "one malformed field must not discard other saved values or unmute an explicitly disabled cue");
+    require(loaded.beacon_output==BeaconOutput::Audio&&loaded.vibration_strength==60,
+        "existing settings keep audio only and use a moderate practice strength");
+    std::ofstream(path)<<"beacon_output=wrong\nvibration_strength=130\n";
+    const auto invalid=load_audio_settings(path);
+    require(invalid.beacon_output==BeaconOutput::Audio&&invalid.vibration_strength==100,"invalid mode and out-of-range strength");
     require(!loaded.repeat_battle_skill_descriptions,"existing settings default to once-per-save descriptions");
 }
 
 void loading_and_saving_preserves_each_choice(const std::filesystem::path& path) {
-    const AudioSettings chosen{25,40,55,70,false,true,false,true};
+    const AudioSettings chosen{25,40,55,70,false,true,false,true,BeaconOutput::Both,40};
     require(save_audio_settings(path,chosen),"settings should replace the old file");
     require(load_audio_settings(path)==chosen,"gains and toggles including repeat descriptions must survive a restart");
-    const AudioSettings muted{0,15,0,75,true,false,true};
+    const AudioSettings muted{0,15,0,75,true,false,true,false,BeaconOutput::Vibration,0};
     require(save_audio_settings(path,muted),"another save should atomically replace the settings");
     require(load_audio_settings(path)==muted,"the new settings file should contain only the latest choices");
     require(!save_audio_settings(path.parent_path(),chosen),"the settings path must reject a directory");

@@ -1,6 +1,6 @@
 # Visions of Grandshelt
 
-Visions of Grandshelt is an accessibility mod for FINAL FANTASY RESONANCE on Windows. It adds screen reader access to menus, equipment, tutorials, dialogue and combat. Story navigation, auto-walk and a positional audio beacon help you explore. Audio descriptions cover selected movies and scripted scenes.
+Visions of Grandshelt is an accessibility mod for FINAL FANTASY RESONANCE on Windows. It adds screen reader access to menus, equipment, tutorials, dialogue and combat. Story navigation, auto-walk and an audio or vibration beacon help you explore. Audio descriptions cover selected movies and scripted scenes.
 
 ## Install
 
@@ -17,13 +17,15 @@ The Windows and Amethyst downloads both include the game-local Reloaded loader, 
 - **F5** reviews the current selection or dialogue. **F9** reviews the screen or the presented battle status. **F10** reads controls and availability.
 - In the field, **Home/End** change category and **Page Up/Page Down** choose a target. **Delete** starts the directional beacon. **Right Shift+Delete** starts auto-walk.
 - On a controller, hold **RB/R1** and use the **D-pad** to browse categories and targets. Click the **left stick** for guidance or the **right stick** for auto-walk. In battle, click the left stick for the party status panel.
-- Open **System → Accessibility Options** to adjust beacon, wall, NPC and object cue volumes.
+- Open **System → Accessibility Options** to choose Audio, Vibration or Both for the route beacon. Use **Try directions** to learn the patterns on an Xbox controller. Wall, NPC and object sounds keep their own settings.
 
 Use the game's interaction button when Story guides you to a door, switch or person. See the [full control guide](docs/controls.md) for combat review, automatic route continuation and how to steer on the supported airship and boat legs.
 
 ## Languages and beta testing
 
 The mod follows the game's Text Language setting. French, German, Spanish (Spain), Japanese, Korean, Simplified Chinese and Traditional Chinese use the screen reader for displayed subtitles and audio descriptions. English audio descriptions use recordings.
+
+Version 0.2.106 adds an optional Xbox controller vibration beacon, keeps tracked side quests available across detours, and fixes the last approach to El in Old Town and missing items in long Sell lists. [0.2.106 beta notes](docs/release-notes-0.2.106.md)
 
 Version 0.2.103 reads gear effects before changed stats and restores guidance to Gronoa, through the Research Center Ruins and to both shrines. [0.2.103 beta notes](docs/release-notes-0.2.103.md)
 

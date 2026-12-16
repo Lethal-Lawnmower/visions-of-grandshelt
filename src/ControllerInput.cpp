@@ -3,6 +3,7 @@
 #include <Xinput.h>
 #include <MinHook.h>
 #include "resonance/ControllerInput.hpp"
+#include "resonance/BeaconHaptics.hpp"
 #include "resonance/Speech.hpp"
 #include <array>
 #include <atomic>
@@ -117,6 +118,49 @@ struct Backend {
 // The DLL and its hook stay resident, matching the reader's existing pinned
 // callback lifetime. Disabling makes the hook a transparent forwarder.
 Backend& backend(){static auto* value=new Backend;return *value;}
+
+// The game caches the last request and need not repeat it. Serialize motor
+// writes separately from input polling. A native effect takes ownership at
+// once, even in the middle of a guide tap, and only the game may end it.
+struct Rumble {
+    struct Slot {
+        XINPUT_VIBRATION native{},guide{};
+        bool capable{},stop_pending{},write_failed{};
+        ULONGLONG check_after{};
+    };
+    std::mutex mutex;
+    std::array<Slot,XUSER_MAX_COUNT> slots{};
+    decltype(&XInputSetState) send{};
+    decltype(&XInputGetCapabilities) capabilities{};
+};
+Rumble& rumble(){static auto* value=new Rumble;return *value;}
+bool moving(const XINPUT_VIBRATION& v){return v.wLeftMotorSpeed||v.wRightMotorSpeed;}
+DWORD WINAPI hooked_vibration(DWORD index,XINPUT_VIBRATION* request) noexcept {
+    auto& r=rumble();
+    if(index>=r.slots.size()||!request)return r.send(index,request);
+    std::lock_guard lock(r.mutex);
+    auto& s=r.slots[index];
+    const auto status=r.send(index,!moving(*request)&&moving(s.guide)?&s.guide:request);
+    if(status==ERROR_SUCCESS) {
+        s.native=*request;
+        s.stop_pending=false;
+        if(moving(s.native))s.guide={};
+    } else if(status==ERROR_DEVICE_NOT_CONNECTED)s={};
+    return status;
+}
+bool initialize_rumble(HMODULE module) {
+    auto& r=rumble();
+    auto* target=reinterpret_cast<void*>(GetProcAddress(module,"XInputSetState"));
+    auto caps=reinterpret_cast<decltype(r.capabilities)>(GetProcAddress(module,"XInputGetCapabilities"));
+    if(!target||!caps)return false;
+    if(MH_CreateHook(target,reinterpret_cast<void*>(&hooked_vibration),reinterpret_cast<void**>(&r.send))!=MH_OK)
+        return false;
+    if(MH_EnableHook(target)!=MH_OK) {
+        MH_RemoveHook(target);r.send=nullptr;return false;
+    }
+    r.capabilities=caps;
+    return true;
+}
 ControllerPad pad(const XINPUT_GAMEPAD& p,bool connected) {
     return {connected,p.wButtons,p.bLeftTrigger,p.bRightTrigger,p.sThumbLX,p.sThumbLY,p.sThumbRX,p.sThumbRY};
 }
@@ -171,6 +215,10 @@ DWORD WINAPI hooked_get_state(DWORD index,XINPUT_STATE* state) noexcept {
         if(b.stopped.load(std::memory_order_acquire)||!b.enabled.load(std::memory_order_acquire))return result;
         auto& d=b.devices[index];
         const auto before=gesture_pad(d.raw,b.modifier);
+        if(before.connected&&result==ERROR_DEVICE_NOT_CONNECTED) {
+            auto& r=rumble();std::lock_guard guard(r.mutex);
+            r.slots[index]={};
+        }
         d.raw=result==ERROR_SUCCESS&&state?pad(state->Gamepad,true):ControllerPad{};
         d.sampled=now;
         const auto gesture=gesture_pad(d.raw,b.modifier);
@@ -272,6 +320,7 @@ bool initialize_controller_input(bool (*foreground)(),ControllerModifier modifie
     if(created!=MH_OK){log("CONTROLLER hook create failed status="+std::to_string(created));return false;}
     const auto enabled=MH_EnableHook(target);
     if(enabled!=MH_OK){MH_RemoveHook(target);b.original=nullptr;log("CONTROLLER hook enable failed status="+std::to_string(enabled));return false;}
+    log(initialize_rumble(module)?"CONTROLLER beacon vibration ready":"CONTROLLER beacon vibration unavailable");
     b.ready=true;b.enabled.store(!b.stopped.load(std::memory_order_acquire),std::memory_order_release);
     if(b.stopped.load(std::memory_order_acquire))return false;
     log("CONTROLLER XInput state capture ready; native field permission and modifier binding validation are still required");
@@ -294,8 +343,71 @@ ControllerModifier controller_modifier(){return backend().modifier;}
 void disable_controller_input() {
     auto& b=backend();b.stopped.store(true,std::memory_order_release);
     std::lock_guard lock(b.mutex);b.enabled.store(false,std::memory_order_release);b.permitted=false;b.reserve_field_rb=false;b.count=0;
+    stop_controller_tap();
     b.reading_field=false;
     b.battle_permitted=false;b.battle_count=0;
+}
+namespace {
+// Called with both locks held, always in input, then rumble order.
+std::optional<unsigned> eligible_pad(Backend& b,Rumble& r) {
+    const auto now=GetTickCount64();
+    if(!b.ready||!b.enabled||b.stopped||!b.foreground||!b.foreground()||
+       !r.capabilities||connections(b,now)!=1)return {};
+    for(unsigned i=0;i<b.devices.size();++i) {
+        const auto& d=b.devices[i];
+        if(!d.raw.connected||now-d.sampled>connection_lifetime)continue;
+        auto& s=r.slots[i];
+        if(moving(s.native)||s.stop_pending)return {};
+        if(now>=s.check_after) {
+            XINPUT_CAPABILITIES caps{};
+            s.capable=r.capabilities(i,0,&caps)==ERROR_SUCCESS&&
+                ((caps.Flags&XINPUT_CAPS_FFB_SUPPORTED)||moving(caps.Vibration));
+            s.check_after=now+(s.capable?5000:1000);
+        }
+        if(s.capable)return i;
+    }
+    return {};
+}
+}
+std::optional<unsigned> controller_beacon_pad(bool allow_retry) {
+    auto& b=backend();auto& r=rumble();
+    std::lock_guard input(b.mutex);
+    std::lock_guard output(r.mutex);
+    const auto slot=eligible_pad(b,r);
+    if(slot&&!allow_retry&&r.slots[*slot].write_failed)return {};
+    return slot;
+}
+bool start_controller_tap(unsigned pad,MotorLevels levels) {
+    auto& b=backend();auto& r=rumble();
+    std::lock_guard input(b.mutex);
+    std::lock_guard output(r.mutex);
+    if(eligible_pad(b,r)!=pad||(!levels.left&&!levels.right))return false;
+    auto& s=r.slots[pad];
+    XINPUT_VIBRATION tap{levels.left,levels.right};
+    if(r.send(pad,&tap)!=ERROR_SUCCESS) {
+        s.write_failed=true;s.capable=false;s.check_after=GetTickCount64()+2000;
+        return false;
+    }
+    s.write_failed=false;
+    s.guide=tap;
+    return true;
+}
+bool stop_controller_tap() {
+    auto& r=rumble();std::lock_guard lock(r.mutex);
+    bool stopped=true;
+    for(unsigned i=0;i<r.slots.size();++i) {
+        auto& s=r.slots[i];
+        if(!moving(s.guide)&&!s.stop_pending)continue;
+        XINPUT_VIBRATION idle{};
+        const auto status=r.send(i,&idle);
+        s.guide={};
+        s.stop_pending=status!=ERROR_SUCCESS&&status!=ERROR_DEVICE_NOT_CONNECTED;
+        if(s.stop_pending) {
+            stopped=false;
+            s.write_failed=true;s.capable=false;s.check_after=GetTickCount64()+2000;
+        }
+    }
+    return stopped;
 }
 ControllerBackendStatus controller_backend_status() {
     auto& b=backend();const auto now=GetTickCount64();std::lock_guard lock(b.mutex);

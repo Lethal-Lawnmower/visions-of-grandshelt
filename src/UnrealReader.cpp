@@ -32,6 +32,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <limits>
 #include <chrono>
 #include <cstring>
 #include <functional>
@@ -377,6 +378,8 @@ bool battle_result_layout(UObject* top) {
 bool timer_layout(UObject* widget) {
     return is(widget,L"/Game/UI/System/Timer/Widget/WBP_TimerLayout.WBP_TimerLayout_C");
 }
+constexpr auto shop_layout=L"/Game/UI/Shop/widget/WBP_SHOP_Layout.WBP_SHOP_Layout_C";
+constexpr auto option_list=L"/Game/UI/Option/Widget/WBP_OptionList.WBP_OptionList_C";
 constexpr auto shop_item_row=L"/Game/UI/Shop/Entry/WBP_SHOP_ItemData.WBP_SHOP_ItemData_C";
 constexpr auto shop_option_item_row=L"/Game/UI/Shop/Entry/WBP_OP_ItemData.WBP_OP_ItemData_C";
 constexpr auto shop_trade_content=L"/Game/UI/Shop/widget/Dialog/custom/WBP_DialogCustomContet_ShopBuy.WBP_DialogCustomContet_ShopBuy_C";
@@ -549,7 +552,7 @@ template<class R,class... Args> std::optional<R> interface_call(UObject* o,int o
     return reinterpret_cast<R(*)(void*,Args...)>(table[slot])(address,args...);
 }
 struct Selection { UObject* entry{}; int index{-1},count{}; };
-Selection selection(UObject* menu) {
+Selection selection(UObject* menu,UObject* list=nullptr) {
     // Native CPP_BI_MenuBase is at +1048, input state interface at +1072.
     stage="menu CanReceiveInput "+utf8(path(menu));
     if(!interface_call<bool>(menu,1072,2).value_or(false)) return {};
@@ -560,7 +563,9 @@ Selection selection(UObject* menu) {
     auto index=interface_call<int,unsigned char>(menu,1048,6,0);
     if(!index||*index<0) return {};
     stage="menu count "+utf8(path(menu));
-    auto count=interface_call<int>(menu,1048,2);
+    // The shop's option wrapper reports the number of recycled row widgets.
+    // Its focus index is absolute, so it must be checked against the underlying list.
+    auto count=list?getter<int>(list,L"GetNumItems"):interface_call<int>(menu,1048,2);
     if(!entry||!valid(*entry)||!index||!count||*index<0||*index>=*count) return {};
     return {*entry,*index,*count};
 }
@@ -905,14 +910,16 @@ std::wstring main_menu_scene(UObject* top) {
 std::string presented_text(UObject* widget,UObject* root) {
     return presented_within(widget,root)?clean(text(widget,L"Text")):std::string{};
 }
-std::string menu_gil(UObject* top) {
+std::string menu_gil(UObject* top,bool include_title=false) {
     constexpr auto header_class=L"/Game/UI/Common/Header/Menu/Widget/WBP_MenuHeader.WBP_MenuHeader_C";
     constexpr auto current_money_class=L"/Game/UI/Common/Player/Money/Widget/WBP_CurrentMoney.WBP_CurrentMoney_C";
-    auto* header=blueprint_object(top,main_menu_class,L"WBP_MenuHeader");
+    auto* header=blueprint_object(top,is(top,shop_layout)?shop_layout:main_menu_class,L"WBP_MenuHeader");
     auto* wallet=blueprint_object(header,header_class,L"WBP_CurrentMoney");
     auto* money=blueprint_object(wallet,current_money_class,L"WBP_Money_29");
     const auto gil=presented_text(blueprint_object(money,money_class,L"Text_Value"),top);
-    return gil.empty()?std::string{}:trf("Gil on hand {0}",{gil});
+    auto result=include_title?widget_text(header,false,false,true,wallet):std::string{};
+    if(!gil.empty())append_menu_text(result,trf("Gil on hand {0}",{gil}));
+    return result;
 }
 std::string menu_unit_name(UObject* model) {
     if(!is(model,L"/Script/mucha.CPP_VM_UnitParam"))return {};
@@ -1176,6 +1183,7 @@ std::optional<MenuSnapshot> menu_snapshot(UObject* top,UObject* instance,
     UObject* trade_quantity=nullptr;
     std::vector<UObject*> recipients;
     const bool main_menu=is(top,main_menu_class);
+    const bool shop=is(top,shop_layout);
     const bool dialog=is(top,L"/Script/mucha.CPP_WBP_DialogLayout");
     const bool heals=scene==L"UI.MainMenu.Scene.Heal"||scene==L"UI.MainMenu.Scene.Item"||
         is(top,L"/Game/UI/MainMenu/Action/Widget/WBP_ActionLayoutBase.WBP_ActionLayoutBase_C")||
@@ -1210,9 +1218,14 @@ std::optional<MenuSnapshot> menu_snapshot(UObject* top,UObject* instance,
     std::stable_sort(menus.begin(),menus.end(),[&](auto* a,auto* b){return a==target && b!=target;});
     for(auto* menu:menus) {
         if(!visible(menu) || (!active.contains(menu) && menu!=target)) continue;
-        auto s=selection(menu); if(!s.entry || !visible(s.entry)) continue;
+        const bool shop_commands=shop&&is(menu,option_list);
+        auto* view=shop_commands?blueprint_object(menu,option_list,L"WBP_ListViewBase"):nullptr;
+        auto* list=view?object(view,L"ListView"):nullptr;
+        if(shop_commands&&(!active.contains(view)||!active.contains(list)||!is(list,L"/Script/UMG.ListView")))continue;
+        auto s=selection(menu,list); if(!s.entry || !visible(s.entry)) continue;
         const bool ready=!boolean(top,L"IsOpeningProcess")&&!boolean(top,L"IsClosingProcess");
-        if(!menu_widget_matches_selection(menu,s))
+        if(shop_commands?(!active.contains(s.entry)||!list_widget_matches_selection(view,s)):
+                !menu_widget_matches_selection(menu,s))
             return mark_journal({utf8(path(menu)),"","",s.index,s.count,true,false,true});
         if(options_context) {
             UObject* setting=nullptr;
@@ -1257,6 +1270,9 @@ std::optional<MenuSnapshot> menu_snapshot(UObject* top,UObject* instance,
         }
         if(label.empty()) continue;
         auto snapshot=mark_journal({utf8(path(menu)),label,"",s.index,s.count,true,ready,get_bool(s.entry,L"GetIsEnabled",true)});
+        if(shop_commands)walk(s.entry,[&](auto* w){
+            if(is(w,shop_item_row)||is(w,shop_option_item_row))snapshot.shop_row=true;
+        });
         if(ready)include_reward_dialog(menu,active,snapshot);
         if(trade_quantity&&active.contains(trade_quantity)) {
             const auto shown=clean(text(trade_quantity,L"Text"));
@@ -1278,9 +1294,9 @@ std::optional<MenuSnapshot> menu_snapshot(UObject* top,UObject* instance,
         return mark_journal({utf8(path(journal)),tab,"",-1,0,true,
             empty&&!tab.empty()&&!boolean(top,L"IsOpeningProcess")&&!boolean(top,L"IsClosingProcess"),true});
     }
-    // While the equipment selector rebinds, let the next focused row provide
-    // speech. The underlying panel is still visible during that transition.
-    if(equipment_scene||scene==L"UI.MainMenu.Scene.Root")return MenuSnapshot{utf8(path(top)),"","",-1,0,true,false,true};
+    // Keep the background panel (especially the shop wallet) out of focus
+    // speech while the next visible row is being bound.
+    if(equipment_scene||shop||scene==L"UI.MainMenu.Scene.Root")return MenuSnapshot{utf8(path(top)),"","",-1,0,true,false,true};
     // Battle HUD, timeline, skill banner and target panel have separate roles.
     // Their combined tree text is not a menu selection.
     if(read_screen_text&&!battle_layout(top)&&!dialogue_window && visible(top) && !boolean(top,L"IsOpeningProcess") && !boolean(top,L"IsClosingProcess")) {
@@ -4419,10 +4435,13 @@ std::optional<NativeRoute> old_town_story_route(UObject* pawn,UObject* target,in
         return verified_trigger_turns(pawn,target,start,bridge,turns,axes,scale,ground_check,path_id);
     }
     constexpr ActivationBox square{{6100,-3560,street_floor},{1250,3860,120},0};
+    // Finish the crossing before turning into the last street. The diagonal
+    // from the square clips the inside corner with the player's capsule.
     constexpr std::array turns{Vec3{6635,-5205,street_floor},Vec3{6635,-3701,street_floor},
-        Vec3{6439,-3380,street_floor},Vec3{5460,-2859,street_floor},Vec3{5221,-2525,street_floor},
+        Vec3{6439,-3380,street_floor},Vec3{5460,-2859,street_floor},Vec3{5221,-2859,street_floor},
         Vec3{5221,-990,street_floor},Vec3{5460,-990,street_floor}};
-    return verified_trigger_turns(pawn,target,start,square,turns,axes,scale,ground_check,path_id);
+    return verified_trigger_turns(pawn,target,start,square,turns,axes,scale,ground_check,path_id,1600,
+        "Old Town square");
 }
 std::optional<NativeRoute> verified_interaction_turns(UObject* pawn,UObject* target,Vec3 start,
         const ActivationBox& bounds,std::span<const Vec3> turns,WalkingAxes axes,double scale,
@@ -6253,7 +6272,7 @@ std::optional<NativeRoute> town_ladder_landing_route(UObject* pawn,UObject* targ
 
 std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destination,bool ground_check,
         std::string* reason,std::uint64_t path_id,UObject* alternate=nullptr,bool log_query=true,
-        bool town_collision=false,ShipyardAreaProbes* browse_probes=nullptr) {
+        bool town_collision=false,ShipyardAreaProbes* browse_probes=nullptr,bool quest_marker=false) {
     if(reason)reason->clear();
     const auto fail=[&](const char* message)->std::optional<NativeRoute>{if(reason)*reason=message;return {};};
     if(!ground_travel(p))return fail("The current ground travel state could not be verified.");
@@ -6903,7 +6922,12 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
     if(siren_lift&&!tower_lift)return fail("The tower lift is unavailable to board.");
     const bool sandworm_area=world_map(world)&&is(target,L"/Script/mucha.CPP_DestAreaBox")&&
         path(target)==L"/Game/Map/Wld/GD/Wld_GD.Wld_GD:PersistentLevel.BP_DestAreaBox_C_11";
-    const bool activation_target=trigger_door||transition||conveyor||lab_lift||tower_lift||sandworm_area||
+    // The Journal can mark a whole hunt area. Its centre may be on a cliff
+    // or off the walking surface even when the near edge is reachable.
+    const auto region=(sandworm_area||(quest_marker&&world_map(world)))?
+        capture_map_destination_box(target):std::nullopt;
+    const bool hunt_area=sandworm_area||(region&&std::min(region->half_extent.x,region->half_extent.y)>*scale);
+    const bool activation_target=trigger_door||transition||conveyor||lab_lift||tower_lift||hunt_area||
         is(target,L"/Script/mucha.CPP_MapGimmick_EventTrigger");
     std::optional<ActivationBox> box;
     WalkingCapsule capsule;
@@ -6940,7 +6964,7 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
             requested=point;
             // The hunt pin floats above the terrain. Search for a nearby
             // surface within the height range of the hunt's walkable ground.
-            const auto extent=sandworm_area?Vec3{*scale*.10,*scale*.10,*scale*3.}:Vec3{};
+            const auto extent=hunt_area?Vec3{*scale*.10,*scale*.10,*scale*3.}:Vec3{};
             const auto surface=project_navigation(p,library,mesh,point,extent);
             if(surface&&surface->on_mesh)projected=surface->position;
             return projected;
@@ -6968,7 +6992,7 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
     auto initial_anchor=ActivationAnchor::Nearest;
     bool has_activation_goal=false;
     if(activation_target) {
-        box=sandworm_area?capture_map_destination_box(target):
+        box=hunt_area?region:
             conveyor?conveyor:lab_lift?lab_lift:tower_lift?tower_lift:capture_activation_box(target);
         if(!box||actor_world(target)!=world)return fail("The target's activation area could not be verified.");
         auto* component=object(p,L"CapsuleComponent");
@@ -6983,7 +7007,7 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
         const auto height=getter<float>(component,L"GetScaledCapsuleHalfHeight");
         if(!radius||!height)return fail("The player's walking shape could not be verified.");
         capsule={*radius,*height};
-        if(sandworm_area) {
+        if(hunt_area) {
             // The map box marks an area, with a thin presentation volume above
             // the ground. Use its footprint and keep the feet inside the edge
             // when the capsule reaches the smaller navigation goal.
@@ -7563,12 +7587,13 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
         {},ground&&ground->swept_ground?path(mesh):std::wstring{},bypass_rejoin};
 }
 std::optional<NativeRoute> route_snapshot(UObject* pawn,UObject* target,Vec3 destination,bool ground_check,
-        std::string* reason=nullptr,std::uint64_t path_id=0,bool log_query=true,ShipyardAreaProbes* browse_probes=nullptr) {
+        std::string* reason=nullptr,std::uint64_t path_id=0,bool log_query=true,ShipyardAreaProbes* browse_probes=nullptr,
+        bool quest_marker=false) {
     const auto world=actor_world(pawn);
     if(ground_travel(pawn)==NativeGroundTravel::Chocobo) {
         auto* system=nav_library(pawn);
         auto* mesh=system?registered_default_surface(pawn,system):nullptr;
-        if(mesh)return route_on_mesh(pawn,target,destination,ground_check,reason,path_id,mesh,log_query);
+        if(mesh)return route_on_mesh(pawn,target,destination,ground_check,reason,path_id,mesh,log_query,false,nullptr,quest_marker);
         if(reason)*reason="The world map's mounted route surface is unavailable.";
         return {};
     }
@@ -7592,8 +7617,8 @@ std::optional<NativeRoute> route_snapshot(UObject* pawn,UObject* target,Vec3 des
             // World MakeWall can register without supplying a floor at the
             // pawn. Select the proven Default before projecting the target.
             auto* alternate=default_walking_surface(pawn,system,preferred,*start);
-            if(alternate)return route_on_mesh(pawn,target,destination,ground_check,reason,path_id,alternate,log_query);
-            auto native=route_on_mesh(pawn,target,destination,ground_check,reason,path_id,nullptr,log_query);
+            if(alternate)return route_on_mesh(pawn,target,destination,ground_check,reason,path_id,alternate,log_query,false,nullptr,quest_marker);
+            auto native=route_on_mesh(pawn,target,destination,ground_check,reason,path_id,nullptr,log_query,false,nullptr,quest_marker);
             if(native)return native;
             // MakeWall can cover the player's feet but end before the city
             // entrance. Retry on Default only where it also covers this start.
@@ -7601,11 +7626,11 @@ std::optional<NativeRoute> route_snapshot(UObject* pawn,UObject* target,Vec3 des
             const auto projected=candidate&&candidate!=preferred?
                 project_navigation(pawn,system,candidate,*start):std::nullopt;
             if(projected&&projected->on_mesh&&std::hypot(projected->position.x-start->x,projected->position.y-start->y)<25.)
-                return route_on_mesh(pawn,target,destination,ground_check,reason,path_id,candidate,log_query);
+                return route_on_mesh(pawn,target,destination,ground_check,reason,path_id,candidate,log_query,false,nullptr,quest_marker);
             return {};
         }
     }
-    auto native=route_on_mesh(pawn,target,destination,ground_check,reason,path_id,nullptr,log_query,false,browse_probes);
+    auto native=route_on_mesh(pawn,target,destination,ground_check,reason,path_id,nullptr,log_query,false,browse_probes,quest_marker);
     if(browse_probes&&browse_probes->deferred())return {};
     const bool shrine_walkway=wind_shrine_world(world);
     const bool blocked_shrine_route=shrine_walkway&&native&&native->ground&&
@@ -7647,7 +7672,7 @@ std::optional<NativeRoute> route_snapshot(UObject* pawn,UObject* target,Vec3 des
            std::abs(feet->position.z-start->z)>=25.)alternate=nullptr;
     }
     if(alternate) {
-        auto route=route_on_mesh(pawn,target,destination,ground_check,reason,path_id,alternate,log_query,false,browse_probes);
+        auto route=route_on_mesh(pawn,target,destination,ground_check,reason,path_id,alternate,log_query,false,browse_probes,quest_marker);
         if(route&&(!blocked_shrine_route||(route->ground&&
            (route->ground->reaches_end||route->ground->limit==GroundLimit::Horizon))))
             return route;
@@ -7691,12 +7716,24 @@ constexpr std::uint64_t area_route_proof_ms=8000;
 struct DestinationOptions {
     std::vector<LiveTravelPassage> first;
     std::vector<DestinationRoute> places;
+    std::vector<TravelPassage> blocked;
 };
+// A ground inspection requires a nonzero path ID. Preview coverage is
+// discarded here and never submitted to the active navigation follower.
+constexpr std::uint64_t quest_preview_path_id=std::numeric_limits<std::uint64_t>::max();
+bool quest_approach_blocked(UObject* pawn,const NativeRoute& route) {
+    if(route.activation_reached||!route.ground||route.ground->limit!=GroundLimit::Obstruction)return false;
+    const auto policy=capture_ground_policy(pawn,route.snapshot.world_to_metres);
+    if(!policy||route.ground->penetrating_contact)return true;
+    const auto usable=horizontal_arc_metres(route.snapshot,route.ground->end);
+    return !usable||*usable<=walking_stop_metres(policy->stop_margin_metres,policy->brake_reserve_metres);
+}
 std::optional<TravelLocation> loaded_travel_location(UObject* pawn) {
     const auto location=capture_travel_location(pawn);
     return location&&travel_catalog::matches_world(location->point.map,path(actor_world(pawn)))?location:std::nullopt;
 }
-DestinationOptions destination_options(UObject* pawn,const TravelLocation& location,std::span<const TravelPassage> completed) {
+DestinationOptions destination_options(UObject* pawn,const TravelLocation& location,std::span<const TravelPassage> completed,
+        const TrackedQuest* quest=nullptr) {
     stage="planning field destinations";
     DestinationOptions options;
     const auto map=passage_map(pawn);
@@ -7715,6 +7752,19 @@ DestinationOptions destination_options(UObject* pawn,const TravelLocation& locat
     std::vector<TravelPassage> first;
     for(const auto& leg:options.first)first.push_back(leg.passage);
     const auto links=travel_catalog::available_links(evaluate_travel_condition);
+    if(quest) {
+        auto plan=plan_quest_route(location.point.map,quest->goals,first,links,completed,[&](std::size_t index) {
+            const auto& target=options.first[index].target;
+            const auto path=route_snapshot(pawn,target.actor,target.position,true,nullptr,quest_preview_path_id,false);
+            if(!path||(!path->snapshot.valid&&!path->activation_reached)||!path->room_door.empty())return false;
+            if(!quest_approach_blocked(pawn,*path))return true;
+            log("TRAVEL quest approach blocked trigger="+std::to_string(first[index].trigger));
+            return false;
+        });
+        if(plan.route)options.places.push_back(*plan.route);
+        options.blocked=std::move(plan.blocked);
+        return options;
+    }
     const auto current=area_input_detail::map_title(location.point.map);
     std::map<std::string_view,DestinationRoute> by_name;
     for(const auto& place:plan_destinations(first,links,completed)) {
@@ -7723,6 +7773,10 @@ DestinationOptions destination_options(UObject* pawn,const TravelLocation& locat
     }
     for(const auto& [name,place]:by_name)options.places.push_back(place);
     return options;
+}
+std::string journal_label(const TrackedQuest& quest) {
+    return quest.destination.empty()||quest.title.find(quest.destination)!=std::string::npos?quest.title:
+        trf("{0}. {1}",{quest.title,quest.destination});
 }
 const DestinationRoute* destination_choice(const DestinationOptions& options,int map) {
     const auto name=area_input_detail::map_title(map);
@@ -8170,7 +8224,19 @@ void UnrealReader::navigation_output(const NavigationUpdate& update,bool passive
         controller_start_pending_=false;
         clear_controller_starter_grace();
     }
-    const auto events=navigation_speech_for_output(update,passive);
+    auto events=navigation_speech_for_output(update,passive);
+    if(update.mode==NavigationMode::Off)vibration_fallback_announced_=false;
+    else if(!description_busy_&&!controller_start_pending_&&audio_settings_.beacon_output!=BeaconOutput::Audio) {
+        const auto channels=beacon_.channels(audio_settings_);
+        if(channels.vibration)vibration_fallback_announced_=false;
+        else if(!vibration_fallback_announced_) {
+            const auto notice=tr(channels.audio?"Vibration unavailable. Using the audio beacon.":
+                "Vibration unavailable. Using spoken directions.");
+            if(events.empty())events.push_back({notice,false});
+            else events.front().text=notice+" "+events.front().text;
+            vibration_fallback_announced_=true;
+        }
+    }
     if(events.empty())return;
     DWORD foreground{};GetWindowThreadProcessId(GetForegroundWindow(),&foreground);
     const bool focused=foreground==GetCurrentProcessId();
@@ -8230,8 +8296,10 @@ std::vector<NativeMapMarker> UnrealReader::navigation_markers(UObject* pawn,std:
     if(!flying&&only_id.empty()&&world_map(actor_world(pawn))) {
         std::erase_if(markers,[&](const NativeMapMarker& marker) {
             if(marker.interactable||!is(marker.actor,L"/Script/mucha.CPP_MapTransitionTrigger"))return false;
-            const auto route=route_snapshot(pawn,marker.actor,marker.position,false,nullptr,0,false);
-            return !route||(!route->snapshot.valid&&!route->activation_reached);
+            const auto route=route_snapshot(pawn,marker.actor,marker.position,marker.side_quest,nullptr,
+                marker.side_quest?quest_preview_path_id:0,false);
+            return !route||(!route->snapshot.valid&&!route->activation_reached)||
+                (marker.side_quest&&quest_approach_blocked(pawn,*route));
         });
     }
     if(encounter)markers.push_back(std::move(*encounter));
@@ -8242,7 +8310,18 @@ resonance::unreal::UObject* UnrealReader::refresh_navigation_target(resonance::u
     navigation_target_reason_.clear();
     if(!valid(pawn)||target_id_.empty())return nullptr;
     const auto world=utf8(path(actor_world(pawn))),owner=utf8(path(pawn));
-    if(navigation_category_>=markers_category) {
+    // A Journal selection has no position. While travelling, resolve only
+    // the verified live exit for the same tracked step on this leg.
+    const bool quest_trip=navigation_category_==side_quests_category&&destination_leg_&&destination_leg_->quest;
+    if(quest_trip&&capture_tracked_quest(pawn)!=destination_leg_->quest) {
+        navigation_target_reason_="The tracked objective changed. Review Side Quests.";
+        destination_leg_.reset();
+        destination_excluded_.clear();
+        return nullptr;
+    }
+    const bool quest_exit=quest_trip&&!destination_leg_->quest_exit.empty()&&
+        target_id_==destination_leg_->quest->journal_id();
+    if(navigation_category_>=markers_category&&!quest_exit) {
         const auto markers=navigation_markers(pawn,target_id_);
         for(const auto& marker:markers) {
             if(marker.id!=target_id_||marker.side_quest!=(navigation_category_==side_quests_category))continue;
@@ -8264,6 +8343,13 @@ resonance::unreal::UObject* UnrealReader::refresh_navigation_target(resonance::u
             const auto type=path(marker.actor->GetClassPrivate());
             active_target_=KnownTarget{marker.id,world,owner,marker.label,type,marker.position};
             return marker.actor;
+        }
+        if(navigation_category_==side_quests_category) {
+            const auto quest=capture_tracked_quest(pawn);
+            if(quest&&target_id_.starts_with(quest->prefix())) {
+                navigation_target_reason_=journal_label(*quest)+". "+tr("Destination kept. Start guidance to find a route from here.");
+                return nullptr;
+            }
         }
         navigation_target_reason_="The map no longer shows this marker.";
         return nullptr;
@@ -8336,7 +8422,7 @@ resonance::unreal::UObject* UnrealReader::refresh_navigation_target(resonance::u
         return nullptr;
     }
     stage="refresh area target";
-    const auto current=capture_area_target(pawn,target_id_);
+    const auto current=capture_area_target(pawn,quest_exit?destination_leg_->quest_exit:target_id_);
     const auto summary=last_area_capture_summary();
     if(summary!=area_refresh_status_){area_refresh_status_=summary;log("NAV area refresh "+summary);}
     const auto report=area_capture_report();
@@ -8344,7 +8430,7 @@ resonance::unreal::UObject* UnrealReader::refresh_navigation_target(resonance::u
         report.unreadable[0]?report.first_issue[0]:std::string{};
     if(!current)return nullptr;
     target_type_=current->type;
-    active_target_=KnownTarget{current->snapshot.id,world,owner,current->snapshot.label,current->type,current->position};
+    active_target_=KnownTarget{quest_exit?target_id_:current->snapshot.id,world,owner,current->snapshot.label,current->type,current->position};
     return current->actor;
 }
 bool nearby_navigation_target(UObject* pawn,UObject* target) {
@@ -8579,12 +8665,14 @@ bool UnrealReader::flight_selection_commands(UObject* pawn,unsigned commands) {
     if(!category_changed&&!previous&&!next&&!(commands&ReviewNavigation))return false;
 
     auto markers=flight_category_||category_changed?navigation_markers(pawn):std::vector<NativeMapMarker>{};
+    const auto quest=flight_category_||category_changed?capture_tracked_quest(pawn):std::nullopt;
     if(category_changed) {
         stop_navigation("");
         const auto count=flight_categories.size();
         const auto step=previous_category?count-1:1;
         do flight_category_=(flight_category_+step)%count;
-        while(flight_category_&&std::none_of(markers.begin(),markers.end(),[&](const auto& marker) {
+        while(flight_category_&&!(quest&&flight_categories[flight_category_]==side_quests_category)&&
+            std::none_of(markers.begin(),markers.end(),[&](const auto& marker) {
             return flight_marker_matches(marker,flight_categories[flight_category_]);
         }));
     }
@@ -8602,7 +8690,8 @@ bool UnrealReader::flight_selection_commands(UObject* pawn,unsigned commands) {
     if(markers.empty()) {
         stop_navigation("");
         flight_targets_[flight_category_].clear();
-        speech_.say(tr(target_categories[category])+". "+tr("No visible flight targets."));
+        const auto detail=quest&&category==side_quests_category?journal_label(*quest)+". ":std::string{};
+        speech_.say(tr(target_categories[category])+". "+detail+tr("No visible flight targets."));
         return true;
     }
     const auto spatial=story_spatial_context(pawn);
@@ -8661,6 +8750,11 @@ NavigationFrame UnrealReader::flight_frame(UObject* pawn,NavigationFrame frame,b
             }
         }
         if(flight_marker_&&flight_marker_->id==frame.target)destination=&*flight_marker_;
+        else if(category==side_quests_category) {
+            const auto quest=capture_tracked_quest(pawn);
+            frame.target_unavailable_reason=quest?journal_label(*quest)+". "+tr("No visible flight targets."):
+                tr("The map no longer shows this marker.");
+        }
         else frame.target_unavailable_reason=frame.target.empty()?"Choose a visible flight target.":"The map no longer shows this marker.";
     }
     if(!destination)return frame;
@@ -8692,7 +8786,9 @@ NavigationFrame UnrealReader::flight_frame(UObject* pawn,NavigationFrame frame,b
 
 NavigationFrame UnrealReader::navigation_frame(resonance::unreal::UObject* pawn,bool refresh,bool eligible,bool foreground,bool physical_input,bool automatic) {
     NavigationFrame frame;
-    frame.use_beacon=beacon_.ready()&&audio_settings_.beacon_volume>0;
+    frame.use_beacon=beacon_.channels(audio_settings_).any();
+    frame.retry_vibration=!frame.use_beacon&&audio_settings_.beacon_output!=BeaconOutput::Audio&&
+        audio_settings_.vibration_strength>0;
     frame.sample_seconds=static_cast<double>(GetTickCount64())/1000.;
     frame.foreground=foreground;frame.manual_input=physical_input;
     if(!eligible||!valid(pawn))return frame;
@@ -8818,7 +8914,8 @@ NavigationFrame UnrealReader::navigation_frame(resonance::unreal::UObject* pawn,
                            is_titan_sealing_stone(live_target)) {
                             // Replan before the live braking margin stops the
                             // walk at the next blocked turn after a detour.
-                            auto fresh=route_snapshot(pawn,live_target,goal,true,nullptr,navigation_path_id_);
+                            auto fresh=route_snapshot(pawn,live_target,goal,true,nullptr,navigation_path_id_,true,nullptr,
+                                navigation_category_==side_quests_category);
                             if(fresh&&fresh->ground&&
                                (fresh->ground->reaches_end||fresh->ground->metres>ground->metres+.2)) {
                                 log("NAV Sealing Stone route replanned around the obstructed turn");
@@ -8843,7 +8940,8 @@ NavigationFrame UnrealReader::navigation_frame(resonance::unreal::UObject* pawn,
         }
         if(current)navigation_path_reason_.clear();
         else {
-            current=route_snapshot(pawn,live_target,goal,automatic,&navigation_path_reason_,navigation_path_id_);
+            current=route_snapshot(pawn,live_target,goal,automatic,&navigation_path_reason_,navigation_path_id_,true,nullptr,
+                navigation_category_==side_quests_category);
             if(!current&&navigation_path_reason_.empty())
                 navigation_path_reason_="A complete native walking route is unavailable.";
             navigation_route_goal_=goal;
@@ -9472,7 +9570,7 @@ void UnrealReader::cancel_auto_walk_trip() {
     story_walk_.reset();
     if(destination_leg_&&destination_leg_->mode==NavigationMode::Automatic) {
         destination_leg_.reset();
-        destination_crossed_.clear();
+        destination_excluded_.clear();
     }
 }
 
@@ -9488,7 +9586,8 @@ std::string automatic_resume_issue(const NavigationGuard& guard,bool controller)
 }
 
 void UnrealReader::follow_destination_leg(UObject* pawn,const TravelLocation& here,
-        const TravelPassage& passage,const std::string& target,NavigationMode mode,bool controller,TravelHandoff handoff) {
+        const TravelPassage& passage,const std::string& target,NavigationMode mode,bool controller,TravelHandoff handoff,
+        const TrackedQuest* quest) {
     const auto guard=capture_navigation_guard();
     if(guard.pawn!=pawn||!guard.foreground||!guard.eligible||!guard.ground)return;
     const bool automatic=mode==NavigationMode::Automatic;
@@ -9504,35 +9603,43 @@ void UnrealReader::follow_destination_leg(UObject* pawn,const TravelLocation& he
             speech_.say(tr(issue));return;
         }
     }
-    target_id_=target;
+    target_id_=quest?quest->journal_id():target;
+    destination_leg_=DestinationLeg{here,passage,mode,controller,{}};
+    if(quest) {
+        destination_leg_->quest=*quest;
+        destination_leg_->quest_exit=target;
+    }
     target_type_.clear();
     if(automatic&&controller&&!resuming)controller_automatic_starter_grace();
     const auto route=navigation_frame(pawn,true,guard.eligible,guard.foreground,guard.physical_input,automatic);
     auto update=navigation_.start(mode,route);
     navigation_controller_=update.mode!=NavigationMode::Off&&controller;
     controller_start_pending_=update.mode==NavigationMode::Automatic&&controller&&!resuming;
-    const auto name=localized_map_title(destination_map_,current_language());
+    const auto name=quest?(quest->destination.empty()?quest->title:quest->destination):
+        localized_map_title(destination_map_,current_language());
     if(!update.speech.empty())
         update.speech.front().text=trf("To {0}. {1}",{name,update.speech.front().text});
     navigation_output(update);
     if(update.mode==NavigationMode::Off&&!update.reached_target) {
         destination_leg_.reset();
-        destination_crossed_.clear();
+        destination_excluded_.clear();
         return;
     }
-    destination_leg_=DestinationLeg{here,passage,mode,controller,{}};
-    log("TRAVEL next destination="+std::to_string(destination_map_)+" from="+std::to_string(here.point.map)+
+    log((quest?"TRAVEL next quest="+std::to_string(quest->id):"TRAVEL next destination="+std::to_string(destination_map_))+
+        " from="+std::to_string(here.point.map)+
         " area="+std::to_string(here.area)+" via="+std::to_string(passage.trigger)+" arrival="+
         std::to_string(passage.arrival.map)+":"+std::to_string(passage.arrival.entry)+
         (automatic?" mode=automatic":" mode=manual")+
         (handoff==TravelHandoff::BattleReturn?" handoff=battle":resuming?" handoff=exit":" handoff=start"));
 }
 
-void UnrealReader::destination_commands(UObject* pawn,unsigned commands,bool category_changed) {
+void UnrealReader::destination_commands(UObject* pawn,unsigned commands,bool category_changed,const TrackedQuest* quest,
+        TravelHandoff handoff) {
     constexpr unsigned action=Route|ToggleGuidance|ToggleAutomatic;
     constexpr unsigned select=Previous|Next|PreviousCategory|NextCategory;
-    const auto current_name=localized_map_title(destination_map_,current_language());
-    if(commands==static_cast<unsigned>(ReviewNavigation|ControllerOrigin)) {
+    const auto current_name=quest?(quest->destination.empty()?quest->title:quest->destination):
+        localized_map_title(destination_map_,current_language());
+    if(!quest&&commands==static_cast<unsigned>(ReviewNavigation|ControllerOrigin)) {
         speech_.say(current_name.empty()?tr("Destinations."):trf("Destinations. {0}.",{current_name}));
         return;
     }
@@ -9544,7 +9651,7 @@ void UnrealReader::destination_commands(UObject* pawn,unsigned commands,bool cat
                 return;
             }
             destination_leg_.reset();
-            destination_crossed_.clear();
+            destination_excluded_.clear();
             stop_navigation("");
             speech_.say(tr(requested==NavigationMode::Automatic?"Automatic walking off.":"Guidance off."));
             return;
@@ -9552,13 +9659,23 @@ void UnrealReader::destination_commands(UObject* pawn,unsigned commands,bool cat
     }
     const auto here=loaded_travel_location(pawn);
     if(!here){speech_.say(tr("The current area is still loading."));return;}
-    const bool browse=category_changed||(commands&(select|ReviewNavigation))!=0;
-    if(!browse&&!current_name.empty()&&area_input_detail::map_title(here->point.map)==area_input_detail::map_title(destination_map_)) {
+    const bool browse=!quest&&(category_changed||(commands&(select|ReviewNavigation))!=0);
+    if(quest) {
+        if(quest->goals.empty()) {
+            speech_.say(journal_label(*quest)+". "+tr("The game gives no destination map for this objective."));
+            return;
+        }
+        if(std::find(quest->goals.begin(),quest->goals.end(),here->point.map)!=quest->goals.end()) {
+            speech_.say(journal_label(*quest)+". "+tr("You are in the destination area. No local quest marker is visible."));
+            return;
+        }
+        if(handoff==TravelHandoff::Wait&&!destination_leg_)destination_excluded_.clear();
+    } else if(!browse&&!current_name.empty()&&area_input_detail::map_title(here->point.map)==area_input_detail::map_title(destination_map_)) {
         speech_.say(trf("You are at {0}.",{current_name}));return;
     }
-    const auto crossed=browse?std::span<const TravelPassage>{}:std::span<const TravelPassage>{destination_crossed_};
-    const auto options=destination_options(pawn,*here,crossed);
-    auto* picked=destination_choice(options,destination_map_);
+    const auto crossed=browse?std::span<const TravelPassage>{}:std::span<const TravelPassage>{destination_excluded_};
+    const auto options=destination_options(pawn,*here,crossed,quest);
+    auto* picked=quest?(options.places.empty()?nullptr:&options.places.front()):destination_choice(options,destination_map_);
     if(browse) {
         if(options.places.empty()){speech_.say(tr("Destinations. No walking destinations are available from here."));return;}
         auto index=picked?static_cast<std::size_t>(picked-options.places.data()):options.places.size();
@@ -9568,7 +9685,7 @@ void UnrealReader::destination_commands(UObject* pawn,unsigned commands,bool cat
         picked=&options.places[index];
         if(area_input_detail::map_title(destination_map_)!=area_input_detail::map_title(picked->map)) {
             destination_leg_.reset();
-            destination_crossed_.clear();
+            destination_excluded_.clear();
             stop_navigation("");
         }
         destination_map_=picked->map;
@@ -9579,6 +9696,10 @@ void UnrealReader::destination_commands(UObject* pawn,unsigned commands,bool cat
     }
     if(!(commands&action))return;
     if(!picked) {
+        if(quest&&!options.blocked.empty()) {
+            speech_.say(journal_label(*quest)+". "+tr("The path ahead is blocked. Try guidance again from another position."));
+            return;
+        }
         speech_.say(current_name.empty()?tr("Choose a destination first."):
             trf("A walking route to {0} is unavailable from here.",{current_name}));
         return;
@@ -9588,22 +9709,35 @@ void UnrealReader::destination_commands(UObject* pawn,unsigned commands,bool cat
         const auto path=route_snapshot(pawn,leg.target.actor,leg.target.position,false);
         const auto directions=path?describe_route(path->snapshot):std::nullopt;
         speech_.say(trf("To {0}. Next, {1}. {2}",
-            {localized_map_title(picked->map,current_language()),leg.target.snapshot.label,
+            {quest?current_name:localized_map_title(picked->map,current_language()),leg.target.snapshot.label,
              directions?*directions:tr("Use the game's interaction control when available.")}));
     }
     if(commands&(ToggleGuidance|ToggleAutomatic)) {
         const auto mode=(commands&ToggleAutomatic)?NavigationMode::Automatic:NavigationMode::Manual;
-        follow_destination_leg(pawn,*here,leg.passage,leg.target.snapshot.id,mode,(commands&ControllerOrigin)!=0);
+        if(quest)destination_excluded_.insert(destination_excluded_.end(),options.blocked.begin(),options.blocked.end());
+        follow_destination_leg(pawn,*here,leg.passage,leg.target.snapshot.id,mode,(commands&ControllerOrigin)!=0,handoff,quest);
     }
 }
 
+void UnrealReader::arm_quest_exit(UObject* pawn,UObject* actor,const TrackedQuest& quest,
+        NavigationMode mode,bool controller) {
+    if(!target_id_.starts_with(quest.prefix())||!is(actor,L"/Script/mucha.CPP_MapTransitionTrigger"))return;
+    const auto here=loaded_travel_location(pawn);
+    const auto exit=capture_story_exit_route(pawn,actor);
+    const auto trigger=read<int>(actor,L"m_UniqueId",L"IntProperty");
+    if(!here||!exit||exit->actor!=actor||exit->event_only||!exit->destination_point||!trigger||*trigger<0)return;
+    destination_leg_=DestinationLeg{*here,{here->point.map,*trigger,{exit->destination_map,*exit->destination_point}},
+        mode,controller,{},false,quest};
+}
+
 void UnrealReader::observe_destination(UObject* pawn,bool battle) {
-    if(!destination_leg_||navigation_category_!=(destination_leg_->esper_marker?markers_category:destination_category))return;
+    if(!destination_leg_||navigation_category_!=(destination_leg_->quest?side_quests_category:
+            destination_leg_->esper_marker?markers_category:destination_category))return;
     DWORD foreground{};GetWindowThreadProcessId(GetForegroundWindow(),&foreground);
     if(foreground!=GetCurrentProcessId()||!speech_.ready()) {
         log("TRAVEL destination guidance cleared because game focus or speech output is unavailable");
         destination_leg_.reset();
-        destination_crossed_.clear();
+        destination_excluded_.clear();
         return;
     }
     auto& trip=*destination_leg_;
@@ -9624,12 +9758,44 @@ void UnrealReader::observe_destination(UObject* pawn,bool battle) {
     const auto previous=std::exchange(destination_leg_,std::nullopt).value();
     stop_navigation("");
     if(handoff==TravelHandoff::Stopped||handoff==TravelHandoff::DifferentArrival) {
-        destination_crossed_.clear();
+        destination_excluded_.clear();
         speech_.say(tr(handoff==TravelHandoff::Stopped?"Automatic walking stopped. Start it again to continue.":
             "Destination kept. Start guidance to find a route from here."));
         return;
     }
-    if(previous.esper_marker) {
+    std::string quest_pin;
+    UObject* quest_actor=nullptr;
+    if(previous.quest) {
+        const auto quest=capture_tracked_quest(pawn);
+        if(quest!=previous.quest) {
+            destination_excluded_.clear();
+            speech_.say(tr("The tracked objective changed. Review Side Quests."));
+            return;
+        }
+        if(previous.controller&&previous.mode==NavigationMode::Manual&&!navigation_controller_available()) {
+            speech_.say(tr("Destination kept. Start guidance when controller navigation is available."));
+            return;
+        }
+        const auto prefix=quest->prefix();
+        for(const auto& marker:navigation_markers(pawn)) {
+            if(!marker.side_quest||!marker.id.starts_with(prefix))continue;
+            if(!quest_pin.empty()) {
+                destination_excluded_.clear();
+                speech_.say(quest->title+". "+tr("Choose a target with Page Up or Page Down, or F6 and F7."));
+                return;
+            }
+            quest_pin=marker.id;
+            quest_actor=marker.actor;
+        }
+        if(quest_pin.empty()) {
+            if(handoff==TravelHandoff::Crossed)destination_excluded_.push_back(previous.passage);
+            const unsigned command=previous.mode==NavigationMode::Automatic?ToggleAutomatic:ToggleGuidance;
+            destination_commands(pawn,command|(previous.controller?ControllerOrigin:0u),false,&*quest,handoff);
+            return;
+        }
+        destination_excluded_.clear();
+    }
+    if(previous.esper_marker||previous.quest) {
         const auto guard=capture_navigation_guard();
         if(guard.pawn!=pawn||!guard.foreground||!guard.eligible||!guard.ground)return;
         const bool automatic=previous.mode==NavigationMode::Automatic;
@@ -9640,27 +9806,29 @@ void UnrealReader::observe_destination(UObject* pawn,bool battle) {
         } else if(previous.controller&&(!guard.controller_allowed||!navigation_controller_available())) {
             speech_.say(tr("Destination kept. Start guidance when controller navigation is available."));return;
         }
-        target_id_=thunderclap_esper_id_;
+        target_id_=previous.quest?quest_pin:thunderclap_esper_id_;
         target_type_.clear();
         if(navigation_selections_.size()>=64)navigation_selections_.clear();
-        navigation_selections_[field_selection_context(pawn)].targets[markers_category]=target_id_;
+        navigation_selections_[field_selection_context(pawn)].targets[navigation_category_]=target_id_;
         const auto frame=navigation_frame(pawn,true,guard.eligible,guard.foreground,guard.physical_input,automatic);
         const auto update=navigation_.start(previous.mode,frame);
         navigation_controller_=update.mode!=NavigationMode::Off&&previous.controller;
         navigation_output(update);
-        if(handoff==TravelHandoff::BattleReturn&&(update.mode!=NavigationMode::Off||update.reached_target))
+        if(previous.quest&&(update.mode!=NavigationMode::Off||update.reached_target))
+            arm_quest_exit(pawn,quest_actor,*previous.quest,previous.mode,previous.controller);
+        if(previous.esper_marker&&handoff==TravelHandoff::BattleReturn&&(update.mode!=NavigationMode::Off||update.reached_target))
             destination_leg_=DestinationLeg{*current,previous.passage,previous.mode,previous.controller,{},true};
-        log("TRAVEL Esper marker resumed map="+std::to_string(current->point.map)+
+        log(std::string(previous.quest?"TRAVEL quest marker resumed map=":"TRAVEL Esper marker resumed map=")+std::to_string(current->point.map)+
             " entry="+std::to_string(current->point.entry));
         return;
     }
     const auto name=localized_map_title(destination_map_,current_language());
     if(handoff==TravelHandoff::Crossed) {
-        destination_crossed_.push_back(previous.passage);
+        destination_excluded_.push_back(previous.passage);
         log("TRAVEL arrived map="+std::to_string(current->point.map)+" entry="+std::to_string(current->point.entry));
         if(area_input_detail::map_title(current->point.map)==area_input_detail::map_title(destination_map_)) {
             speech_.say(trf("Arrived at {0}.",{name}));
-            destination_crossed_.clear();
+            destination_excluded_.clear();
             return;
         }
     }
@@ -9668,7 +9836,7 @@ void UnrealReader::observe_destination(UObject* pawn,bool battle) {
         speech_.say(tr("Destination kept. Start guidance when controller navigation is available."));
         return;
     }
-    const auto options=destination_options(pawn,*current,destination_crossed_);
+    const auto options=destination_options(pawn,*current,destination_excluded_);
     const auto* chosen=destination_choice(options,destination_map_);
     if(!chosen){speech_.say(trf("A walking route to {0} is unavailable from here.",{name}));return;}
     const auto& leg=options.first[chosen->first_leg];
@@ -9977,7 +10145,7 @@ void UnrealReader::tick(unsigned commands) {
             area_browse_.reset();
             cancel_auto_walk_trip();
             destination_leg_.reset();
-            destination_crossed_.clear();
+            destination_excluded_.clear();
             thunderclap_esper_id_.clear();
         }
         if(title||!pause_field_guidance()) {
@@ -10015,6 +10183,11 @@ void UnrealReader::tick(unsigned commands) {
         frame.introduction=tr("Accessibility Options. Left and right adjust the selected value. Back returns to System Menu.");
     else if(main_menu_root) {
         if(!gil.empty())frame.introduction=tr("Main Menu")+". "+gil;
+    }
+    else if(is(top,shop_layout)) {
+        // Returning from a quantity dialog opens the layout again. Let the
+        // selected item speak first and leave the wallet available on F9.
+        if(frame.menu&&frame.menu->ready&&!frame.menu->shop_row)frame.introduction=menu_gil(top,true);
     }
     else if(!journal&&!battle_results&&!battle_layout(top)&&frame.menu&&
             !frame.menu->includes_screen_introduction&&frame.menu->id!=utf8(path(top)))
@@ -10077,6 +10250,12 @@ void UnrealReader::tick(unsigned commands) {
     }
     description_busy_=description_observer_&&description_observer_(frame);
     if(description_busy_)beacon_.publish(NavigationMode::Off,{});
+    if(description_busy_||!accessibility_menu_.practicing())beacon_.cancel_preview();
+    else if(const auto direction=accessibility_menu_.preview()) {
+        if(audio_settings_.vibration_strength==0)speech_.say(tr("Vibration strength is zero."));
+        else if(beacon_.preview(*direction))speech_.say(accessibility_menu_.direction_name());
+        else speech_.say(tr("Vibration unavailable. Connect one controller with vibration and try again."));
+    }
     const auto proximity_now=std::chrono::steady_clock::now();
     if(proximity_world_!=story_capture.world||proximity_player_!=story_capture.player) {
         proximity_sample_={};
@@ -10191,8 +10370,11 @@ void UnrealReader::tick(unsigned commands) {
         const auto controller_help=trf("Controller. Hold {0} for navigation. D-pad left and right change category; up and down choose a target. Press the left stick for manual guidance, or the right stick for automatic walking. B stops navigation; Y reads help. Release {0} after starting or stopping. Release held controls after a menu, focus or connection change.",{modifier})+" "+
             (controller_unavailable_reason_.empty()?tr("Controller navigation is available."):
                 trf("Controller navigation unavailable. {0}",{tr(controller_unavailable_reason_)}))+" ";
-        const auto beacon_help=tr(audio_settings_.beacon_volume==0?
-            "Beacon volume is zero. Manual guidance will speak turns.":beacon_.ready()?
+        const auto channels=beacon_.channels(audio_settings_);
+        const auto beacon_help=tr(channels.vibration?
+            "Vibration beacon. One tap for up, a long pulse for sideways, two taps for down. Follow the vibrating grip. Try directions in Accessibility Options.":
+            audio_settings_.beacon_output==BeaconOutput::Audio&&audio_settings_.beacon_volume==0?
+            "Beacon volume is zero. Manual guidance will speak turns.":channels.audio?
             "The stereo route beacon points toward the next turn and pulses faster as you approach. F8 speaks directions.":
             "Route beacon unavailable. Navigation will speak directions.")+" ";
         const auto travel_help=tr("Story and Destinations auto-walk resume after their exits and battles. Use Interact when prompted.")+" ";
@@ -10214,12 +10396,13 @@ void UnrealReader::tick(unsigned commands) {
             tutorial?tutorial_review:
             (accessibility_options||is(top,L"/Script/mucha.CPP_OP_Layout"))?
             (frame.menu&&frame.menu->ready?frame.menu->label+(frame.menu->value.empty()?"":". "+frame.menu->value):tr("Current option is loading")):
-            (journal||(frame.menu&&frame.menu->ready&&(frame.menu->equipment_review||(frame.menu->details&&!frame.menu->details->empty()))))?
+            (journal||(frame.menu&&frame.menu->ready&&(frame.menu->shop_row||frame.menu->equipment_review||(frame.menu->details&&!frame.menu->details->empty()))))?
             current_review(frame,{}):widget_text(top,false,false,true);
         if(main_menu_root) {
             append_menu_text(screen,gil);
             if(frame.menu&&frame.menu->ready)append_menu_text(screen,frame.menu->label);
         }
+        if(frame.menu&&frame.menu->shop_row)append_menu_text(screen,menu_gil(top));
         append_menu_text(screen,frame.menu_hints);
         if(native_airship(p)&&navigation_field_surface(top)&&!frame.dialogue) {
             const auto control=capture_navigation_guard(true);
@@ -10284,7 +10467,7 @@ void UnrealReader::tick(unsigned commands) {
         const bool story=story_walk_.has_value();
         story_walk_.reset();
         destination_leg_.reset();
-        destination_crossed_.clear();
+        destination_excluded_.clear();
         const bool active=navigation_.mode()!=NavigationMode::Off;
         stop_navigation("");speech_.say(tr(trip?"Destination guidance stopped.":story?"Story guidance stopped.":
             active?"Navigation stopped.":"Navigation is off."));return;
@@ -10389,10 +10572,13 @@ void UnrealReader::tick(unsigned commands) {
     const bool category_changed=(commands&(PreviousCategory|NextCategory))!=0;
     const bool entering_markers=(commands&PreviousCategory)?navigation_category_==0:
         ((commands&NextCategory)&&navigation_category_==destination_category);
-    const auto markers=entering_markers||navigation_category_>=markers_category?
+    const bool need_markers=entering_markers||navigation_category_>=markers_category;
+    const auto markers=need_markers?
         navigation_markers(guard.pawn):std::vector<NativeMapMarker>{};
+    const auto quest=need_markers?capture_tracked_quest(guard.pawn):std::nullopt;
     const auto category_available=[&](std::size_t category) {
         if(category<markers_category)return true;
+        if(category==side_quests_category&&quest)return true;
         return std::any_of(markers.begin(),markers.end(),[category](const auto& marker) {
             return marker.side_quest==(category==side_quests_category);
         });
@@ -10406,14 +10592,17 @@ void UnrealReader::tick(unsigned commands) {
     std::string stopped;
     const auto stop_for_selection=[&] {
         story_walk_.reset();
-        if(destination_leg_&&destination_leg_->esper_marker)destination_leg_.reset();
+        if(destination_leg_&&(destination_leg_->esper_marker||destination_leg_->quest)) {
+            destination_leg_.reset();
+            destination_excluded_.clear();
+        }
         if(navigation_.mode()==NavigationMode::Automatic)stopped=tr("Automatic walking off.")+" ";
         else if(navigation_.mode()==NavigationMode::Manual)stopped=tr("Guidance off.")+" ";
         stop_navigation("");
     };
     if(category_changed) {
         destination_leg_.reset();
-        destination_crossed_.clear();
+        destination_excluded_.clear();
         stop_for_selection();
         const auto step=commands&PreviousCategory?target_categories.size()-1:1;
         do navigation_category_=(navigation_category_+step)%target_categories.size();
@@ -10431,6 +10620,28 @@ void UnrealReader::tick(unsigned commands) {
         destination_commands(guard.pawn,commands,category_changed);
         return;
     }
+    const bool side_quest=navigation_category_==side_quests_category&&quest;
+    bool journal_only=false;
+    if(side_quest) {
+        const auto prefix=quest->prefix();
+        const auto belongs=[&](const auto& marker){return marker.side_quest&&marker.id.starts_with(prefix);};
+        const auto pin=std::find_if(markers.begin(),markers.end(),belongs);
+        journal_only=pin==markers.end();
+        // Preserve other visible offers in the category. An old pin (or the
+        // Journal row it replaced) must never mask today's tracked objective.
+        const bool selected=std::any_of(markers.begin(),markers.end(),[&](const auto& marker){
+            return marker.side_quest&&marker.id==target_id_;
+        });
+        const bool stale_leg=destination_leg_&&destination_leg_->quest&&destination_leg_->quest!=quest;
+        if(stale_leg)stop_for_selection();
+        if(!selected&&!(journal_only&&target_id_==quest->journal_id())) {
+            if(!target_id_.empty())stop_for_selection();
+            target_id_=journal_only?quest->journal_id():std::count_if(markers.begin(),markers.end(),belongs)==1?
+                pin->id:std::string{};
+            target_type_.clear();
+            memory.targets[side_quests_category]=target_id_;
+        }
+    }
     if(active_story&&!current_story.destination_epoch.empty()&&navigation_category_==story_category&&!target_id_.empty()) {
         const auto current=story_destinations(current_story);
         if(std::none_of(current.begin(),current.end(),[&](const auto& step){return story_target_id(current_story,step)==target_id_;})) {
@@ -10440,6 +10651,10 @@ void UnrealReader::tick(unsigned commands) {
     }
     const auto operate_navigation=[&]() {
         if(!(commands&(Route|ToggleGuidance|ToggleAutomatic)))return false;
+        if(journal_only&&target_id_==quest->journal_id()) {
+            destination_commands(guard.pawn,commands,false,&*quest);
+            return true;
+        }
         if(navigation_category_==story_category&&!target_id_.empty()) {
             const auto& snapshot=story_.snapshot();
             for(const auto& destination:story_destinations(snapshot))if(story_target_id(snapshot,destination)==target_id_&&
@@ -10465,7 +10680,7 @@ void UnrealReader::tick(unsigned commands) {
                 if(!(commands&(ToggleGuidance|ToggleAutomatic)))return true;
             } else {
                 std::string reason;
-                const auto path=route_snapshot(guard.pawn,live_target,active_target_->position,false,&reason);
+                const auto path=route_snapshot(guard.pawn,live_target,active_target_->position,false,&reason,0,true,nullptr,side_quest);
                 const auto guidance=path?describe_route(path->snapshot):std::optional<std::string>{};
                 log("NAV explicit route points="+std::to_string(path?path->snapshot.points.size():0)+" reason="+reason);
                 const bool doorway=path&&!path->room_door.empty();
@@ -10480,12 +10695,17 @@ void UnrealReader::tick(unsigned commands) {
             if(story_walk_&&requested==NavigationMode::Automatic&&!(commands&ControllerOrigin)) {
                 story_walk_.reset();stop_navigation("");speech_.say(tr("Automatic Story walking off."));return true;
             }
-            if(navigation_.mode()==requested) {
+            if(navigation_.mode()==requested||(side_quest&&destination_leg_&&destination_leg_->quest&&
+                    destination_leg_->mode==requested&&!(commands&ControllerOrigin))) {
                 if(commands&ControllerOrigin){speech_.say(tr(requested==NavigationMode::Automatic?"Automatic walking is already on.":"Guidance is already on."));return true;}
-                if(destination_leg_&&destination_leg_->esper_marker)destination_leg_.reset();
+                if(destination_leg_&&(destination_leg_->esper_marker||destination_leg_->quest))destination_leg_.reset();
+                if(navigation_.mode()==NavigationMode::Off) {
+                    speech_.say(tr(requested==NavigationMode::Automatic?"Automatic walking off.":"Guidance off."));
+                    return true;
+                }
                 navigation_output(navigation_.toggle(requested,{}));return true;
             }
-            if(destination_leg_&&destination_leg_->esper_marker)destination_leg_.reset();
+            if(destination_leg_&&(destination_leg_->esper_marker||destination_leg_->quest))destination_leg_.reset();
             if(requested==NavigationMode::Automatic&&!guard.actuator) {
                 speech_.say(trf("Automatic walking unavailable. {0}",{tr(guard.actuator_reason)}));return true;
             }
@@ -10502,9 +10722,10 @@ void UnrealReader::tick(unsigned commands) {
                 if(requested==NavigationMode::Automatic)arm_story_walk(guard.pawn,controller_start,started);
                 else story_walk_.reset();
             } else if(started.mode!=NavigationMode::Off||
-                      (started.reached_target&&navigation_category_==markers_category)) {
+                      (started.reached_target&&(navigation_category_==markers_category||side_quest))) {
                 navigation_field_exit_.reset();
-                if(is(live_target,L"/Script/mucha.CPP_MapTransitionTrigger")) {
+                if(side_quest)arm_quest_exit(guard.pawn,live_target,*quest,requested,(commands&ControllerOrigin)!=0);
+                else if(is(live_target,L"/Script/mucha.CPP_MapTransitionTrigger")) {
                     const auto here=loaded_travel_location(guard.pawn);
                     const auto exit=capture_story_exit_route(guard.pawn,live_target);
                     const auto trigger=read<int>(live_target,L"m_UniqueId",L"IntProperty");
@@ -10541,6 +10762,8 @@ void UnrealReader::tick(unsigned commands) {
         std::sort(current.begin(),current.end(),[](const auto& a,const auto& b) {
             return a.distance==b.distance?a.snapshot.id<b.snapshot.id:a.distance<b.distance;
         });
+        if(journal_only)current.insert(current.begin(),Target{
+            {quest->journal_id(),journal_label(*quest),{},true,false},nullptr,0.,side_quests_category,{},{}});
     } else {
         stage="capture live area entries";
         const auto origin=controlled_agent_position(guard.pawn);

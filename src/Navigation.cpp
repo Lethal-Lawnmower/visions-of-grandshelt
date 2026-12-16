@@ -582,19 +582,20 @@ NavigationUpdate NavigationFollower::start(NavigationMode requested,const Naviga
     // The newly requested mode has not supplied input yet if activation failed.
     out.stopped_auto=previous_auto;
     if(out.mode!=NavigationMode::Off) {
+        const bool guiding=f.use_beacon&&out.beacon.has_value();
         auto message=f.target_label.empty()?
             tr(requested==NavigationMode::Automatic?"Automatic walking on.":
-                out.beacon?"Navigation beacon on.":"Spoken guidance on."):
+                guiding?"Navigation beacon on.":"Spoken guidance on."):
             trf(requested==NavigationMode::Automatic?"Automatic walking on. {0}.":
-                out.beacon?"Navigation beacon on. {0}.":"Spoken guidance on. {0}.",{f.target_label});
-        if(requested==NavigationMode::Manual&&out.beacon) {
+                guiding?"Navigation beacon on. {0}.":"Spoken guidance on. {0}.",{f.target_label});
+        if(requested==NavigationMode::Manual&&guiding) {
             const auto direct=distance(f.position,f.path.points.back())/f.path.world_to_metres;
             const auto metres=out.beacon->remaining_metres;
             if(metres>std::max(30.,3.*direct)&&metres<1000000.)
                 message+=" "+trf("Walking route is {0} metres.",{std::to_string(std::lround(metres))});
         }
         if(!out.speech.empty())out.speech.front().text=message+" "+out.speech.front().text;
-        else if(out.beacon||out.floor_turn_waypoint)out.speech.push_back({message,true});
+        else if(guiding||out.floor_turn_waypoint)out.speech.push_back({message,true});
     }
     return out;
 }
@@ -613,7 +614,7 @@ NavigationUpdate NavigationFollower::stop(std::string reason) {
     if(mode_!=NavigationMode::Off&&!reason.empty()) out.speech.push_back({std::move(reason),true});
     mode_=NavigationMode::Off;world_.clear();player_.clear();target_.clear();
     announced_=false;announced_points_.clear();announced_angle_.reset();announced_sample_=0;
-    beacon_audio_=false;
+    beacon_active_=false;
     waiting_for_route_=false;retried_blockage_=false;
     points_.clear();waypoint_=1;path_sample_=-1;last_sample_=-1;progress_sample_=progress_wall_sample_=0;progress_position_={};path_id_=0;
     ground_hold_sample_=ground_rest_sample_=-1;ground_hold_position_=ground_hold_end_={};ground_hold_remaining_=0;stall_credited_=-1;
@@ -858,7 +859,7 @@ NavigationUpdate NavigationFollower::observe(const NavigationFrame& f,bool expli
     NavigationUpdate out;out.mode=mode_;
     const auto to_waypoint=delta(points_[waypoint_],f.position);
     const auto angle=bearing(to_waypoint,f.path);
-    if(f.use_beacon) {
+    if(f.use_beacon||f.retry_vibration) {
         auto direction=to_waypoint;
         if(!automatic&&waypoint_+1<points_.size()) {
             const auto& before=points_[waypoint_-1];
@@ -880,9 +881,9 @@ NavigationUpdate NavigationFollower::observe(const NavigationFrame& f,bool expli
         if(const auto cue_angle=bearing(direction,f.path);cue_angle&&std::isfinite(*cue_angle))
             out.beacon=RouteBeaconCue{std::remainder(90.-*cue_angle,360.),remaining_metres};
     }
-    if(beacon_audio_&&!f.use_beacon)announced_=false;
-    beacon_audio_=f.use_beacon;
-    if(!out.beacon||explicit_status) {
+    if(beacon_active_&&!f.use_beacon)announced_=false;
+    beacon_active_=f.use_beacon;
+    if(!f.use_beacon||!out.beacon||explicit_status) {
         // Next two route points ahead of the player, independent of replan identity.
         std::vector<RoutePoint> ahead;
         for(std::size_t i=waypoint_;i<points_.size()&&ahead.size()<2;++i) ahead.push_back({points_[i],i+1==points_.size()});
