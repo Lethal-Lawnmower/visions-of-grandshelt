@@ -277,6 +277,7 @@ Current option is loading	Aktuelle Option wird geladen
 Current screen text is unavailable	Text auf dem aktuellen Bildschirm nicht verfügbar
 Current story objective unavailable.	Aktuelles Storyziel nicht verfügbar.
 Current story objective unavailable. {0}	Aktuelles Storyziel nicht verfügbar. {0}
+Dalim	Dalim
 Damage numbers could not be matched to a unit.	Die Schadenszahlen konnten keiner Einheit zugeordnet werden.
 Damage numbers could not be matched to the current battle.	Die Schadenszahlen konnten dem laufenden Kampf nicht zugeordnet werden.
 Damage numbers could not be read.	Schadenszahlen konnten nicht gelesen werden.
@@ -420,6 +421,7 @@ First ladder toward Lake Dorr	Erste Leiter in Richtung Dorr-See
 First long ladder	Erste lange Leiter
 First, go to the door to the hall. {0}	Geh zuerst zur Tür zur Halle. {0}
 Fisherman	Fischer
+Fishermen	Fischer
 Fisherwoman	Fischerin
 Fluid Tactics	Taktik Flexi-Kriegsführung
 Focused. {0}	Ausgewählt. {0}
@@ -529,6 +531,7 @@ Home	Pos1
 Honing Sense	Geschärfte Sinne
 Ice damage up	Eisschaden erhöht
 Ice immunity	Eisimmunität
+Ilias	Ilias
 Inn attendant	Schankwirt
 Inn side door from inside	Seitentür des Gasthauses von innen
 Inner chamber door	Tür zur inneren Kammer
@@ -633,9 +636,12 @@ Man in blue	Mann in Blau
 Masamune	Masamune-Haltung
 Medal pickup	Medaille am Boden
 Merchant	Händler
+Merchant and sahagin	Händler und Sahagin
 Meteoroid	Meteoroid
 Miasma story marker	Storymarkierung im Miasma
 Middle Reach landing	Plattform der Mittleren Ebene
+Middle-aged man	Mann mittleren Alters
+Middle-aged woman	Frau mittleren Alters
 Mind Focus	Geistige Konzentration
 Miner	Minenarbeiter
 Mixed	Teilweise aktiviert
@@ -870,6 +876,9 @@ Regen	Regena
 Reraise	Schutzengel
 Research Center Ruins exit	Ausgang der Forschungszentrum-Ruinen
 Researcher	Forscher
+Roy	Roy
+Spirited girl	Lebhaftes Mädchen
+Verun	Verun
 Visions of Grandshelt loaded. F10 for help. {0}	Visions of Grandshelt geladen. F10 öffnet die Hilfe. {0}
 Visions of Grandshelt reader stopped after an error. See its log.	Der Reader von Visions of Grandshelt wurde nach einem Fehler angehalten. Details stehen im Protokoll.
 Visions of Grandshelt. F5 repeat. Home and End change target category, including Story for the current main objective and Destinations for travel through connected areas. Page Up and Page Down choose a target in the field; F6 and F7 also choose targets. Delete toggles manual guidance. Shift Delete toggles automatic walking. Moving or opening a menu stops automatic walking. F8 reads a complete native route. F9 reads the current screen, or party, enemies and target information in battle. F10 help. You control interaction and Confirm.	Visions of Grandshelt. F5 wiederholt die Ansage. Pos1 und Ende wechseln die Zielkategorie. Story zeigt das aktuelle Hauptziel. Reiseziele führt durch verbundene Gebiete. Bild auf und Bild ab wählen im Feld ein Ziel. Das geht auch mit F6 und F7. Entf schaltet die manuelle Führung um. Umschalt plus Entf schaltet das automatische Laufen um. Eigene Bewegung oder ein geöffnetes Menü beendet das automatische Laufen. F8 liest den vollständigen Weg des Spiels vor. F9 liest den aktuellen Bildschirm vor, im Kampf die Gruppe, Gegner und Ziele. F10 öffnet die Hilfe. Interagieren und bestätigen steuerst du selbst.
@@ -1270,6 +1279,7 @@ World map via the town entrance	Weltkarte durch den Stadteingang
 You are at {0}.	Du befindest dich bei {0}.
 You are in the objective's destination area, {0}. The objective identifies no specific point or onward exit here.	Du bist im Zielgebiet der Aufgabe, {0}. Die Aufgabe nennt hier weder einen bestimmten Punkt noch einen weiterführenden Ausgang.
 You are in the objective's destination area. The objective identifies no specific point or onward exit here.	Du bist im Zielgebiet der Aufgabe. Die Aufgabe nennt hier weder einen bestimmten Punkt noch einen weiterführenden Ausgang.
+Youth	Junger Mann
 Zoldaad soldier	Zoldaad-Soldat
 across the lower hall	quer durch die untere Halle
 across to the upper walkway	hinüber zum oberen Laufsteg

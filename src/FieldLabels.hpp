@@ -74,6 +74,37 @@ inline const char* object_appearance_label(AreaKind kind,std::wstring_view type,
 inline const char* exact_placement_label(AreaKind kind,std::wstring_view actor,int id) {
     struct Placement {AreaKind kind;int id;std::wstring_view actor;const char* label;};
     constexpr Placement placements[]{
+        // Dialogue speaker and active placement agree. Shared character
+        // models can represent different people even in the same town.
+        {AreaKind::Person,52,L"/Game/Map/Town/05Old/05Old_01/EV/Town_05Old_01_01_EV.Town_05Old_01_01_EV:"
+            L"PersistentLevel.BP_MapUnit_NPC_C_46","Dalim"},
+        {AreaKind::Person,41,L"/Game/Map/Town/05Old/05Old_01/EV/Town_05Old_01_01_EV.Town_05Old_01_01_EV:"
+            L"PersistentLevel.BP_MapUnit_NPC_C_34","Ilias"},
+        {AreaKind::Person,13,L"/Game/Map/Town/05Old/05Old_01/EV/Town_05Old_01_01_EV.Town_05Old_01_01_EV:"
+            L"PersistentLevel.BP_MapUnit_NPC_C_23","Middle-aged man"},
+        {AreaKind::Person,18,L"/Game/Map/Town/05Old/05Old_01/EV/Town_05Old_01_01_EV.Town_05Old_01_01_EV:"
+            L"PersistentLevel.BP_MapUnit_NPC_C_3","Youth"},
+        {AreaKind::Person,35,L"/Game/Map/Town/05Old/05Old_01/EV/Town_05Old_01_01_EV.Town_05Old_01_01_EV:"
+            L"PersistentLevel.BP_MapUnit_NPC_C_80","Youth"},
+        {AreaKind::Person,53,L"/Game/Map/Town/05Old/05Old_01/EV/Town_05Old_01_01_EV.Town_05Old_01_01_EV:"
+            L"PersistentLevel.BP_MapNawatobi_NPC_Jump_C_0","Spirited girl"},
+        {AreaKind::Person,17,L"/Game/Map/Town/04Dir/04Dir_02/EV/Town_04Dir_02_01_EV.Town_04Dir_02_01_EV:"
+            L"PersistentLevel.BP_MapUnit_NPC_C_9","Chairman"},
+        {AreaKind::Person,10,L"/Game/Map/Town/04Dir/04Dir_20/EV/Town_04Dir_20_01_EV.Town_04Dir_20_01_EV:"
+            L"PersistentLevel.BP_MapUnit_NPC_C_17","Roy"},
+        {AreaKind::Person,13,L"/Game/Map/Town/09Pha/09Pha_01/EV/Town_09Pha_01_01_EV.Town_09Pha_01_01_EV:"
+            L"PersistentLevel.BP_MapUnit_NPC_C_2","Middle-aged woman"},
+        {AreaKind::Person,9,L"/Game/Map/Town/09Pha/09Pha_01/EV/Town_09Pha_01_01_EV.Town_09Pha_01_01_EV:"
+            L"PersistentLevel.BP_MapUnit_NPC_C_16","Middle-aged man"},
+        {AreaKind::Person,39,L"/Game/Map/Town/05Old/05Old_01/EV/Town_05Old_01_01_EV.Town_05Old_01_01_EV:"
+            L"PersistentLevel.BP_MapUnit_NPC_C_15","Fishermen"},
+        {AreaKind::Person,13,L"/Game/Map/Wld/GD/Wld_GD.Wld_GD:PersistentLevel.BP_MapUnit_NPC_Field_C_1","Merchant and sahagin"},
+        {AreaKind::Person,1,L"/Game/Map/Dng/05Old/05Old_40/EV/Dng_05Old_40_01_EV.Dng_05Old_40_01_EV:"
+            L"PersistentLevel.BP_MapUnit_NPC_C_1","Merchant"},
+        {AreaKind::Person,0,L"/Game/Map/Town/04Dir/04Dir_20/EV/Town_04Dir_20_01_EV.Town_04Dir_20_01_EV:"
+            L"PersistentLevel.BP_MapUnit_NPC_C_14","Verun"},
+        {AreaKind::Person,7,L"/Game/Map/Town/04Dir/04Dir_20/EV/Town_04Dir_20_01_EV.Town_04Dir_20_01_EV:"
+            L"PersistentLevel.BP_MapUnit_NPC_C_6","Verun"},
         {AreaKind::Person,99,L"/Game/Map/Town/01Gra/01Gra_05/EV/Town_01Gra_05_01_EV_02.Town_01Gra_05_01_EV_02:"
             L"PersistentLevel.BP_MapUnit_NPC_C_22","Fledgling Staff"},
         {AreaKind::Person,98,L"/Game/Map/Town/01Gra/01Gra_05/EV/Town_01Gra_05_01_EV_02.Town_01Gra_05_01_EV_02:"

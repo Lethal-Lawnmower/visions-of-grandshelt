@@ -43,10 +43,10 @@
 #include <unordered_map>
 
 namespace resonance {
-// The Shipyard's unmeshed decks can require thousands of collision samples.
+// The Shipyard decks and Sian streets can require thousands of collision samples.
 // Keep the probes on the game thread, and reuse matching legs when the
 // browse search resumes on the next frame or checks a neighbouring target.
-class ShipyardAreaProbes {
+class AreaRouteProbes {
 public:
     using Clock=std::chrono::steady_clock;
     using LiftPoses=std::map<std::wstring,std::array<double,3>>;
@@ -73,7 +73,7 @@ public:
 
     bool permit_probe() {
         const auto now=Clock::now();
-        if(deadline_==Clock::time_point{})deadline_=now+std::chrono::milliseconds(8);
+        if(deadline_==Clock::time_point{})deadline_=now+std::chrono::milliseconds(3);
         if(now>=deadline_)deferred_=true;
         return !deferred_;
     }
@@ -1580,7 +1580,9 @@ std::vector<NativeMapMarker> presented_map_markers(UObject* pawn,std::string_vie
         if(model&&model!=vm)return {};
         model=vm;
     }
-    return model?capture_map_markers(pawn,instance,model,only_id,selected_esper,flying):std::vector<NativeMapMarker>{};
+    // A hidden minimap suppresses ordinary icons. The player's tracked
+    // Journal step can still have a live, marked objective in the field.
+    return capture_map_markers(pawn,instance,model,only_id,selected_esper,flying);
 }
 UObject* nav_library(UObject* pawn) {
     auto* world=actor_world(pawn);if(!world)return nullptr;
@@ -2544,8 +2546,13 @@ std::optional<ActivationBox> inn_floor(UObject* pawn) {
 bool mobliz_world(UObject* pawn) {
     return path(actor_world(pawn))==L"/Game/Map/Dng/04Dir/04Dir_41/Dng_04Dir_41_PL.Dng_04Dir_41_PL";
 }
-ShipyardAreaProbes::LiftPoses mobliz_lift_poses(UObject* pawn) {
-    ShipyardAreaProbes::LiftPoses poses;
+bool sian_world(UObject* world) {
+    return path(world)==L"/Game/Map/Town/09Pha/09Pha_01/Town_09Pha_01_PL.Town_09Pha_01_PL";
+}
+constexpr ActivationBox sian_streets{{-150.,0.,220.},{2620.,2840.,330.},0.};
+AreaRouteProbes::LiftPoses mobliz_lift_poses(UObject* pawn) {
+    AreaRouteProbes::LiftPoses poses;
+    if(!mobliz_world(pawn))return poses;
     auto* world=actor_world(pawn);
     for(auto* lift:find(L"CPP_MapGimmick_Elevator_Interact")) {
         if(actor_world(lift)!=world)continue;
@@ -2652,7 +2659,8 @@ bool leaves_wall_contact(const CapsuleSweep& sweep,const CapsuleSweep::Contact& 
     auto* world=actor_world(sweep.pawn);
     const bool lab=inside_box(laboratory_west_passage,contact.from)&&
         path(world)==L"/Game/Map/Dng/08Gro/08Gro_40/Dng_08Gro_40_PL.Dng_08Gro_40_PL";
-    if(!lab&&!(world_map(world)&&inside_box(sandworm_hunt_corner,contact.from)))return false;
+    if(!lab&&!(world_map(world)&&inside_box(sandworm_hunt_corner,contact.from))&&
+       !(sian_world(world)&&inside_box(sian_streets,contact.from)))return false;
     const auto feet=controlled_agent_position(sweep.pawn);
     if(!feet||std::hypot(feet->x-contact.from.x,feet->y-contact.from.y,feet->z-contact.from.z)>.01)return false;
     const auto dx=contact.to.x-contact.from.x,dy=contact.to.y-contact.from.y;
@@ -2680,7 +2688,7 @@ bool water_shrine_stair_step(Vec3 from,Vec3 to) {
 
 std::optional<Vec3> room_lane(const CapsuleSweep& sweep,const ActivationBox& bounds,Vec3 from,Vec3 to,double scale,
         std::size_t* remaining_probes=nullptr,std::string* diagnostic=nullptr,std::vector<Vec3>* lane_turns=nullptr,
-        ShipyardAreaProbes* browse_probes=nullptr,WalkingLegProgress* progress=nullptr) {
+        AreaRouteProbes* browse_probes=nullptr,WalkingLegProgress* progress=nullptr) {
     if(!inside_box(bounds,from)||!inside_box(bounds,{to.x,to.y,from.z}))return {};
     if(remaining_probes&&2.*std::ceil(std::hypot(to.x-from.x,to.y-from.y)/(.2*scale))>*remaining_probes)return {};
     std::optional<CapsuleSweep::Contact> contact;
@@ -2736,14 +2744,22 @@ UObject* capsule_route_mesh(UObject* pawn,UObject* system,std::wstring_view mesh
     return mesh&&path(mesh)==mesh_name?mesh:nullptr;
 }
 bool renew_capsule_lane(UObject* pawn,std::wstring_view mesh_name,Vec3 feet,
-        std::pair<Vec3,Vec3> leg,double scale,const std::optional<ActivationBox>& room) {
+        std::pair<Vec3,Vec3> leg,double scale,const std::optional<ActivationBox>& room,bool manual) {
     const auto& [a,b]=leg;
     const auto length=std::hypot(b.x-a.x,b.y-a.y);
     if(length<=0)return false;
     const auto tx=(b.x-a.x)/length,ty=(b.y-a.y)/length;
     const auto offset=std::abs((feet.x-a.x)*ty-(feet.y-a.y)*tx);
     const auto left=std::hypot(b.x-feet.x,b.y-feet.y);
-    if(offset>scale*.35)return false;
+    if(offset>scale*.35) {
+        // Manual steering often steps off the centre line on the wide
+        // decks. Reuse the next bend only after sweeping all the way to it
+        // from the new feet, including its floor. A blocked turn replans.
+        if(!manual||!room||offset>scale*4.||left>scale*30.||!mobliz_world(pawn))return false;
+        const auto sweep=capture_capsule_sweep(pawn);
+        const auto end=sweep?room_lane(*sweep,*room,feet,b,scale):std::nullopt;
+        return end&&std::abs(end->z-b.z)<scale*.1;
+    }
     if(left<=scale*.01)return true;
     const auto part=std::min(left,scale*1.2)/left;
     const Vec3 ahead{feet.x+(b.x-feet.x)*part,feet.y+(b.y-feet.y)*part,feet.z+(b.z-feet.z)*part};
@@ -3579,7 +3595,7 @@ bool first_memory_camp_event(UObject* target) {
 std::optional<NativeRoute> capsule_route(UObject* pawn,UObject* target,UObject* system,UObject* mesh,
         Vec3 start,Vec3 goal,WalkingAxes axes,double scale,const std::optional<ActivationBox>& activation,
         bool ground_check,std::uint64_t path_id,const std::optional<ActivationBox>& room={},bool direct_only=false,
-        ShipyardAreaProbes* browse_probes=nullptr) {
+        AreaRouteProbes* browse_probes=nullptr) {
     const auto interaction=activation?std::nullopt:capture_interaction_box(target,pawn);
     const auto& box=activation?activation:interaction;
     if(room) {
@@ -3604,7 +3620,9 @@ std::optional<NativeRoute> capsule_route(UObject* pawn,UObject* target,UObject* 
     const bool felicitas_lane=room&&!direct_only&&felicitas_world(actor_world(pawn))&&inside_box(felicitas_street,start);
     const bool kol_lane=room&&!direct_only&&kol_village_world(actor_world(pawn))&&inside_box(kol_street,start);
     const bool memory_lane=room&&!direct_only&&first_memory_camp_event(target)&&inside_box(first_memory_camp,start);
-    const bool street_graph=felicitas_lane||kol_lane||memory_lane;
+    const bool sian_lane=room&&!direct_only&&sian_world(actor_world(pawn))&&inside_box(sian_streets,start);
+    const bool street_graph=felicitas_lane||kol_lane||memory_lane||sian_lane;
+    const bool shipyard=room&&!direct_only&&mobliz_world(pawn);
     struct Junction {
         Vec3 position;
         bool goal{};
@@ -3616,7 +3634,22 @@ std::optional<NativeRoute> capsule_route(UObject* pawn,UObject* target,UObject* 
     };
     std::vector<Junction> graph;
     graph.push_back({.position=start,.distance=0,.path={start}});
-    if(room&&!direct_only&&zoldaad_capital_street(pawn)) {
+    if(sian_lane) {
+        // A party beside the stair wall must return to the foot of the
+        // stairs before it can climb. Connect both streets to the bridge
+        // and both landings. Each edge still requires a live floor and sweep.
+        constexpr Vec3 streets[]{
+            {-2050,0,2.15},{-1810,-1050,2.15},{-1440,-1647,2.15},{-1000,-1650,2.15},
+            {-613,-1660,8.2},{-211,-1667,143.46},{53,-1641,54.53},{228,-1670,2.15},
+            {417,-1424,2.15},{325,-1160,2.15},{325,-890,2.15},{325,320,2.15},
+            {325,1220,2.15},{835,1700,2.15},{1780,2360,2.15},{-1610,1410,2.15},
+            {1290,-1170,2.15},{880,-1170,2.15},{590,-1170,2.15},
+            {1125,-1540,2.15},{370,-2100,2.15},{588,-990,2.15},{605,-535,202.15},
+            {605,-210,202.15},{690,-55,202.15},{690,0,202.15},{1240,0,402.15},{1615,-30,402.15}};
+        for(const auto point:streets)graph.push_back({.position=point});
+        if(start.x>250&&start.x<400&&start.y>-1000&&start.y<900&&std::abs(start.z)<10.)
+            graph.push_back({.position={325,start.y,start.z}});
+    } else if(room&&!direct_only&&zoldaad_capital_street(pawn)) {
         // The street has no baked polygons. Use surveyed junctions around
         // the station clock and behind the hotel, with live capsule proof.
         constexpr Vec3 street[]{{-350,100,2.15},{70,-470,2.15},{496,774,2.15},
@@ -3662,7 +3695,7 @@ std::optional<NativeRoute> capsule_route(UObject* pawn,UObject* target,UObject* 
     } else if(room&&!direct_only&&zoldaad_slums_timetable(target)) {
         // The streetcar arrives at this standing point on the platform.
         graph.push_back({.position={425.,-775.,2.15}});
-    } else if(room&&!direct_only&&mobliz_world(pawn)) {
+    } else if(shipyard) {
         // The factory aisle bends before reaching the west elevator. The
         // surveyed points also cover the stairs and rails on the upper decks.
         // Every edge still needs a live capsule and floor check.
@@ -3793,13 +3826,19 @@ std::optional<NativeRoute> capsule_route(UObject* pawn,UObject* target,UObject* 
     // A collision-only fallback may try several nearby faces of a large box.
     // Share a probe budget across those attempts on the game thread.
     std::size_t remaining_probes=640;
-    const auto flat_probe=sweep->ground_probe();
+    // Replaying a deferred search must not repeat the flat-floor traces
+    // outside its budget. Explicit walking always uses fresh collision.
+    auto flat_probe=sweep->ground_probe();
+    if(browse_probes)flat_probe=browse_probes->bound(std::move(flat_probe),false);
     const auto proof=[&](Vec3 from,Vec3 to)->std::optional<Vec3> {
-        if(felicitas_lane&&std::abs(from.z-2.15)<.2&&std::hypot(to.x-from.x,to.y-from.y)>3.*scale) {
+        const bool level_deck=shipyard&&std::abs(from.z-1602.15)<.2&&std::abs(to.z-from.z)<3.;
+        const bool level_street=(felicitas_lane||(sian_lane&&std::abs(to.z-2.15)<.2))&&std::abs(from.z-2.15)<.2;
+        if((level_deck||level_street)&&std::hypot(to.x-from.x,to.y-from.y)>3.*scale) {
             // The street's level stretches can reject wall crossings with
             // one sweep. The full floor check still certifies clear legs.
             const auto end=flat_probe.project({to.x,to.y,from.z});
             if(end&&std::abs(end->z-from.z)<.2&&flat_probe.blocked(from,*end)==true)return {};
+            if(browse_probes&&browse_probes->deferred())return {};
         }
         if(!room_bounds)return capsule_lane(*sweep,system,mesh,from,to,scale);
         if(browse_probes&&!direct_only)
@@ -3843,7 +3882,7 @@ std::optional<NativeRoute> capsule_route(UObject* pawn,UObject* target,UObject* 
         if(direct_only)return {};
     }
     const auto priority=[&](const Junction& point) {
-        if((!street_graph&&!browse_probes)||point.goal)return point.distance;
+        if((!street_graph&&!shipyard&&!browse_probes)||point.goal)return point.distance;
         double nearest=std::numeric_limits<double>::infinity();
         for(const auto& goal:graph)if(goal.goal)nearest=std::min(nearest,
             std::hypot(goal.position.x-point.position.x,goal.position.y-point.position.y)+goal.goal_cost);
@@ -4446,7 +4485,7 @@ std::optional<NativeRoute> old_town_story_route(UObject* pawn,UObject* target,in
 std::optional<NativeRoute> verified_interaction_turns(UObject* pawn,UObject* target,Vec3 start,
         const ActivationBox& bounds,std::span<const Vec3> turns,WalkingAxes axes,double scale,
         bool ground_check,std::uint64_t path_id,std::string_view diagnostic={},bool repair_corner=false,
-        double join_metres=8.) {
+        double join_metres=8.,std::size_t probes=1600) {
     if(!inside_box(bounds,start)||turns.empty())return {};
     const auto box=capture_interaction_box(target,pawn);
     const auto sweep=box?capture_capsule_sweep(pawn):std::nullopt;
@@ -4457,7 +4496,7 @@ std::optional<NativeRoute> verified_interaction_turns(UObject* pawn,UObject* tar
         return {};
     }
     return verified_walking_turns(*sweep,bounds,start,turns,axes,scale,ground_check,path_id,
-        approach->arrival_metres,1600,diagnostic,repair_corner,join_metres);
+        approach->arrival_metres,probes,diagnostic,repair_corner,join_metres);
 }
 
 std::optional<NativeRoute> gaberada_street(UObject* pawn,UObject* target,Vec3 start,WalkingAxes axes,double scale,
@@ -6272,7 +6311,7 @@ std::optional<NativeRoute> town_ladder_landing_route(UObject* pawn,UObject* targ
 
 std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destination,bool ground_check,
         std::string* reason,std::uint64_t path_id,UObject* alternate=nullptr,bool log_query=true,
-        bool town_collision=false,ShipyardAreaProbes* browse_probes=nullptr,bool quest_marker=false) {
+        bool town_collision=false,AreaRouteProbes* browse_probes=nullptr,bool quest_marker=false) {
     if(reason)reason->clear();
     const auto fail=[&](const char* message)->std::optional<NativeRoute>{if(reason)*reason=message;return {};};
     if(!ground_travel(p))return fail("The current ground travel state could not be verified.");
@@ -6325,6 +6364,8 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
     }
     if(!room&&town_collision&&actor_world(target)==world) {
         if(felicitas_world(world))room=felicitas_floor(*start);
+        else if(sian_world(world)&&inside_box(sian_streets,*start)&&inside_box(sian_streets,destination))
+            room=sian_streets;
         else if(kol_village_world(world)&&inside_box(kol_street,*start))room=kol_street;
         else if(transition||local_interaction||is(target,L"/Script/mucha.CPP_MapGimmick_Trigger_DoorBase"))
             room=nearby_town_floor(*start,destination,*scale);
@@ -6740,7 +6781,17 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
                 log_query?name:"",false,19.))return route;
         }
     }
-    if(auto route=sian_ayaka_approach(p,target,*start,*axes,*scale,ground_check,path_id,log_query))return route;
+    if(checked_prop&&world_map(world)&&read<int>(target,L"m_UniqueId")==193&&
+       path(target)==L"/Game/Map/Wld/GD/Wld_GD.Wld_GD:PersistentLevel.BP_MapGimmick_InteractEventTrigger_C_9") {
+        constexpr ActivationBox road{{14100,-18500,1470},{3100,2150,285},0};
+        if(inside_box(road,*start)) {
+            const auto turns=chapter_six_roads::sword_road(*start);
+            if(auto route=verified_interaction_turns(p,target,*start,road,turns,*axes,*scale,ground_check,path_id,
+                    log_query?"Gronoa precipice":"",false,18.,4200))return route;
+        }
+    }
+    if(!town_collision&&!alternate)
+        if(auto route=sian_ayaka_approach(p,target,*start,*axes,*scale,ground_check,path_id,log_query))return route;
     if(auto route=chapter_seven_walking_route(p,target,*start,*axes,*scale,ground_check,path_id,log_query))return route;
     if(auto route=mozul_station_approach(p,target,*start,*axes,*scale,ground_check,path_id))return route;
     if(has_mesh&&zoldaad_factory_maze_pedestal(target)) {
@@ -7112,7 +7163,8 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
         if(room) {
             const auto approach=closest_activation_point(*box,*start);
             if(!approach)return fail("The doorway's walking approach could not be read.");
-            auto route=capsule_route(p,target,library,mesh,*start,*approach,*axes,*scale,box,ground_check,path_id,room);
+            auto route=capsule_route(p,target,library,mesh,*start,*approach,*axes,*scale,box,ground_check,path_id,room,
+                false,browse_probes);
             if(!route)return fail("A clear walking approach for this doorway could not be verified.");
             return route;
         }
@@ -7587,7 +7639,7 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
         {},ground&&ground->swept_ground?path(mesh):std::wstring{},bypass_rejoin};
 }
 std::optional<NativeRoute> route_snapshot(UObject* pawn,UObject* target,Vec3 destination,bool ground_check,
-        std::string* reason=nullptr,std::uint64_t path_id=0,bool log_query=true,ShipyardAreaProbes* browse_probes=nullptr,
+        std::string* reason=nullptr,std::uint64_t path_id=0,bool log_query=true,AreaRouteProbes* browse_probes=nullptr,
         bool quest_marker=false) {
     const auto world=actor_world(pawn);
     if(ground_travel(pawn)==NativeGroundTravel::Chocobo) {
@@ -7683,14 +7735,14 @@ std::optional<NativeRoute> route_snapshot(UObject* pawn,UObject* target,Vec3 des
     }
     if(town_world(world)&&!felicitas_world(world)) {
         std::string fallback_reason;
-        if(auto local=route_on_mesh(pawn,target,destination,ground_check,&fallback_reason,path_id,nullptr,log_query,true)) {
+        if(auto local=route_on_mesh(pawn,target,destination,ground_check,&fallback_reason,path_id,nullptr,log_query,true,browse_probes)) {
             if(reason)reason->clear();
             return local;
         }
     }
     return {};
 }
-bool area_target_reachable(UObject* pawn,const AreaTarget& target,ShipyardAreaProbes* browse_probes) {
+bool area_target_reachable(UObject* pawn,const AreaTarget& target,AreaRouteProbes* browse_probes) {
     if(target.snapshot.interactable)return true;
     const auto map=passage_map(pawn);
     const auto section=map!=PassageMap::Other?capture_walking_section(pawn,false):std::nullopt;
@@ -8860,7 +8912,7 @@ NavigationFrame UnrealReader::navigation_frame(resonance::unreal::UObject* pawn,
                 if(approach)navigation_activation_arrival_metres_=approach->arrival_metres;
             }
             const auto axes=endpoint_available?walking_input_axes(pawn):std::nullopt;
-            if(axes&&renew_capsule_lane(pawn,navigation_capsule_mesh_,*position,*leg,scale,navigation_capsule_room_)) {
+            if(axes&&renew_capsule_lane(pawn,navigation_capsule_mesh_,*position,*leg,scale,navigation_capsule_room_,!automatic)) {
                 renewed=true;
                 navigation_path_.right=axes->right;navigation_path_.up=axes->up;
                 navigation_path_sample_=restamp_after_check(frame);
@@ -9045,7 +9097,7 @@ NavigationFrame UnrealReader::navigation_frame(resonance::unreal::UObject* pawn,
         burning_castle_world(actor_world(pawn))||kol_village_world(actor_world(pawn))||kolobos_ruins_world(actor_world(pawn))||
         oblivion_palace_world(actor_world(pawn))||nameless_ruins||phantom_train_world(actor_world(pawn))||
         felicitas_world(actor_world(pawn))||zoldaad_slums_timetable(live_target)||siren_tower_passage(live_target)||
-        mobliz_service_lift_world(actor_world(pawn))||wind_shrine_world(actor_world(pawn))))||
+        mobliz_service_lift_world(actor_world(pawn))||sian_world(actor_world(pawn))||wind_shrine_world(actor_world(pawn))))||
         swept_default_mesh(actor_world(pawn),navigation_swept_mesh_)||
         (burning_castle_world(actor_world(pawn))&&!navigation_swept_mesh_.empty())||
         ((crystal_tower_spiral(actor_world(pawn))||tower_chamber_return(live_target))&&
@@ -9211,7 +9263,7 @@ unsigned UnrealReader::area_browse_commands() {
     if(browse.next>=browse.checks.size())return 0;
     if(navigation_.mode()!=NavigationMode::Off) {
         browse.next=browse.checks.size();browse.request=0;
-        browse.shipyard_probes.reset();
+        browse.route_probes.reset();
         return 0;
     }
 
@@ -9231,17 +9283,17 @@ unsigned UnrealReader::area_browse_commands() {
         // A new command can browse from the new position. Never restart this
         // pass automatically or replay a selection from the old position.
         browse.next=browse.checks.size();browse.request=0;
-        browse.shipyard_probes.reset();
+        browse.route_probes.reset();
         return 0;
     }
 
-    // Reacquire the actor from the current registries. A Shipyard check can
+    // Reacquire the actor from the current registries. A collision check can
     // take several slices, and only a completed check updates the buffer.
     const auto started=std::chrono::steady_clock::now();
     stage="verify one area route";
     const auto& id=browse.checks[browse.next];
     const auto target=capture_area_target(guard.pawn,id);
-    auto* probes=browse.shipyard_probes.get();
+    auto* probes=browse.route_probes.get();
     if(probes) {
         if(probes->refresh(mobliz_lift_poses(guard.pawn)))browse.routes.clear();
         probes->begin_slice();
@@ -9249,6 +9301,9 @@ unsigned UnrealReader::area_browse_commands() {
     const bool reachable=target&&area_target_reachable(guard.pawn,*target,probes);
     const auto elapsed=static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(
         std::chrono::steady_clock::now()-started).count());
+    if(probes&&elapsed>=20000&&elapsed>browse.max_us)
+        log("NAV area slow check category="+std::to_string(browse.category)+" elapsed_us="+std::to_string(elapsed)+
+            " deferred="+std::to_string(probes->deferred()));
     browse.total_us+=elapsed;
     browse.max_us=std::max(browse.max_us,elapsed);
     if(probes&&probes->deferred())return 0;
@@ -10775,12 +10830,12 @@ void UnrealReader::tick(unsigned commands) {
             if(!area_browse_||area_browse_->area!=area||area_browse_->revision!=area_browse_revision_)
                 area_browse_=AreaBrowse{.area=area,.revision=area_browse_revision_};
             auto& browse=*area_browse_;
-            if(mobliz_world(guard.pawn)) {
-                if(!browse.shipyard_probes||(!same_area_origin(browse.origin,*origin)&&
+            if(mobliz_world(guard.pawn)||sian_world(actor_world(guard.pawn))) {
+                if(!browse.route_probes||(!same_area_origin(browse.origin,*origin)&&
                    !nearby_area_origin(browse.origin,*origin,browse.capsule_radius))) {
-                    browse.shipyard_probes=std::make_unique<ShipyardAreaProbes>();
+                    browse.route_probes=std::make_unique<AreaRouteProbes>();
                 }
-                if(browse.shipyard_probes->refresh(mobliz_lift_poses(guard.pawn)))browse.routes.clear();
+                if(browse.route_probes->refresh(mobliz_lift_poses(guard.pawn)))browse.routes.clear();
             } else {
                 std::erase_if(browse.routes,[area_now](const auto& result) {
                     return area_now-result.second.sampled>area_route_proof_ms;

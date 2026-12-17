@@ -316,6 +316,30 @@ void story_exit_claims() {
     require(story_trigger_verdict(volume,false).state==Availability::Unknown,"a claimed trigger exit without a readable position is unknown");
 }
 void labels_and_categories() {
+    constexpr auto fishermen=L"/Game/Map/Town/05Old/05Old_01/EV/Town_05Old_01_01_EV.Town_05Old_01_01_EV:"
+        L"PersistentLevel.BP_MapUnit_NPC_C_15";
+    constexpr auto merchant=L"/Game/Map/Dng/05Old/05Old_40/EV/Dng_05Old_40_01_EV.Dng_05Old_40_01_EV:"
+        L"PersistentLevel.BP_MapUnit_NPC_C_1";
+    constexpr auto field=L"/Game/Map/Wld/GD/Wld_GD.Wld_GD:PersistentLevel.BP_MapUnit_NPC_Field_C_1";
+    constexpr auto forge=L"/Game/Map/Town/04Dir/04Dir_20/EV/Town_04Dir_20_01_EV.Town_04Dir_20_01_EV:"
+        L"PersistentLevel.BP_MapUnit_NPC_C_14";
+    const auto person=[](const wchar_t* path,int id) {
+        const auto* name=exact_placement_label(AreaKind::Person,path,id);
+        return std::string_view(name?name:"");
+    };
+    require(person(fishermen,39)=="Fishermen"&&person(merchant,1)=="Merchant"&&
+        person(field,13)=="Merchant and sahagin"&&person(forge,0)=="Verun",
+        "the actual quest contacts take precedence over their reused sprites");
+    require(person(fishermen,38).empty()&&person(forge,39).empty()&&
+        !exact_placement_label(AreaKind::Interaction,merchant,1)&&std::string_view(npc_appearance_label(1010))=="Blacksmith",
+        "a nearby NPC, prop or unrelated blacksmith does not inherit a quest contact name");
+    require(person(L"/Game/Map/Town/05Old/05Old_01/EV/Town_05Old_01_01_EV.Town_05Old_01_01_EV:"
+        L"PersistentLevel.BP_MapUnit_NPC_C_46",52)=="Dalim"&&
+        person(L"/Game/Map/Town/04Dir/04Dir_20/EV/Town_04Dir_20_01_EV.Town_04Dir_20_01_EV:"
+        L"PersistentLevel.BP_MapUnit_NPC_C_17",10)=="Roy"&&
+        person(L"/Game/Map/Town/09Pha/09Pha_01/EV/Town_09Pha_01_01_EV.Town_09Pha_01_01_EV:"
+        L"PersistentLevel.BP_MapUnit_NPC_C_2",13)=="Middle-aged woman",
+        "nearby characters use verified speaker labels without confusing their shared ids");
     require(std::string_view(npc_appearance_label(20))=="Lasswell"&&
         std::string_view(npc_appearance_label(1060))=="Grandshelt soldier"&&
         std::string_view(npc_appearance_label(1121))=="Dwarf"&&

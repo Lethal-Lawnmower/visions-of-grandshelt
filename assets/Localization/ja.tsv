@@ -277,6 +277,7 @@ Current option is loading	現在の設定を読み込み中
 Current screen text is unavailable	現在の画面のテキストを読み取れません
 Current story objective unavailable.	現在のストーリー目標を利用できません。
 Current story objective unavailable. {0}	現在のストーリー目標を利用できません。{0}
+Dalim	Dalim
 Damage numbers could not be matched to a unit.	ダメージの数値がどのユニットに対応するか確認できません。
 Damage numbers could not be matched to the current battle.	ダメージの数値を現在のバトルと照合できません。
 Damage numbers could not be read.	ダメージの数値を読み取れません。
@@ -420,6 +421,7 @@ First ladder toward Lake Dorr	ドール湖へ向かう最初のはしご
 First long ladder	最初の長いはしご
 First, go to the door to the hall. {0}	まず、ホールへの扉に向かってください。{0}
 Fisherman	漁師の男性
+Fishermen	漁師たち
 Fisherwoman	漁師の女性
 Fluid Tactics	転戦自在の策
 Focused. {0}	選択中。{0}
@@ -529,6 +531,7 @@ Home	Home
 Honing Sense	研ぎ澄まし
 Ice damage up	氷属性強化
 Ice immunity	氷属性無効
+Ilias	Ilias
 Inn attendant	宿屋の店主
 Inn side door from inside	宿屋の内側の横のドア
 Inner chamber door	奥の間の扉
@@ -633,9 +636,12 @@ Man in blue	青い服の男
 Masamune	政宗の構え
 Medal pickup	地面のメダル
 Merchant	商人
+Merchant and sahagin	商人とサハギン
 Meteoroid	運命の宣告
 Miasma story marker	瘴気のストーリーの目印
 Middle Reach landing	中層の踊り場
+Middle-aged man	中年の男性
+Middle-aged woman	中年の女性
 Mind Focus	精神集中
 Miner	採掘師
 Mixed	一部チェック済み
@@ -870,6 +876,9 @@ Regen	リジェネ
 Reraise	リレイズ
 Research Center Ruins exit	研究所廃墟の出口
 Researcher	研究員
+Roy	Roy
+Spirited girl	元気な女の子
+Verun	Verun
 Visions of Grandshelt loaded. F10 for help. {0}	Visions of Grandsheltを読み込みました。F10でヘルプを読み上げます。{0}
 Visions of Grandshelt reader stopped after an error. See its log.	エラーのためVisions of Grandsheltの読み上げ機能が停止しました。ログをご確認ください。
 Visions of Grandshelt. F5 repeat. Home and End change target category, including Story for the current main objective and Destinations for travel through connected areas. Page Up and Page Down choose a target in the field; F6 and F7 also choose targets. Delete toggles manual guidance. Shift Delete toggles automatic walking. Moving or opening a menu stops automatic walking. F8 reads a complete native route. F9 reads the current screen, or party, enemies and target information in battle. F10 help. You control interaction and Confirm.	Visions of Grandshelt。F5で直前の読み上げを繰り返します。HomeとEndで目的のカテゴリーを切り替えます。ストーリーではメイン目標、目的地ではつながっているエリアへの行き方を確認できます。フィールドの目的地はPage UpとPage Down、またはF6とF7で選びます。Deleteで手動ガイド、ShiftとDeleteで自動歩行を切り替えます。自分で移動したりメニューを開いたりすると自動歩行は止まります。F8でゲーム内の経路を最後まで読み上げます。F9で現在の画面を読み上げ、バトル中はパーティー、敵、対象の情報を読み上げます。F10でヘルプです。調べる操作や決定は自分で行います。
@@ -1270,6 +1279,7 @@ World map via the town entrance	町の入口から世界地図へ
 You are at {0}.	現在地は{0}です。
 You are in the objective's destination area, {0}. The objective identifies no specific point or onward exit here.	目標のエリア、{0}に到着しています。このエリアでは、目標に具体的な地点や次に進む出口が示されていません。
 You are in the objective's destination area. The objective identifies no specific point or onward exit here.	目標のエリアに到着しています。このエリアでは、目標に具体的な地点や次に進む出口が示されていません。
+Youth	青年
 Zoldaad soldier	ゾルダード兵
 across the lower hall	下のホールの向こう側へ
 across to the upper walkway	向かいの上の通路へ

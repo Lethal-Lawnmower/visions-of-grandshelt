@@ -93,6 +93,8 @@ The categories are All, People, Objects, Exits/doors/ladders, Save points, Story
 
 **Side Quests** keeps the objective marked **Tracked** in the game's Journal available when you leave the area or lose sight of its marker. Use the category and target controls to review the objective. Press F8 for directions, Delete for the beacon, or Right Shift+Delete for auto-walk. When the game identifies a reachable destination, guidance leads you to the next exit. Use the game's interaction button if prompted. Guidance checks the objective again after you cross and picks up the local marker when available.
 
+You can keep the minimap hidden. When the Journal identifies a specific person or object and the game marks it for the current step, **Side Quests** can still guide you to it. **People** uses a character's name or role when the mod can identify them. For example, look for Fishermen in Olderion and Verun at the Dwarven Forge.
+
 Guidance can take a detour if the direct approach to an exit is blocked. For a hunt marked as an area, it can lead to a walkable spot inside the area. If the route is blocked or the game gives no precise destination, you can still review the objective. After taking a different exit, request guidance again from your new location. To track a different quest, select it in the Journal.
 
 The navigator lists targets with an interaction available first, including ground pickups. You can browse while other routes are checked quietly. Treasure chests appear when the game offers an interaction or the mod verifies a walking route to the interaction point.

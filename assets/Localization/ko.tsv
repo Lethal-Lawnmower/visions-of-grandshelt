@@ -277,6 +277,7 @@ Current option is loading	현재 옵션을 불러오는 중
 Current screen text is unavailable	현재 화면의 텍스트를 읽을 수 없음
 Current story objective unavailable.	현재 스토리 목표를 이용할 수 없습니다.
 Current story objective unavailable. {0}	현재 스토리 목표를 이용할 수 없습니다. {0}
+Dalim	Dalim
 Damage numbers could not be matched to a unit.	피해 수치가 어느 유닛의 것인지 확인할 수 없습니다.
 Damage numbers could not be matched to the current battle.	피해 수치를 현재 배틀과 연결할 수 없습니다.
 Damage numbers could not be read.	피해 수치를 읽을 수 없습니다.
@@ -420,6 +421,7 @@ First ladder toward Lake Dorr	돌 호수 쪽 첫 번째 사다리
 First long ladder	첫 번째 긴 사다리
 First, go to the door to the hall. {0}	먼저 홀로 이어지는 문으로 가세요. {0}
 Fisherman	어부 남성
+Fishermen	어부들
 Fisherwoman	어부 여성
 Fluid Tactics	유연한 전투 책략
 Focused. {0}	선택됨. {0}
@@ -529,6 +531,7 @@ Home	Home
 Honing Sense	감각 집중
 Ice damage up	얼음 속성 피해 증가
 Ice immunity	얼음 속성 무효
+Ilias	Ilias
 Inn attendant	숙소 주인
 Inn side door from inside	숙소 안쪽의 옆문
 Inner chamber door	안쪽 방의 문
@@ -633,9 +636,12 @@ Man in blue	파란 옷의 남자
 Masamune	마사무네 자세
 Medal pickup	바닥의 메달
 Merchant	상인
+Merchant and sahagin	상인과 사하긴
 Meteoroid	운명의 선고
 Miasma story marker	독기 쪽의 스토리 표식
 Middle Reach landing	중층 층계참
+Middle-aged man	중년 남성
+Middle-aged woman	중년 여성
 Mind Focus	정신 집중
 Miner	채굴원
 Mixed	일부 선택됨
@@ -870,6 +876,9 @@ Regen	리제네
 Reraise	리레이즈
 Research Center Ruins exit	연구소 폐허 출구
 Researcher	연구원
+Roy	Roy
+Spirited girl	활기찬 소녀
+Verun	Verun
 Visions of Grandshelt loaded. F10 for help. {0}	Visions of Grandshelt를 불러왔습니다. F10을 누르면 도움말을 읽습니다. {0}
 Visions of Grandshelt reader stopped after an error. See its log.	오류로 Visions of Grandshelt 읽기 기능이 중단되었습니다. 로그를 확인하세요.
 Visions of Grandshelt. F5 repeat. Home and End change target category, including Story for the current main objective and Destinations for travel through connected areas. Page Up and Page Down choose a target in the field; F6 and F7 also choose targets. Delete toggles manual guidance. Shift Delete toggles automatic walking. Moving or opening a menu stops automatic walking. F8 reads a complete native route. F9 reads the current screen, or party, enemies and target information in battle. F10 help. You control interaction and Confirm.	Visions of Grandshelt입니다. F5는 마지막 안내를 반복합니다. Home과 End로 대상 범주를 바꿉니다. 스토리는 현재 주요 목표를, 목적지는 연결된 지역으로 가는 경로를 안내합니다. 필드의 대상은 Page Up과 Page Down 또는 F6과 F7로 선택합니다. Delete로 수동 안내를, Shift와 Delete로 자동 걷기를 켜거나 끕니다. 직접 움직이거나 메뉴를 열면 자동 걷기가 멈춥니다. F8은 게임의 전체 경로를 읽습니다. F9는 현재 화면을 읽으며, 배틀 중에는 파티, 적과 대상 정보를 읽습니다. F10은 도움말입니다. 상호작용과 결정은 직접 조작합니다.
@@ -1270,6 +1279,7 @@ World map via the town entrance	마을 입구를 지나 세계 지도로
 You are at {0}.	현재 위치는 {0}입니다.
 You are in the objective's destination area, {0}. The objective identifies no specific point or onward exit here.	목표가 있는 지역인 {0}에 도착했습니다. 목표에 이 지역의 특정 지점이나 다음 출구가 표시되어 있지 않습니다.
 You are in the objective's destination area. The objective identifies no specific point or onward exit here.	목표가 있는 지역에 도착했습니다. 목표에 이 지역의 특정 지점이나 다음 출구가 표시되어 있지 않습니다.
+Youth	청년
 Zoldaad soldier	졸다드 병사
 across the lower hall	아래층 홀 건너편으로
 across to the upper walkway	건너편 위쪽 통로로

@@ -277,6 +277,7 @@ Current option is loading	Cargando la opción actual
 Current screen text is unavailable	El texto de la pantalla actual no está disponible
 Current story objective unavailable.	El objetivo actual de la historia no está disponible.
 Current story objective unavailable. {0}	El objetivo actual de la historia no está disponible. {0}
+Dalim	Dalim
 Damage numbers could not be matched to a unit.	No se ha podido identificar a quién corresponden las cifras de daño.
 Damage numbers could not be matched to the current battle.	No se han podido asociar las cifras de daño al combate actual.
 Damage numbers could not be read.	No se han podido leer las cifras de daño.
@@ -420,6 +421,7 @@ First ladder toward Lake Dorr	Primera escalera hacia el Lago Dorr
 First long ladder	Primera escalera larga
 First, go to the door to the hall. {0}	Primero, ve a la puerta del salón. {0}
 Fisherman	Pescador
+Fishermen	Pescadores
 Fisherwoman	Pescadora
 Fluid Tactics	Táctica de combate fluido
 Focused. {0}	Selección. {0}
@@ -529,6 +531,7 @@ Home	Inicio
 Honing Sense	Sentidos aguzados
 Ice damage up	Daño de hielo aumentado
 Ice immunity	Inmunidad al hielo
+Ilias	Ilias
 Inn attendant	Responsable de la posada
 Inn side door from inside	Puerta lateral de la posada, desde dentro
 Inner chamber door	Puerta de la cámara interior
@@ -633,9 +636,12 @@ Man in blue	Hombre de azul
 Masamune	Postura Masamune
 Medal pickup	Medalla en el suelo
 Merchant	Mercader
+Merchant and sahagin	Mercader y sahaguín
 Meteoroid	Meteoroide
 Miasma story marker	Marcador de la historia en la miasma
 Middle Reach landing	Rellano de la sección central
+Middle-aged man	Hombre de mediana edad
+Middle-aged woman	Mujer de mediana edad
 Mind Focus	Concentración mental
 Miner	Minero
 Mixed	Parcialmente marcado
@@ -870,6 +876,9 @@ Regen	Revitalia
 Reraise	Autolázaro
 Research Center Ruins exit	Salida del Centro de investigación en ruinas
 Researcher	Investigador
+Roy	Roy
+Spirited girl	Chica enérgica
+Verun	Verun
 Visions of Grandshelt loaded. F10 for help. {0}	Visions of Grandshelt cargado. Pulsa F10 para ayuda. {0}
 Visions of Grandshelt reader stopped after an error. See its log.	El lector de Visions of Grandshelt se ha detenido debido a un error. Consulta su registro.
 Visions of Grandshelt. F5 repeat. Home and End change target category, including Story for the current main objective and Destinations for travel through connected areas. Page Up and Page Down choose a target in the field; F6 and F7 also choose targets. Delete toggles manual guidance. Shift Delete toggles automatic walking. Moving or opening a menu stops automatic walking. F8 reads a complete native route. F9 reads the current screen, or party, enemies and target information in battle. F10 help. You control interaction and Confirm.	Visions of Grandshelt. F5 repite el último anuncio. Inicio y Fin cambian la categoría. Historia muestra el objetivo principal actual. Destinos guía por las zonas conectadas. Re Pág y Av Pág eligen un objetivo en el campo. F6 y F7 hacen lo mismo. Supr activa o desactiva la guía manual. Mayús y Supr activan o desactivan la marcha automática. Moverte o abrir un menú detiene la marcha automática. F8 lee la ruta completa del juego. F9 lee la pantalla actual, o el grupo, los enemigos y los objetivos en combate. F10 abre la ayuda. Tú decides cuándo interactuar y confirmar.
@@ -1270,6 +1279,7 @@ World map via the town entrance	Mapamundi por la entrada del pueblo
 You are at {0}.	Estás en {0}.
 You are in the objective's destination area, {0}. The objective identifies no specific point or onward exit here.	Estás en la zona de destino del objetivo, {0}. El objetivo no señala aquí ningún punto concreto ni ninguna salida para continuar.
 You are in the objective's destination area. The objective identifies no specific point or onward exit here.	Estás en la zona de destino del objetivo. El objetivo no señala aquí ningún punto concreto ni ninguna salida para continuar.
+Youth	Joven
 Zoldaad soldier	Soldado de Zoldaad
 across the lower hall	a través de la sala inferior
 across to the upper walkway	hasta la pasarela superior

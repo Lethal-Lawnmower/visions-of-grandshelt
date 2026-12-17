@@ -295,6 +295,11 @@ template<class Object,class Access> bool rendered_widget_chain(Object* current,c
 // Native relation branch 2 (FUN_1451223b0): one filtered Goal/Map ID plus its
 // native GetGroupMapIdListAtMap group. Areas stay per goal for forward checks.
 struct GoalArea {int map{-1};std::vector<int> maps;};
+inline bool journal_object_goal(std::span<const FilteredPoint> points,int map,ObjectKey key) {
+    return valid_object_key(key)&&points.size()<=256&&
+        std::all_of(points.begin(),points.end(),valid_filtered_point)&&
+        std::find(points.begin(),points.end(),FilteredPoint{0,0,map,true,key})!=points.end();
+}
 inline std::optional<std::vector<int>> filtered_goal_maps(std::span<const FilteredPoint> points) {
     if(points.size()>256)return {};
     std::vector<int> goals;

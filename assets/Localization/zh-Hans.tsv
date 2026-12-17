@@ -277,6 +277,7 @@ Current option is loading	正在加载当前选项
 Current screen text is unavailable	无法获取当前画面文本
 Current story objective unavailable.	当前剧情目标不可用。
 Current story objective unavailable. {0}	当前剧情目标不可用。{0}
+Dalim	Dalim
 Damage numbers could not be matched to a unit.	无法确认伤害数值对应的单位。
 Damage numbers could not be matched to the current battle.	无法确认伤害数值属于当前战斗。
 Damage numbers could not be read.	无法读取伤害数值。
@@ -420,6 +421,7 @@ First ladder toward Lake Dorr	通往多尔湖的第一个梯子
 First long ladder	第一个长梯
 First, go to the door to the hall. {0}	请先前往通往大厅的门。{0}
 Fisherman	男性渔夫
+Fishermen	渔夫们
 Fisherwoman	女性渔夫
 Fluid Tactics	转战自如之策
 Focused. {0}	当前选中。{0}
@@ -529,6 +531,7 @@ Home	Home
 Honing Sense	感官强化
 Ice damage up	冰属性伤害提升
 Ice immunity	免疫冰属性
+Ilias	Ilias
 Inn attendant	旅店店主
 Inn side door from inside	旅店内侧的侧门
 Inner chamber door	内殿的门
@@ -633,9 +636,12 @@ Man in blue	蓝衣男子
 Masamune	正宗架势
 Medal pickup	地上的奖章
 Merchant	商人
+Merchant and sahagin	商人与萨哈金
 Meteoroid	命运宣告
 Miasma story marker	瘴气处的剧情标记
 Middle Reach landing	中层平台
+Middle-aged man	中年男子
+Middle-aged woman	中年女子
 Mind Focus	精神集中
 Miner	采矿工
 Mixed	部分选中
@@ -870,6 +876,9 @@ Regen	渐愈
 Reraise	重生
 Research Center Ruins exit	研究所废墟出口
 Researcher	研究员
+Roy	Roy
+Spirited girl	活泼的女孩
+Verun	Verun
 Visions of Grandshelt loaded. F10 for help. {0}	Visions of Grandshelt 已加载。按 F10 听取帮助。{0}
 Visions of Grandshelt reader stopped after an error. See its log.	Visions of Grandshelt 朗读器因错误停止。请查看日志。
 Visions of Grandshelt. F5 repeat. Home and End change target category, including Story for the current main objective and Destinations for travel through connected areas. Page Up and Page Down choose a target in the field; F6 and F7 also choose targets. Delete toggles manual guidance. Shift Delete toggles automatic walking. Moving or opening a menu stops automatic walking. F8 reads a complete native route. F9 reads the current screen, or party, enemies and target information in battle. F10 help. You control interaction and Confirm.	Visions of Grandshelt。按 F5 重复播报。Home 和 End 切换目标类别。剧情类别提供当前主线目标，目的地类别引导你穿过相连区域。在场景中用 Page Up、Page Down 或 F6、F7 选择目标。Delete 切换手动引导。Shift 加 Delete 切换自动行走。手动移动或打开菜单会停止自动行走。F8 朗读游戏的完整路线。F9 朗读当前画面，在战斗中朗读队伍、敌人和目标信息。F10 朗读帮助。互动和确认由你控制。
@@ -1270,6 +1279,7 @@ World map via the town entrance	经城镇入口前往世界地图
 You are at {0}.	你现在位于{0}。
 You are in the objective's destination area, {0}. The objective identifies no specific point or onward exit here.	你已到达目标所在区域：{0}。目标未在这里指明具体地点或下一处出口。
 You are in the objective's destination area. The objective identifies no specific point or onward exit here.	你已到达目标所在区域。目标未在这里指明具体地点或下一处出口。
+Youth	青年
 Zoldaad soldier	佐尔达多士兵
 across the lower hall	横渡下层大厅
 across to the upper walkway	横渡至上层通道

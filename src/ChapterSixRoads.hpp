@@ -85,4 +85,50 @@ inline std::vector<Vec3> shrine_road(Vec3 start,bool sanctissimus) {
     append(crossing);
     return road;
 }
+
+// The broken sword is below the ridge. A direct heading from the
+// pass cuts across a cliff. Descend to the underpass, then follow the
+// lower path back east to the near face of the check prompt.
+inline std::vector<Vec3> sword_road(Vec3 start) {
+    constexpr std::array from_pass{
+        Vec3{16146.6,-18596.74,1526.76},Vec3{14946.6,-18164.74,1483.83},Vec3{14562.6,-18644.74,1384.69},
+        Vec3{14466.6,-18836.74,1384.17},Vec3{14178.6,-18980.74,1384.19},Vec3{13314.6,-19028.74,1399.15},
+        Vec3{13218.6,-18932.74,1389.68},Vec3{12450.6,-18980.74,1368.34},Vec3{12306.6,-19124.74,1291.33},
+        Vec3{12258.6,-19124.74,1277.83},Vec3{12210.6,-19076.74,1264.42}};
+    constexpr std::array from_ridge{
+        Vec3{14815.76,-18281.27,1416.2},Vec3{14479.76,-18809.27,1384.17},Vec3{14287.76,-18953.27,1384.19},
+        Vec3{13711.76,-18953.27,1385.09},Vec3{13615.76,-18905.27,1384.84},Vec3{12463.76,-18953.27,1378.57},
+        Vec3{12271.76,-19145.27,1277.95},Vec3{12223.76,-19097.27,1269.37}};
+    constexpr std::array from_town{
+        Vec3{15539,-19129,1364.98},Vec3{15821,-19270,1472.57},Vec3{15915,-19270,1502.64},
+        Vec3{15962,-18894,1520.85},Vec3{15445,-18283,1540.78},Vec3{14975,-18189,1490.5},
+        Vec3{14787,-18330,1396.36},Vec3{14458,-18847,1384.17},Vec3{14129,-18988,1384.19},
+        Vec3{13471,-18894,1388.79},Vec3{12390,-19035,1336.96},Vec3{12296,-19129,1287.35},
+        Vec3{12249,-19129,1274.9}};
+    constexpr std::array from_shrine{
+        Vec3{13246.47,-18968.27,1400.53},Vec3{13150.47,-18920.27,1389.66},Vec3{12382.47,-19064.27,1328.01},
+        Vec3{12286.47,-19160.27,1279.31},Vec3{12238.47,-19112.27,1274.27}};
+    constexpr std::array from_crossing{
+        Vec3{11334.47,-17091.63,1407.13},Vec3{11334.47,-17331.63,1471.24},Vec3{11478.47,-17667.63,1539.52},
+        Vec3{11718.47,-17811.63,1539.56},Vec3{11958.47,-17811.63,1539.57},Vec3{12246.47,-17859.63,1543.47},
+        Vec3{12870.47,-18435.63,1539.05},Vec3{13878.47,-18387.63,1534.34},Vec3{13926.47,-18435.63,1501.78},
+        Vec3{13926.47,-18531.63,1466.26},Vec3{13830.47,-18675.63,1394.98},Vec3{13638.47,-18771.63,1384.19},
+        Vec3{12342.47,-19107.63,1305.97},Vec3{12294.47,-19155.63,1282.21},Vec3{12198.47,-19059.63,1264.12}};
+    constexpr std::array lower{
+        Vec3{12202,-19035,1264.12},Vec3{12422,-18155,1263.84},Vec3{12554,-18023,1263.72},
+        Vec3{12774,-17979,1263.84},Vec3{12862,-18023,1263.84},Vec3{13522,-18023,1263.02},
+        Vec3{13830,-17759,1262.93},Vec3{15502,-17671,1259.38},Vec3{16030,-17363,1261.11},
+        Vec3{16685,-17116,1289.5}};
+    std::span<const Vec3> approach;
+    if(start.x>=14900.&&start.y<-18200.&&start.z<1390.)approach=from_town;
+    else if(start.z>1310.||start.x<12000.) {
+        if(start.x>16000.)approach=from_pass;
+        else if(start.x>=14200.)approach=from_ridge;
+        else if(start.y<-19100.)approach=from_shrine;
+        else approach=from_crossing;
+    }
+    std::vector<Vec3> road(approach.begin(),approach.end());
+    road.insert(road.end(),lower.begin(),lower.end());
+    return road;
+}
 } // namespace resonance::chapter_six_roads

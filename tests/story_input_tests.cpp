@@ -800,6 +800,20 @@ void journal_goal_maps() {
     auto bad=points;bad[0].object.id=-1;
     require(!filtered_goal_maps(bad),"a corrupt row must never authorize travel");
     require(filtered_goal_maps({})->empty(),"a text-only objective has no inferred coordinates");
+    require(journal_object_goal(points,3060,{2,53})&&!journal_object_goal(points,3060,{1,53})&&
+        !journal_object_goal(points,2060,{2,53})&&!journal_object_goal(bad,3060,{2,53}),
+        "only the current step's exact map, object type and id identify the blueprints");
+    for(const auto point:{FilteredPoint{0,0,2070,true,{1,39}},FilteredPoint{0,0,2080,true,{2,0}},
+            FilteredPoint{0,0,1000,true,{1,13}},FilteredPoint{0,0,3080,true,{1,1}},
+            FilteredPoint{0,0,2050,true,{1,0}},FilteredPoint{0,0,1000,true,{2,193}}}) {
+        require(journal_object_goal(std::array{point},point.map_id,point.object),"support a specific Journal target, including key zero");
+        auto other=point;other.role=1;
+        require(!journal_object_goal(std::array{other},point.map_id,point.object),"a hint does not give a location");
+        other=point;other.map_kind=1;
+        require(!journal_object_goal(std::array{other},point.map_id,point.object),"a region does not identify a local placement");
+        other=point;other.object_target=false;
+        require(!journal_object_goal(std::array{other},point.map_id,point.object),"a map-only step cannot select a person");
+    }
 }
 void filtered_point_epoch() {
     const std::array<FilteredPoint,3> points{{{0,0,7,true,{1,5}},{1,0,8,false,{0,0}},{0,0,7,true,{1,5}}}};

@@ -34,7 +34,7 @@ struct JournalScrollInput {
     int quest{};
     unsigned long long at{};
 };
-class ShipyardAreaProbes;
+class AreaRouteProbes;
 const std::string& reader_stage();
 class UnrealReader {
 public:
@@ -116,7 +116,7 @@ private:
         std::string area;
         std::uint64_t revision{};
         std::unordered_map<std::string,AreaRouteVerdict> routes;
-        std::unique_ptr<ShipyardAreaProbes> shipyard_probes;
+        std::unique_ptr<AreaRouteProbes> route_probes;
         std::vector<std::string> checks;
         Vec3 origin;
         double capsule_radius{};

@@ -277,6 +277,7 @@ Current option is loading	L’option actuelle est en cours de chargement
 Current screen text is unavailable	Le texte de l’écran actuel est indisponible
 Current story objective unavailable.	Objectif actuel du scénario indisponible.
 Current story objective unavailable. {0}	Objectif actuel du scénario indisponible. {0}
+Dalim	Dalim
 Damage numbers could not be matched to a unit.	La cible des chiffres de dégâts n’a pas pu être identifiée.
 Damage numbers could not be matched to the current battle.	Les chiffres de dégâts n’ont pas pu être associés au combat en cours.
 Damage numbers could not be read.	Les chiffres de dégâts n’ont pas pu être lus.
@@ -420,6 +421,7 @@ First ladder toward Lake Dorr	Première échelle vers le Lac Dorr
 First long ladder	Première longue échelle
 First, go to the door to the hall. {0}	Allez d’abord à la porte vers le hall. {0}
 Fisherman	Pêcheur
+Fishermen	Pêcheurs
 Fisherwoman	Pêcheuse
 Fluid Tactics	Tactique de guerre fluide
 Focused. {0}	Sélection. {0}
@@ -529,6 +531,7 @@ Home	Début
 Honing Sense	Sens aiguisés
 Ice damage up	Dégâts de glace accrus
 Ice immunity	Immunité à la glace
+Ilias	Ilias
 Inn attendant	Aubergiste
 Inn side door from inside	Porte latérale de l’auberge, côté intérieur
 Inner chamber door	Porte de la salle intérieure
@@ -633,9 +636,12 @@ Man in blue	Homme en bleu
 Masamune	Posture Masamune
 Medal pickup	Médaille au sol
 Merchant	Marchand
+Merchant and sahagin	Marchand et Sahuagin
 Meteoroid	Météoroïde
 Miasma story marker	Repère de scénario des miasmes
 Middle Reach landing	Palier de l’Étage intermédiaire
+Middle-aged man	Homme d’âge mûr
+Middle-aged woman	Femme d’âge mûr
 Mind Focus	Concentration mentale
 Miner	Mineur
 Mixed	État mixte
@@ -870,6 +876,9 @@ Regen	Récupération
 Reraise	Auréole
 Research Center Ruins exit	Sortie des Ruines du laboratoire
 Researcher	Chercheur
+Roy	Roy
+Spirited girl	Jeune fille pleine de vie
+Verun	Verun
 Visions of Grandshelt loaded. F10 for help. {0}	Visions of Grandshelt chargé. F10 pour l’aide. {0}
 Visions of Grandshelt reader stopped after an error. See its log.	Le lecteur de Visions of Grandshelt s’est arrêté à la suite d’une erreur. Consultez son journal.
 Visions of Grandshelt. F5 repeat. Home and End change target category, including Story for the current main objective and Destinations for travel through connected areas. Page Up and Page Down choose a target in the field; F6 and F7 also choose targets. Delete toggles manual guidance. Shift Delete toggles automatic walking. Moving or opening a menu stops automatic walking. F8 reads a complete native route. F9 reads the current screen, or party, enemies and target information in battle. F10 help. You control interaction and Confirm.	Visions of Grandshelt. F5 répète la dernière annonce. Début et Fin changent de catégorie. Scénario indique l’objectif principal en cours. Destinations guide vers les zones reliées. Page précédente et Page suivante choisissent une cible sur le terrain. F6 et F7 font de même. Suppr active ou désactive le guidage manuel. Maj et Suppr activent ou désactivent la marche automatique. Un déplacement manuel ou l’ouverture d’un menu arrête la marche automatique. F8 lit l’itinéraire complet du jeu. F9 lit l’écran actuel, ou l’équipe, les ennemis et les cibles en combat. F10 ouvre l’aide. Vous interagissez et confirmez vous-même.
@@ -1270,6 +1279,7 @@ World map via the town entrance	Mappemonde par l’entrée de la ville
 You are at {0}.	Vous êtes à {0}.
 You are in the objective's destination area, {0}. The objective identifies no specific point or onward exit here.	Vous êtes dans la zone de destination de l’objectif, {0}. L’objectif n’indique aucun point précis ni aucune sortie à emprunter ici.
 You are in the objective's destination area. The objective identifies no specific point or onward exit here.	Vous êtes dans la zone de destination de l’objectif. L’objectif n’indique aucun point précis ni aucune sortie à emprunter ici.
+Youth	Jeune homme
 Zoldaad soldier	Soldat de Zoldaad
 across the lower hall	à travers la salle inférieure
 across to the upper walkway	jusqu’à la passerelle supérieure

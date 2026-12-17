@@ -3638,7 +3638,8 @@ struct MarkerQuest {
     bool preferred{};
     std::string name,subtitle;
 };
-std::optional<MarkerQuest> marker_quest(UObject* subsystem,int quest_id,TrackedQuest* objective=nullptr) {
+std::optional<MarkerQuest> marker_quest(UObject* subsystem,int quest_id,TrackedQuest* objective=nullptr,
+        std::vector<FilteredPoint>* targets=nullptr) {
     if(!subsystem)return {};
     Call row(subsystem,L"FindQuestData",168,160,1,{L"OutData",8,152,L"/Script/mucha.QuestData",
         L"/Script/mucha.CPP_QuestSubsystem:FindQuestData"});
@@ -3652,9 +3653,10 @@ std::optional<MarkerQuest> marker_quest(UObject* subsystem,int quest_id,TrackedQ
     if(pod<int>(data,16)!=quest_id||pod<unsigned char>(data,20)!=2)return {};
     if(objective) {
         objective->destination=clean(reinterpret_cast<const FText*>(data+56)->ToString());
-        if(const auto points=quest_points(data)) {
+        if(auto points=quest_points(data)) {
             objective->step=filtered_destination_epoch(std::span<const FilteredPoint>(*points));
             if(const auto maps=filtered_goal_maps(*points))objective->goals=*maps;
+            if(targets)*targets=std::move(*points);
         }
     }
     return MarkerQuest{pod<unsigned char>(data,104),pod<unsigned char>(data,128)==1,
@@ -3662,12 +3664,12 @@ std::optional<MarkerQuest> marker_quest(UObject* subsystem,int quest_id,TrackedQ
         clean(reinterpret_cast<const FText*>(data+40)->ToString())};
 }
 
-std::optional<TrackedQuest> journal_selection(UObject* subsystem,bool include_goals) {
+std::optional<TrackedQuest> journal_selection(UObject* subsystem,std::vector<FilteredPoint>* targets=nullptr) {
     if(!subsystem)return {};
     const auto preferred=read<int>(subsystem,L"PreferredQuestId",156);
     if(!preferred||*preferred<0)return {};
     TrackedQuest objective;
-    const auto entry=marker_quest(subsystem,*preferred,include_goals?&objective:nullptr);
+    const auto entry=marker_quest(subsystem,*preferred,&objective,targets);
     if(!entry||!entry->preferred||(entry->progression!=1&&entry->progression!=2))return {};
     objective.id=*preferred;
     objective.title=entry->name.empty()||entry->subtitle.empty()?entry->name+entry->subtitle:
@@ -3735,7 +3737,7 @@ std::optional<TrackedQuest> capture_tracked_quest(UObject* pawn) {
         auto* instance=world?object_value(world,L"OwningGameInstance",552):nullptr;
         if(!instance)return {};
         const auto quest=gi_scoped(L"CPP_QuestSubsystem",instance);
-        if(!quest.ambiguous)return journal_selection(quest.object,true);
+        if(!quest.ambiguous)return journal_selection(quest.object);
     } catch(const std::exception& error) {
         log(std::string("STORY INPUT tracked quest unavailable: ")+error.what());
     }
@@ -3752,22 +3754,46 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
             throw std::runtime_error("Unsupported native player layout");
         const auto origin=tracked_actor_position(pawn);
         if(!origin||!finite_point(*origin))return result;
-        // The caller's view model: exact native class, displayed, and on the current map.
-        if(!native_shape(minimap_vm,L"/Script/mucha.CPP_VM_MiniMap",2016)||!property(minimap_vm,L"EntryDataMap",0x698,80))
-            throw std::runtime_error("Unsupported native minimap view model layout");
-        if(bool_getter(minimap_vm,L"GetIsDisplay")!=true)return result;
         const auto map=current_map(world);
-        const auto vm_map=getter<int>(minimap_vm,L"GetCurrentMapId");
-        if(!map||!vm_map||*vm_map!=*map)return result;
-        // Range inputs for entries that are not pinned to the edge.
-        const auto zoom=getter<float>(minimap_vm,L"GetZoomScale");
-        auto* base=object_getter(minimap_vm,L"GetMiniMapBaseDA");
-        if(!zoom||!native_shape(base,L"/Script/mucha.CPP_DA_MiniMapBase",192))
-            throw std::runtime_error("Unsupported native minimap projection layout");
-        const auto projection=read<float>(base,L"ProjectionScale",0x30);
-        const auto* appearance=verified_struct(base,L"Appearance",0x90,40,L"/Script/mucha.MiniMapAppearance");
-        if(!projection||!appearance)return result;
-        const double range_x=pod<double>(appearance,0x18),range_y=pod<double>(appearance,0x20);
+        if(!map)return result;
+        std::vector<int> entries;
+        double projection{},zoom{},range_x{},range_y{};
+        if(minimap_vm) {
+            if(!native_shape(minimap_vm,L"/Script/mucha.CPP_VM_MiniMap",2016)||!property(minimap_vm,L"EntryDataMap",0x698,80))
+                throw std::runtime_error("Unsupported native minimap view model layout");
+            if(getter<int>(minimap_vm,L"GetCurrentMapId")!=*map)return result;
+            if(bool_getter(minimap_vm,L"GetIsDisplay")==true) {
+                const auto scale=getter<float>(minimap_vm,L"GetZoomScale");
+                auto* base=object_getter(minimap_vm,L"GetMiniMapBaseDA");
+                if(!scale||!native_shape(base,L"/Script/mucha.CPP_DA_MiniMapBase",192))
+                    throw std::runtime_error("Unsupported native minimap projection layout");
+                const auto project=read<float>(base,L"ProjectionScale",0x30);
+                const auto* appearance=verified_struct(base,L"Appearance",0x90,40,L"/Script/mucha.MiniMapAppearance");
+                if(!project||!appearance)return result;
+                zoom=*scale;projection=*project;
+                range_x=pod<double>(appearance,0x18);range_y=pod<double>(appearance,0x20);
+                Call ids(minimap_vm,L"GetEntryIdList",16,0,16);
+                if(!ids||!ids.int_array_return())throw std::runtime_error("Unsupported native minimap entry list");
+                ids.invoke(minimap_vm);
+                auto values=copy_array(ids.get<NativeArray<int>>(0),1024);
+                if(!values)return result;
+                entries=std::move(*values);
+            }
+        }
+        const auto quest=gi_scoped(L"CPP_QuestSubsystem",game_instance);
+        if(quest.ambiguous)return result;
+        std::vector<FilteredPoint> goals;
+        const auto objective=journal_selection(quest.object,&goals);
+        const std::optional<int> tracked=objective?std::optional{objective->id}:std::nullopt;
+        const auto tracked_title=objective?objective->title:std::string{};
+        const bool blueprints_tracked=tracked==beyond_the_blue&&journal_object_goal(goals,*map,{2,53})&&*map==3060;
+        const bool selected_blueprints=blueprints_tracked&&only_id==blueprints_marker;
+        const auto selected=marker_identity_object(only_id);
+        if(!only_id.empty()&&!selected&&!selected_blueprints)return result;
+        const bool local_goal=tracked&&std::any_of(goals.begin(),goals.end(),[&](const auto& point) {
+            return point.role==0&&point.map_kind==0&&point.map_id==*map&&point.object_target;
+        });
+        if(entries.empty()&&!local_goal)return result;
         // Current-world subsystems and the live registry.
         const auto minimap=world_scoped(L"CPP_MiniMapSubsystem",world);
         if(minimap.ambiguous||!native_shape(minimap.object,L"/Script/mucha.CPP_MiniMapSubsystem",392)||
@@ -3781,26 +3807,22 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
         list.invoke(field.object);
         const auto registry=copy_array(list.get<NativeArray<int>>(0),1024);
         if(!registry||!unique_capture_ids(*registry,1024))return result;
-        Call ids(minimap_vm,L"GetEntryIdList",16,0,16);
-        if(!ids||!ids.int_array_return())throw std::runtime_error("Unsupported native minimap entry list");
-        ids.invoke(minimap_vm);
-        const auto entries=copy_array(ids.get<NativeArray<int>>(0),1024);
-        if(!entries)return result;
-        // The one Sub quest the player tracked in the journal, verified from its own row.
-        const auto quest=gi_scoped(L"CPP_QuestSubsystem",game_instance);
-        if(quest.ambiguous)return result;
-        const auto objective=journal_selection(quest.object,false);
-        const std::optional<int> tracked=objective?std::optional{objective->id}:std::nullopt;
-        const auto tracked_title=objective?objective->title:std::string{};
-        const bool blueprints_tracked=tracked==beyond_the_blue&&*map==3060;
-        const bool selected_blueprints=blueprints_tracked&&only_id==blueprints_marker;
-        const auto selected=marker_identity_object(only_id);
-        if(!only_id.empty()&&!selected&&!selected_blueprints)return result;
         auto blueprints_approach=blueprints_tracked&&(only_id.empty()||selected_blueprints)?
             mobliz_blueprints_approach(pawn,world,tracked_title):std::nullopt;
+        // The Journal can still mark a specific field object when its HUD
+        // icon is not drawn. Only look outside the displayed list for that
+        // step. Keep ordinary icons and offers scoped to the visible HUD.
+        const auto displayed=entries.size();
+        if(local_goal&&(only_id.empty()||only_id.starts_with("side-quest:"))&&!blueprints_approach) {
+            for(const int id:*registry) {
+                if(selected&&*selected!=id)continue;
+                if(std::find(entries.begin(),entries.end(),id)==entries.end())entries.push_back(id);
+            }
+        }
         const auto units=copied_array<UObject*>(pawn,L"m_InteractMapUnitList",2584,512);
         const auto gimmicks=copied_array<UObject*>(pawn,L"m_pInteractMapGimmickList",2600,512);
-        for(const int id:*entries) {
+        for(std::size_t index=0;index<entries.size();++index) {
+            const int id=entries[index];
             if(selected&&*selected!=id)continue;
             if(id<0||std::find(registry->begin(),registry->end(),id)==registry->end())continue;
             Call entry(minimap.object,L"FindEntryData",232,224,1,{L"OutData",8,216,L"/Script/mucha.MiniMapEntryData",
@@ -3820,6 +3842,7 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
             const auto related=copy_array(pod<NativeArray<int>>(data,0x80),256);
             if(!related)continue;
             const bool tracked_pin=tracked&&marked&&std::find(related->begin(),related->end(),*tracked)!=related->end();
+            if(index>=displayed&&(!tracked_pin||!journal_object_goal(goals,*map,{type,key})))continue;
             const bool blueprint_pin=blueprints_tracked&&tracked_pin&&type==2&&key==53;
             if(selected_blueprints&&!blueprint_pin)continue;
             FName tag{};std::memcpy(&tag,data+0x70,sizeof tag);
@@ -3853,7 +3876,7 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
             const bool retained=titan_rumor||
                 (marker_id==selected_esper&&thunderclap_esper_marker(actor));
             if(!flying&&!tracked_pin&&!edge&&!retained&&!marker_within_minimap_range(
-                std::hypot(position->x-origin->x,position->y-origin->y),*projection,*zoom,range_x,range_y))continue;
+                std::hypot(position->x-origin->x,position->y-origin->y),projection,zoom,range_x,range_y))continue;
             auto* target=actor;
             auto target_position=*position;
             std::string label;
@@ -3916,7 +3939,10 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
                 label=passage->label;
             } else if(kind&&*kind)label=tr(kind);
             else if(kind) {
-                if(type==1)label=field_npc_label(actor);
+                if(type==1) {
+                    const auto name=field_npc_label(actor);
+                    if(!name.empty())label=tr(name);
+                }
                 if(label.empty())label=tr("Local resident");
             }
             if(label.empty())continue;

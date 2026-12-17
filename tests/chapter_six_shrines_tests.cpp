@@ -35,6 +35,16 @@ void roads_distinguish_bridge_levels_and_mountain_exit() {
     require(across.front().x==town.front().x && across.back().y==low.back().y && across.back().y>-17000,
         "onward from Duggle, turn toward the crossing to Sanctissimus");
     require(town.back().y<-20200 && low.back().x==high.back().x,"keep each entrance distinct");
+    const auto ridge=sword_road({16866.6,-18452.74,1499.51});
+    const auto valley=sword_road({13830,-17759,1263});
+    const auto below_town=sword_road({15492,-18753,1303});
+    require(ridge.front().x>16000&&ridge.front().z>1500&&below_town.front().z<1400,
+        "Iron Splitter leaves the mountain and Duggle by their own approaches");
+    require(valley.front().z<1300&&valley.back().y>-17200&&ridge.back().x==valley.back().x&&
+        valley.back().z<1300&&ridge.size()>valley.size(),"the blade is on the low path beneath the crossing");
+    const auto from_shrine=sword_road({12094,-20216,1621});
+    require(from_shrine.front().x>13000&&from_shrine.back().x==ridge.back().x,
+        "the route from Gronoa Shrine descends the ramp first");
 }
 
 void gronoa_routes_each_floor_and_reopens_the_return() {

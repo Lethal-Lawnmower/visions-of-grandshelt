@@ -25,6 +25,8 @@ Use the game's interaction button when Story guides you to a door, switch or per
 
 The mod follows the game's Text Language setting. French, German, Spanish (Spain), Japanese, Korean, Simplified Chinese and Traditional Chinese use the screen reader for displayed subtitles and audio descriptions. English audio descriptions use recordings.
 
+Version 0.2.107 improves guidance for Nichol’s Duty, Beyond the Blue, Mechabo Evolved and Iron Splitter. It also restores routes to Ayaka in Sian, adds clearer NPC names and reduces pauses while browsing Mobliz Shipyard. [0.2.107 beta notes](docs/release-notes-0.2.107.md)
+
 Version 0.2.106 adds an optional Xbox controller vibration beacon, keeps tracked side quests available across detours, and fixes the last approach to El in Old Town and missing items in long Sell lists. [0.2.106 beta notes](docs/release-notes-0.2.106.md)
 
 Version 0.2.103 reads gear effects before changed stats and restores guidance to Gronoa, through the Research Center Ruins and to both shrines. [0.2.103 beta notes](docs/release-notes-0.2.103.md)
