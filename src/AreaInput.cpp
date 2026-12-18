@@ -1573,6 +1573,12 @@ std::optional<ActivationBox> capture_library_platform(UObject* pawn,UObject* act
 std::optional<bool> chapter_four_story_door_open(UObject* actor) {
     return chapter_four_story_door(actor)?story_door_box_open(actor):std::nullopt;
 }
+std::optional<bool> potion_factory_door_open(UObject* actor) {
+    if(!native_kind(actor,AreaKind::Door)||read<int>(actor,L"m_UniqueId",808)!=25||
+       path(actor)!=L"/Game/Map/Town/07Mys/07Mys_01/GD/Town_07Mys_01_01_GD.Town_07Mys_01_01_GD:"
+            L"PersistentLevel.BP_MapGimmick_Object_Door003_C_3")return {};
+    return story_door_box_open(actor);
+}
 std::optional<bool> gaberada_facility_door_open(UObject* actor) {
     if(!native_kind(actor,AreaKind::Door))return {};
     constexpr std::wstring_view prefix=L"/Game/Map/Town/08Gro/08Gro_01/GD/Town_08Gro_01_01_GD.Town_08Gro_01_01_GD:"

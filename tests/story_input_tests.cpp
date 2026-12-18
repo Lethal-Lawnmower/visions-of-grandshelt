@@ -1,3 +1,4 @@
+#include "../src/QuestApproaches.hpp"
 #include "../src/StoryInputValidation.hpp"
 #include "../src/OpeningStoryValidation.hpp"
 #include "../src/ChapterTwoStory.hpp"
@@ -1237,6 +1238,14 @@ void siren_story_follows_the_door_ascent_and_return() {
 }
 }
 int main() {
+    using namespace quest_approach;
+    require(waterfall(0,false)==12&&waterfall(3,false)==1&&waterfall(6,false)==local,"Amelia's passage chain");
+    require(waterfall(1,false)==climb&&waterfall(2,false)==climb,"Amelia's ladder");
+    require(waterfall(6,true)==14&&waterfall(3,true)==descend&&waterfall(1,true)==13&&waterfall(0,true)==11,"return from Amelia");
+    require(waterfall(99,false)==local,"unknown floor");
+    require(factory_warp({10501,1282,402})==7&&factory_warp({16493,4758,272})==8&&
+            factory_warp({16619,-4900,782})==13,"closest lower terrace teleport");
+
     int failures=0;
     const std::array<std::pair<const char*,void(*)()>,53> tests{{
         {"journal_goal_maps",journal_goal_maps},

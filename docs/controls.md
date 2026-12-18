@@ -111,7 +111,13 @@ Use Page Up/Down or RB and D-pad Up/Down to choose a Story target. Start auto-wa
 
 In the Village of Kol, Story guides you to the inn door, the innkeeper, and the Chocobo Stablehand as the objective advances. While riding a chocobo on the world map, use the field controls for target browsing, F8 directions, the beacon, and auto-walk. The beacon recalculates from where you steer the chocobo, and manual movement cancels auto-walk.
 
-While flying the Enterprise, use Home and End or RB with D-pad Left and Right to browse Story, Destinations, Map Markers, and tracked Side Quests. You can review a tracked objective even when it has no visible flight target. Choose a visible target with Page Up or Page Down, or RB with D-pad Up and Down. F8 reads the heading and distance. Delete or RB with the left-stick click starts the beacon. F9 reads whether the game currently allows landing. Steer and land with the game's controls.
+While flying the Enterprise, use Home and End or RB with D-pad Left and Right to browse Story, Destinations, Map Markers, Side Quests and Landing Spots. Choose a target with Page Up or Page Down, or RB with D-pad Up and Down. You can review a tracked objective even when it has no visible flight target.
+
+Press F8 for the steering direction, horizontal distance and current landing status. Up means push the stick up. F9 also reports whether the game currently allows landing under the ship. Delete or RB with a left-stick click starts the beacon. Listen for updates as your heading changes, as you get closer and when landing becomes possible near the target. Steer and land with the game's controls.
+
+**Landing Spots** is an optional guide to two clearings. Choose Dirnado for Cactuars and MRP, or the snowy island in Mysidia for EXP. Encounters vary. Check the landing cue before trying to land.
+
+For **Errand’s End**, select Side Quests in Waterfall Way. Follow the passage behind the waterfall, climb the ladder with the game's controls and start guidance again on the upper path. For **Victoria Revivified**, listen for the destination to choose at the Mysidia warp. When the quest sends you to the island, select Side Quests in flight to find a clearing. Once on foot, start Side Quests guidance again to reach the lizards.
 
 For the trip from Dirnado to Gronoa, select **Story** aboard the Enterprise and follow the route to the helm. In flight, start the Story beacon and steer toward Gronoa until the scene starts. You can leave the shrine destinations for later.
 

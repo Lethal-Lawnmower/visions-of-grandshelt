@@ -1497,7 +1497,11 @@ constexpr std::size_t markers_category=7;
 constexpr std::size_t side_quests_category=8;
 constexpr std::array<const char*,9> target_categories={
     "All","People","Objects","Exits, doors and ladders","Save points","Story","Destinations","Map Markers","Side Quests"};
-constexpr std::array flight_categories{story_category,destination_category,markers_category,side_quests_category};
+constexpr auto landing_category=target_categories.size();
+constexpr std::array flight_categories{story_category,destination_category,markers_category,side_quests_category,landing_category};
+std::string flight_category_label(std::size_t category) {
+    return category==landing_category?tr("Landing Spots"):tr(target_categories[category]);
+}
 struct Target { TargetSnapshot snapshot; UObject* actor; double distance;std::size_t category;std::wstring type;std::optional<Vec3> position;bool story{};std::string story_detail; };
 std::optional<StorySpatialContext> story_spatial_context(UObject* pawn) {
     auto* world=actor_world(pawn);
@@ -4550,6 +4554,20 @@ std::optional<NativeRoute> mysidia_story_walk(UObject* pawn,UObject* target,Vec3
     const auto id=read<int>(target,L"m_UniqueId");
     const bool exit=is(target,L"/Script/mucha.CPP_MapTransitionTrigger");
     const bool event=is(target,L"/Script/mucha.CPP_MapGimmick_EventTrigger");
+    if(exit&&id==45&&area==L"/Game/Map/Wld/Wld_PL.Wld_PL"&&
+       path(target)==L"/Game/Map/Wld/GD/Wld_GD.Wld_GD:PersistentLevel.BP_MapTransitionTrigger_C_69") {
+        // The mesh shortcut out of town crosses a break in the hillside.
+        // Follow the supported ridge west of the tower to the shrine gate.
+        constexpr ActivationBox road{{-17300,-9450,85},{900,1500,230},0};
+        constexpr std::array turns{Vec3{-17463,-8324,32.29},Vec3{-17463,-8515,75.12},
+            Vec3{-17403,-8506,60.30},Vec3{-17140,-8498,85.78},Vec3{-17000,-8498,108.51},
+            Vec3{-17038,-8787,124.49},Vec3{-17038,-8837,131.17},Vec3{-17042,-8978,131.17},Vec3{-17145,-8981,115.02},
+            Vec3{-17136,-9238,131.19},Vec3{-17136,-9755,128.23},Vec3{-17226,-9876,122.95},
+            Vec3{-17168,-10044,113},Vec3{-17166,-10404,65},Vec3{-17135,-10446,64},
+            Vec3{-16957,-10447,87},Vec3{-16793,-10520,45},Vec3{-16719,-10520,43},Vec3{-16708,-10573,43.42}};
+        if(auto route=verified_trigger_turns(pawn,target,start,road,turns,axes,scale,ground_check,path_id,
+                3000,"Victoria shrine road",true,6.))return route;
+    }
     if(exit&&id==77&&area==L"/Game/Map/Wld/Wld_PL.Wld_PL"&&
        path(target)==L"/Game/Map/Wld/GD/Wld_GD.Wld_GD:PersistentLevel.BP_MapTransitionTrigger_C_77") {
         // The approach from town bends around a gap in the hillside before
@@ -5408,10 +5426,24 @@ std::optional<NativeRoute> waterfall_walking_route(UObject* pawn,UObject* target
     constexpr std::array north_from_altar{Vec3{0,18985,2.15},Vec3{0,19965,2.15}};
     constexpr std::array altar_return{Vec3{-1155,52650,2.15}};
     constexpr std::array south_from_save{Vec3{670,5277,2.15},Vec3{-255,5277,2.15}};
+    constexpr std::array return_south{Vec3{2340,6310,2.15},Vec3{2340,5480,2.15},
+        Vec3{670,5277,2.15},Vec3{-255,5277,2.15}};
+    constexpr std::array return_gallery{Vec3{2895,7100,816.},Vec3{2885,7280,802.15}};
+    constexpr std::array return_lower{first_ladder[8],first_ladder[7],first_ladder[6],
+        first_ladder[5],first_ladder[4],first_ladder[3],first_ladder[2],first_ladder[1],
+        first_ladder[0],Vec3{-845,9930,2.15}};
+    const std::array return_ladder{after_first[0],Vec3{goal.x,goal.y,1802.15}};
     ActivationBox walkway;
     std::span<const Vec3> turns;
     std::optional<ActivationBox> activation;
     if(const auto ladder=waterfall_ladder_id(target)) {
+        if(*ladder==0&&goal.z>1600.) {
+            const auto landing=ladder_component_position(target,L"m_TopLandingPoint");
+            const auto sweep=capture_capsule_sweep(pawn);
+            if(!landing||!sweep||std::hypot(landing->x-goal.x,landing->y-goal.y,landing->z-goal.z)>5.)return {};
+            return verified_walking_turns(*sweep,{{-180,11920,1802},{680,2030,220},0},start,return_ladder,
+                axes,scale,ground_check,path_id,.08,1600,"Waterfall ladder down",false,40.);
+        }
         if(*ladder==0) {walkway={{-630,12060,270},{840,2200,390},0};turns=first_ladder;}
         else if(*ladder==2) {walkway={{-550,-6900,280},{900,3900,410},0};turns=second_ladder;}
         else return {};
@@ -5429,7 +5461,15 @@ std::optional<NativeRoute> waterfall_walking_route(UObject* pawn,UObject* target
         case 15: walkway={{2895,5430,955},{165,1980,300},0};turns=lower_gallery;break;
         case 2: walkway={{765,-6810,1217},{660,2450,250},0};turns=after_second;break;
         case 7: walkway={{2895,5550,2490},{165,1950,470},0};turns=altar;break;
-        case 11: walkway={{320,5210,2},{790,440,125},0};turns=south_from_save;break;
+        case 11:
+            if(start.x>1100.||start.y>5650.)
+                return verified_trigger_turns(pawn,target,start,{{950,5950,15},{1700,1250,160},0},
+                    return_south,axes,scale,ground_check,path_id,2200,"Waterfall south exit",true,24.);
+            walkway={{320,5210,2},{790,440,125},0};turns=south_from_save;break;
+        case 13:return verified_trigger_turns(pawn,target,start,{{-630,12060,270},{840,2400,390},0},
+                return_lower,axes,scale,ground_check,path_id,2400,"Waterfall lower return",true,16.);
+        case 14:return verified_trigger_turns(pawn,target,start,{{2895,5430,955},{165,2030,300},0},
+                return_gallery,axes,scale,ground_check,path_id,1400,"Waterfall gallery return",false,38.);
         case 4:
             walkway={{330,19000,2},{1070,1260,160},0};
             if(start.y>=18700.)turns=north_from_altar;
@@ -5453,7 +5493,8 @@ std::optional<NativeRoute> waterfall_walking_route(UObject* pawn,UObject* target
         if(!approach)return {};
         arrival=approach->arrival_metres;
     }
-    return verified_walking_turns(*sweep,walkway,start,turns,axes,scale,ground_check,path_id,arrival);
+    return verified_walking_turns(*sweep,walkway,start,turns,axes,scale,ground_check,path_id,arrival,
+        1600,{},false,turns.data()==after_first.data()?40.:8.);
 }
 bool sanctissimus_pot_ladder(UObject* ladder,Vec3 destination) {
     return is(ladder,L"/Script/mucha.CPP_MapGimmickLadder")&&destination.z<=1150.&&
@@ -6357,7 +6398,59 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
         if(const auto box=capture_activation_box(target))
             if(auto route=capsule_route(p,target,library,mesh,*start,{destination.x,destination.y,start->z},
                    *axes,*scale,box,ground_check,path_id,first_memory_camp))return route;
+    if(quest_marker&&world_map(world)&&actor_world(target)==world&&
+       path(target)==L"/Game/Map/Wld/GD/Wld_GD.Wld_GD:PersistentLevel.BP_MapUnit_NPC_Field_C_3") {
+        if(std::hypot(start->x+9970.,start->y+2037.)>1600.)
+            return fail("Fly to the island. Fast travel to the airship, then select Side Quests in flight.");
+        constexpr ActivationBox clearing{{-10240,-2280,-20},{570,520,160},0};
+        constexpr std::array trail{Vec3{-10378,-2377,-52.5},Vec3{-10305,-2250,-48.89},
+            Vec3{-10200,-2200,-28.21},Vec3{-10150,-2090,-24.19},Vec3{-10050,-2050,-23.09}};
+        if(auto route=verified_interaction_turns(p,target,*start,clearing,trail,*axes,*scale,
+                ground_check,path_id,log_query?"Black lizards":"",true))return route;
+    }
     if(auto route=mysidia_story_walk(p,target,*start,destination,*axes,*scale,ground_check,path_id))return route;
+    if(quest_marker&&actor_world(target)==world&&
+       path(target)==L"/Game/Map/Dng/06Zol/06Zol_44/GD/Dng_06Zol_44_01_GD.Dng_06Zol_44_01_GD:"
+           L"PersistentLevel.BP_MapGimmick_Object_Door_Child_06Zol_44_C_1"&&chapter_four_story_door_open(target)==false) {
+        // From the capital, the stairs cross the local map section boundary.
+        constexpr ActivationBox hall{{29200,0,790},{2100,830,540},0};
+        constexpr std::array stairs{Vec3{28300,0,402.15},Vec3{29000,0,549.39},Vec3{29500,0,835.01},
+            Vec3{29900,0,1063.51},Vec3{30300,0,1182.15},Vec3{31045,0,1182.15}};
+        if(auto route=verified_interaction_turns(p,target,*start,hall,stairs,*axes,*scale,ground_check,
+                path_id,log_query?"Zoldaad throne stairs":"",true,40.))return route;
+    }
+    if(quest_marker&&actor_world(target)==world&&
+       path(target)==L"/Game/Map/Dng/06Zol/06Zol_44/EV/Dng_06Zol_44_01_EV.Dng_06Zol_44_01_EV:"
+           L"PersistentLevel.BP_MapUnit_NPC_C_4") {
+        constexpr ActivationBox aisle{{43900,0,202},{4600,720,300},0};
+        constexpr std::array steps{Vec3{46100,0,202.15},Vec3{47500,0,354.1},Vec3{47803,0,402.15}};
+        if(auto route=verified_interaction_turns(p,target,*start,aisle,steps,*axes,*scale,ground_check,
+                path_id,log_query?"Throne room Shera":"",true,24.))return route;
+    }
+    if(waterfall_world(p)&&actor_world(target)==world&&
+       path(target)==L"/Game/Map/Dng/05Old/05Old_43/EV/Dng_05Old_43_01_EV.Dng_05Old_43_01_EV:"
+           L"PersistentLevel.BP_MapUnit_NPC_C_2") {
+        // The sloping gallery is directly above the south entrance. Bound
+        // the approach by height as well as the live talk volume.
+        constexpr ActivationBox gallery{{2895,5430,955},{165,1980,300},0};
+        const auto box=capture_interaction_box(target,p);
+        const auto sweep=box&&inside_box(gallery,*start)?capture_capsule_sweep(p):std::nullopt;
+        if(sweep) {
+            // Her blocking capsule occupies the centre of the talk box.
+            // Try its near edge and corners from either side of the ramp.
+            const WalkingCapsule body{sweep->radius,sweep->half_height};
+            const double side=start->y>=box->center.y?1.:-1.;
+            const double edge=box->half_extent.y+body.radius;
+            const double margin=.05 * *scale;
+            for(double dx:{0.,box->half_extent.x,-box->half_extent.x}) {
+                const std::array approach{Vec3{box->center.x+dx,box->center.y+side*(edge-margin),side>0?953.:973.}};
+                const auto overlap=activation_approach(*box,body,approach.front(),*scale);
+                if(!overlap)continue;
+                if(auto route=verified_walking_turns(*sweep,gallery,*start,approach,*axes,*scale,ground_check,
+                        path_id,overlap->arrival_metres,480,log_query?"Waterfall Way Amelia":""))return route;
+            }
+        }
+    }
     if(transition&&world_map(world)) {
         if(auto route=grandshelt_world_gate_approach(p,target,*start,*axes,*scale,ground_check,path_id))return route;
         if(auto route=mitra_world_gate_approach(p,target,*start,*axes,*scale,ground_check,path_id))return route;
@@ -7311,6 +7404,24 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
         interaction_route_on_mesh(*sweep,library,mesh,*start,*interaction,destination.z,*scale,
             chest||mailbox||interact_door||checked_prop,elder_door?std::optional{elder_prompt}:preferred_approach,
             lab_portal||mountain_approach.has_value()||chest_landing||victoria_resident):std::nullopt;
+    if(approach&&quest_marker&&sweep&&start->z>5200.&&start->z<5500.&&
+       (start->x<19170.||start->y>440.)&&
+       path(target)==L"/Game/Map/Town/07Mys/07Mys_01/EV/Town_07Mys_01_01_EV.Town_07Mys_01_01_EV:"
+           L"PersistentLevel.BP_MapGimmick_InteractEventTrigger_C_1"&&read<int>(target,L"m_UniqueId")==12) {
+        // The line from the upper portal grazes the blocked side of the
+        // terrace. Cross the open paving before turning towards the prompt.
+        constexpr Vec3 crossing{19250.,340.,5312.15};
+        auto entry=query(crossing,ActivationAnchor::Nearest);
+        if(entry.valid&&!entry.points.empty()&&
+           std::hypot(entry.points.back().x-crossing.x,entry.points.back().y-crossing.y)<*scale*.05&&
+           std::abs(entry.points.back().z-crossing.z)<sweep->step_height) {
+            const auto prompt=approach->path.points.back();
+            if(auto route=join_verified_walking_prefix(p,library,mesh,std::move(entry.points),prompt,*scale)) {
+                route->points.back()=prompt;
+                approach->path=std::move(*route);
+            }
+        }
+    }
     if(!approach&&chest&&sweep&&interaction&&oblivion_first_chamber_safe(target))
         if(auto route=oblivion_safe_walk(*sweep,*interaction,*start,*axes,*scale,ground_check,path_id,log_query))return route;
     if(!approach&&elder_door&&interaction&&sweep&&has_mesh) {
@@ -7976,7 +8087,7 @@ bool native_airship(UObject* pawn) {
     return is(pawn,L"/Script/mucha.CPP_MapUnit_AirShip")&&read<unsigned char>(pawn,L"m_MapMovementMethod")==2&&
         path(actor_world(pawn))==L"/Game/Map/Wld/Wld_PL.Wld_PL";
 }
-std::string airship_landing_status(UObject* pawn) {
+std::optional<bool> airship_can_land(UObject* pawn) {
     auto* shadow=object(pawn,L"m_pShadowDecalMaterialIntanceDynamic");
     if(!is(shadow,L"/Script/Engine.MaterialInstanceDynamic"))return {};
     // The native landing check writes CanLanding to the rendered ship shadow.
@@ -7987,9 +8098,20 @@ std::string airship_landing_status(UObject* pawn) {
     state.put(0,parameter);
     state.invoke(shadow);
     const auto value=state.get<float>(8);
-    if(value==1.f)return tr("Landing is available here.");
-    if(value==0.f)return tr("Landing is unavailable here.");
+    if(value==1.f||value==0.f)return value==1.f;
     return {};
+}
+std::string landing_status(std::optional<bool> can_land) {
+    if(!can_land)return {};
+    return *can_land?tr("Landing is available here."):tr("Landing is unavailable here.");
+}
+std::string airship_landing_status(UObject* pawn) {
+    return landing_status(airship_can_land(pawn));
+}
+std::string flight_instruction(const NavigationFrame& frame,std::optional<bool> landing) {
+    auto message=describe_route(frame.path).value_or("");
+    append_menu_text(message,landing_status(landing));
+    return message;
 }
 UObject* navigation_blocking_widget() {
     auto* top=top_widget();if(!top)return nullptr;
@@ -8345,6 +8467,16 @@ std::vector<NativeMapMarker> UnrealReader::navigation_markers(UObject* pawn,std:
         if(encounter&&!only_id.empty())return {std::move(*encounter)};
     }
     auto markers=presented_map_markers(pawn,only_id,thunderclap_esper_id_,flying);
+    // Optional guide locations, separate from native icons and never used
+    // as walking goals. Both clearings were landed on in the Steam build.
+    if(flying&&world_map(actor_world(pawn))) {
+        const auto site=[&](std::string id,std::string label,Vec3 position) {
+            if(label.ends_with('.'))label.pop_back();
+            if(only_id.empty()||id==only_id)markers.push_back({std::move(id),std::move(label),nullptr,position});
+        };
+        site("landing:dirnado",tr("Dirnado. Cactuars for MRP."),{13612,-3330,0});
+        site("landing:mysidia",tr("Mysidia. Snow island for EXP."),{-19200,-12000,0});
+    }
     if(!flying&&only_id.empty()&&world_map(actor_world(pawn))) {
         std::erase_if(markers,[&](const NativeMapMarker& marker) {
             if(marker.interactable||!is(marker.actor,L"/Script/mucha.CPP_MapTransitionTrigger"))return false;
@@ -8705,6 +8837,7 @@ bool UnrealReader::raft_exit_commands(UObject* pawn,unsigned commands) {
     return true;
 }
 bool flight_marker_matches(const NativeMapMarker& marker,std::size_t category) {
+    if(marker.id.starts_with("landing:"))return category==landing_category;
     if(category==side_quests_category)return marker.side_quest;
     if(category==destination_category)return !marker.side_quest&&marker.destination;
     return category==markers_category&&!marker.side_quest&&!marker.destination;
@@ -8743,7 +8876,7 @@ bool UnrealReader::flight_selection_commands(UObject* pawn,unsigned commands) {
         stop_navigation("");
         flight_targets_[flight_category_].clear();
         const auto detail=quest&&category==side_quests_category?journal_label(*quest)+". ":std::string{};
-        speech_.say(tr(target_categories[category])+". "+detail+tr("No visible flight targets."));
+        speech_.say(flight_category_label(category)+". "+detail+tr("No visible flight targets."));
         return true;
     }
     const auto spatial=story_spatial_context(pawn);
@@ -8769,7 +8902,7 @@ bool UnrealReader::flight_selection_commands(UObject* pawn,unsigned commands) {
         flight_marker_sample_=0;
         target=marker.id;
     }
-    auto message=(category_changed||(commands&ReviewNavigation)?tr(target_categories[category])+". ":"")+marker.label;
+    auto message=(category_changed||(commands&ReviewNavigation)?flight_category_label(category)+". ":"")+marker.label;
     const Vec3 above{marker.position.x,marker.position.y,spatial->origin.z};
     append_menu_text(message,describe_field_position(above,*spatial));
     append_menu_text(message,trf("{0} of {1}",{std::to_string(index+1),std::to_string(count)}));
@@ -9041,7 +9174,7 @@ NavigationFrame UnrealReader::navigation_frame(resonance::unreal::UObject* pawn,
         }
     }
     if(!navigation_door_approach_&&is(live_target,L"/Script/mucha.CPP_MapGimmickLadder")&&
-       (story_target(target_id_)||is_town_ladder(live_target)||is_thunderclap_ladder(live_target)||is_mobliz_ladder(live_target)||
+       (story_target(target_id_)||waterfall_ladder_id(live_target)||is_town_ladder(live_target)||is_thunderclap_ladder(live_target)||is_mobliz_ladder(live_target)||
         is_wind_shrine_ladder(live_target)||is_water_dungeon_ladder(live_target)||is_zoldaad_tunnel_ladder(live_target)||
         sanctissimus_pot_ladder(live_target,active_target_->position))) {
         const auto axes=navigation_path_.valid?std::optional<WalkingAxes>{{navigation_path_.right,navigation_path_.up}}:
@@ -9050,7 +9183,7 @@ NavigationFrame UnrealReader::navigation_frame(resonance::unreal::UObject* pawn,
         if(sanctissimus_pot_ladder(live_target,active_target_->position))
             if(const auto box=capture_ladder_bottom_box(live_target))
                 instruction=live_ladder_instruction(live_target,box->center,axes);
-        if(const auto ladder=waterfall_ladder_id(live_target);ladder&&(*ladder==0||*ladder==2))
+        if(const auto ladder=waterfall_ladder_id(live_target);ladder&&(*ladder==0||*ladder==2)&&active_target_->position.z<1500.)
             instruction=ladder_instruction(false,{1,0,0},axes);
         if(instruction)frame.arrival_message=trf("At {0}. {1}",{frame.target_label,*instruction});
     }
@@ -9429,6 +9562,16 @@ void UnrealReader::movement_tick() {
     frame.beginning_movement=beginning_movement;
     if(!frame.field_eligible){stop("Navigation stopped. Player walking state or location is unavailable.");return;}
     if(frame.target.empty()){stop("Navigation stopped. The selected target has no known position in this area.");return;}
+    // The rendered shadow can still describe the previous position on
+    // the first frame above a clearing. Sample again after a brief settle.
+    if(guard.flying&&!automatic&&frame.activation_reached&&frame.target==target_id_&&
+       frame.target_available&&(frame.target.starts_with("landing:")||frame.target.starts_with("side-quest:"))) {
+        if(!flight_arrival_since_)flight_arrival_since_=now;
+        if(now-flight_arrival_since_<300) {
+            beacon_.publish(NavigationMode::Off,{});
+            return;
+        }
+    } else flight_arrival_since_=0;
     if(automatic&&navigation_motion_origin_&&frame.path.valid) {
         const auto origin=*navigation_motion_origin_;
         const auto distance=std::hypot(frame.position.x-origin.x,frame.position.y-origin.y)/frame.path.world_to_metres;
@@ -9494,6 +9637,13 @@ void UnrealReader::movement_tick() {
             update.speech.clear();
             log("STORY WALK refreshing from the current position after lost ground support");
         } else cancel_auto_walk_trip();
+    }
+    if(guard.flying&&update.mode==NavigationMode::Manual&&update.beacon&&frame.field_eligible&&
+       frame.foreground&&!description_busy_&&update.speech.empty()) {
+        const auto landing=airship_can_land(guard.pawn);
+        if(flight_progress_.observe(frame.sample_seconds,update.beacon->azimuth_degrees,
+                                    update.beacon->remaining_metres,landing))
+            update.speech.push_back({flight_instruction(frame,landing),false});
     }
     navigation_output(update,true);
     if(!update.movement)return;
@@ -9751,6 +9901,10 @@ void UnrealReader::destination_commands(UObject* pawn,unsigned commands,bool cat
     }
     if(!(commands&action))return;
     if(!picked) {
+        if(quest&&quest->id==22&&!quest->destination.empty()&&options.blocked.empty()) {
+            speech_.say(trf("Use the world map to fast travel to {0}.",{quest->destination}));
+            return;
+        }
         if(quest&&!options.blocked.empty()) {
             speech_.say(journal_label(*quest)+". "+tr("The path ahead is blocked. Try guidance again from another position."));
             return;
@@ -10576,7 +10730,12 @@ void UnrealReader::tick(unsigned commands) {
                     !rowing.target_unavailable_reason.empty()?tr(rowing.target_unavailable_reason):
                     !rowing.route_unavailable_reason.empty()?tr(rowing.route_unavailable_reason):
                     tr("A route for the current Story crossing is unavailable.");
-                if(guard.flying&&!rowing.activation_reached)append_menu_text(message,airship_landing_status(guard.pawn));
+                if(guard.flying&&!rowing.activation_reached) {
+                    if(directions) {
+                        message=flight_instruction(rowing,airship_can_land(guard.pawn));
+                        append_menu_text(message,rowing.target_label);
+                    } else append_menu_text(message,airship_landing_status(guard.pawn));
+                }
                 speech_.say(message);
             }
             if(commands&ToggleGuidance) {
@@ -10589,7 +10748,18 @@ void UnrealReader::tick(unsigned commands) {
                     target_type_.clear();
                     navigation_selection_context_.clear();
                 }
-                const auto update=navigation_.toggle(NavigationMode::Manual,rowing);
+                auto update=navigation_.toggle(NavigationMode::Manual,rowing);
+                if(guard.flying&&update.mode==NavigationMode::Manual) {
+                    flight_progress_={};
+                    flight_arrival_since_=0;
+                    const auto landing=airship_can_land(guard.pawn);
+                    if(update.beacon) {
+                        flight_progress_.observe(rowing.sample_seconds,update.beacon->azimuth_degrees,
+                                                 update.beacon->remaining_metres,landing);
+                        if(rowing.use_beacon&&!update.speech.empty())
+                            update.speech.front().text=flight_instruction(rowing,landing)+" "+update.speech.front().text;
+                    }
+                }
                 navigation_controller_=update.mode!=NavigationMode::Off&&(commands&ControllerOrigin);
                 navigation_output(update);
             }

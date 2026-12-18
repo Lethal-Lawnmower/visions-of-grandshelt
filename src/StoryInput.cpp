@@ -7,6 +7,7 @@
 #include "resonance/Localization.hpp"
 #include "resonance/NativeWalking.hpp"
 #include "StoryInputValidation.hpp"
+#include "QuestApproaches.hpp"
 #include "OpeningStoryValidation.hpp"
 #include "ChapterTwoStory.hpp"
 #include "ChapterThreeStory.hpp"
@@ -3678,6 +3679,91 @@ std::optional<TrackedQuest> journal_selection(UObject* subsystem,std::vector<Fil
     return objective;
 }
 
+// These are intermediate, currently operable targets. Never move an
+// objective from one floor to another just because the icon is visible.
+std::optional<NativeMapMarker> quest_passage(UObject* pawn,UObject* world,int map,Vec3 origin,
+        const TrackedQuest& quest,std::span<const FilteredPoint> goals) {
+    const bool shera=quest.id==22&&map==3160&&journal_object_goal(goals,3160,{1,14});
+    const bool amelia=quest.id==22&&map==3100&&journal_object_goal(goals,3100,{1,1});
+    const bool posters=quest.id==22&&map==3100&&journal_object_goal(goals,2110,{2,5});
+    const bool factory=quest.id==24&&map==2130&&journal_object_goal(goals,2130,{1,25});
+    const bool shrine=quest.id==24&&map==2130&&journal_object_goal(goals,3213,{1,0});
+    const bool powder=quest.id==24&&map==2130&&journal_object_goal(goals,2130,{2,12});
+    if(!shera&&!amelia&&!posters&&!factory&&!shrine&&!powder)return {};
+    const auto manager=world_scoped(L"CPP_MapManager",world);
+    if(manager.ambiguous)return {};
+    const auto area=getter<int>(manager.object,L"GetMapAreaId");
+    if(!area)return {};
+    const auto marker=[&](UObject* actor,Vec3 position,const char* label) {
+        auto text=tr(label);
+        if(text.ends_with('.'))text.pop_back();
+        return NativeMapMarker{quest.prefix()+"leg:"+std::to_string(map)+":"+utf8(path(actor)),
+            trf("{0}. {1}",{quest.title,text}),actor,position,true};
+    };
+    const auto gate=[&](int id,int destination,int point,const char* label)->std::optional<NativeMapMarker> {
+        const auto route=active_story_gate(pawn,world,manager.object,id,destination,point);
+        if(!route)return {};
+        return marker(route->actor,route->position,label);
+    };
+    if(shera) {
+        if(*area!=0&&*area!=1)return {};
+        const auto registry=registered_story_gimmicks(world);
+        auto* door=registered_gimmick(registry,world,21,L"/Script/mucha.CPP_MapGimmick_Object_DoorBase");
+        if(chapter_four_story_door_open(door)==false&&story_actor_available(pawn,door))
+            if(const auto box=capture_interaction_box(door,pawn))return marker(door,box->center,"Throne room doors");
+        return gate(1,3160,6,"Passage into the throne room");
+    }
+    if(amelia||posters) {
+        const auto leg=quest_approach::waterfall(*area,posters);
+        switch(leg) {
+        case 12:return gate(12,3100,12,"Passage behind the waterfall");
+        case 1:return gate(1,3100,14,"Passage along the upper path");
+        case 14:return gate(14,3100,15,"Passage back to the upper path");
+        case 13:return gate(13,3100,13,"Passage back to the south entrance");
+        case 11:return gate(11,1000,3101,"South exit of Waterfall Way");
+        default:break;
+        }
+        if(*area==4||leg==quest_approach::climb||leg==quest_approach::descend) {
+            const bool down=leg==quest_approach::descend;
+            const auto registry=registered_story_gimmicks(world);
+            auto* ladder=registered_gimmick(registry,world,*area==4?1:0,L"/Script/mucha.CPP_MapGimmickLadder");
+            if(const auto point=story_ladder_approach(pawn,ladder,down))
+                return marker(ladder,*point,down?"Climb down the long ladder.":"Climb the long ladder to the upper path.");
+        }
+        return {};
+    }
+    if(*area==10) {
+        if(factory)return {};
+        return gate(5,2130,10001,"Exit from the Potion Factory");
+    }
+    const auto registry=registered_story_gimmicks(world);
+    if(factory&&*area==3) {
+        auto* door=registered_gimmick(registry,world,25,L"/Script/mucha.CPP_MapGimmick_Object_DoorBase");
+        if(potion_factory_door_open(door)==true)return gate(4,2130,10000,"Potion Factory entrance");
+        if(story_actor_available(pawn,door))
+            if(const auto box=capture_interaction_box(door,pawn))return marker(door,box->center,"Potion Factory door");
+        return {};
+    }
+    if((factory&&*area==0)||(shrine&&*area==3&&origin.x>24500.)) {
+        const int id=factory?quest_approach::factory_warp(origin):11;
+        auto* warp=registered_gimmick(registry,world,id,L"/Script/mucha.CPP_MapGimmick_InteractEventTrigger");
+        const auto event=id==7?"Gim_EV_07Mys_Warp_01_Choice":id==8?"Gim_EV_07Mys_Warp_02_Choice":
+            id==13?"Gim_EV_07Mys_Warp_04_Choice":"Gim_EV_07Mys_Warp_03_Choice";
+        if(story_actor_available(pawn,warp)&&getter<unsigned char>(warp,L"GetGimmickCondition")==0&&
+           story_event_matches(warp,event))
+            if(const auto box=capture_interaction_box(warp,pawn))return marker(warp,box->center,
+                factory?"Use the warp and choose Potion Factory.":"Use the warp and choose Plaza.");
+        return {};
+    }
+    if(shrine&&*area==0)return gate(2,1000,2131,"Mysidia city gate");
+    if((powder&&*area==0)||(shrine&&*area==3&&origin.z>=3500.)) {
+        auto* portal=registered_gimmick(registry,world,14,L"/Script/mucha.CPP_MapGimmick_Warp");
+        if(const auto box=capture_mysidia_warp(pawn,portal,powder))
+            return marker(portal,box->center,powder?"Portal to upper Mysidia":"Portal to lower Mysidia");
+    }
+    return {};
+}
+
 std::optional<NativeMapMarker> mobliz_blueprints_approach(UObject* pawn,UObject* world,const std::string& title) {
     const auto manager=world_scoped(L"CPP_MapManager",world);
     if(manager.ambiguous)return {};
@@ -3788,6 +3874,13 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
         const auto tracked_title=objective?objective->title:std::string{};
         const bool blueprints_tracked=tracked==beyond_the_blue&&journal_object_goal(goals,*map,{2,53})&&*map==3060;
         const bool selected_blueprints=blueprints_tracked&&only_id==blueprints_marker;
+        if(!flying&&objective&&(only_id.empty()||only_id.starts_with(objective->prefix()))) {
+            if(auto step=quest_passage(pawn,world,*map,*origin,*objective,goals)) {
+                if(only_id.empty()||only_id==step->id)result.push_back(std::move(*step));
+                if(!only_id.empty())return result;
+            }
+        }
+        const bool intermediate=!result.empty();
         const auto selected=marker_identity_object(only_id);
         if(!only_id.empty()&&!selected&&!selected_blueprints)return result;
         const bool local_goal=tracked&&std::any_of(goals.begin(),goals.end(),[&](const auto& point) {
@@ -3813,7 +3906,7 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
         // icon is not drawn. Only look outside the displayed list for that
         // step. Keep ordinary icons and offers scoped to the visible HUD.
         const auto displayed=entries.size();
-        if(local_goal&&(only_id.empty()||only_id.starts_with("side-quest:"))&&!blueprints_approach) {
+        if(local_goal&&!intermediate&&(only_id.empty()||only_id.starts_with("side-quest:"))&&!blueprints_approach) {
             for(const int id:*registry) {
                 if(selected&&*selected!=id)continue;
                 if(std::find(entries.begin(),entries.end(),id)==entries.end())entries.push_back(id);
@@ -3842,6 +3935,9 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
             const auto related=copy_array(pod<NativeArray<int>>(data,0x80),256);
             if(!related)continue;
             const bool tracked_pin=tracked&&marked&&std::find(related->begin(),related->end(),*tracked)!=related->end();
+            if(tracked_pin&&intermediate)continue;
+            if(tracked_pin&&tracked==24&&*map==2130&&type==6&&key==6&&
+               journal_object_goal(goals,*map,{1,25}))continue;
             if(index>=displayed&&(!tracked_pin||!journal_object_goal(goals,*map,{type,key})))continue;
             const bool blueprint_pin=blueprints_tracked&&tracked_pin&&type==2&&key==53;
             if(selected_blueprints&&!blueprint_pin)continue;
@@ -3885,6 +3981,15 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
             if(!offer_title.empty())label=std::move(offer_title);
             else if(tracked_pin) {
                 label=tracked_title;
+                // The lizards occupy forbidden landing terrain. Follow the
+                // live quest pin on foot and a nearby clearing in flight.
+                if(flying&&tracked==24&&*map==1000&&type==1&&key==9&&
+                   journal_object_goal(goals,1000,{1,9})&&
+                   path(actor)==L"/Game/Map/Wld/GD/Wld_GD.Wld_GD:PersistentLevel.BP_MapUnit_NPC_Field_C_3"&&
+                   std::hypot(position->x+9970.,position->y+2037.)<100.) {
+                    target_position={-10470,-2537,0};
+                    label=trf("{0}. {1}",{label,tr("Landing spot")});
+                }
                 // World-map icons float above the terrain. A walking player
                 // needs the landmark's live entrance, just like Map Markers.
                 if(!flying&&*map==1000&&is(actor,L"/Script/mucha.CPP_MapLandmarkPoint")) {

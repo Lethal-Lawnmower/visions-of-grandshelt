@@ -84,6 +84,7 @@ std::optional<LibraryPlatformState> capture_library_platform_state(resonance::un
 std::optional<ActivationBox> capture_library_platform(resonance::unreal::UObject* pawn,resonance::unreal::UObject* actor);
 std::optional<bool> olderion_inn_door_open(resonance::unreal::UObject* actor);
 std::optional<bool> chapter_four_story_door_open(resonance::unreal::UObject* actor);
+std::optional<bool> potion_factory_door_open(resonance::unreal::UObject* actor);
 std::optional<bool> gaberada_facility_door_open(resonance::unreal::UObject* actor);
 std::optional<bool> gaberada_elder_door_open(resonance::unreal::UObject* actor);
 std::optional<bool> research_lab_door_open(resonance::unreal::UObject* actor);

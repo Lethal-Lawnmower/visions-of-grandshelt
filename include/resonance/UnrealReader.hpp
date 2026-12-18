@@ -4,6 +4,7 @@
 #include "resonance/UnrealApi.hpp"
 #include "resonance/Narration.hpp"
 #include "resonance/Navigation.hpp"
+#include "resonance/FlightGuidance.hpp"
 #include "resonance/DestinationTravel.hpp"
 #include "resonance/RouteBeaconOutput.hpp"
 #include "resonance/Story.hpp"
@@ -204,7 +205,9 @@ private:
     bool vibration_fallback_announced_{};
     resonance::unreal::UObject* refresh_navigation_target(resonance::unreal::UObject*);
     std::size_t flight_category_{};
-    std::array<std::string,4> flight_targets_;
+    std::array<std::string,5> flight_targets_;
+    FlightProgress flight_progress_;
+    std::uint64_t flight_arrival_since_{};
     std::optional<StoryFlightDestination> flight_marker_;
     std::string flight_marker_player_;
     std::uint64_t flight_marker_sample_{};
