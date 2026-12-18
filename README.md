@@ -25,6 +25,8 @@ Use the game's interaction button when Story guides you to a door, switch or per
 
 The mod follows the game's Text Language setting. French, German, Spanish (Spain), Japanese, Korean, Simplified Chinese and Traditional Chinese use the screen reader for displayed subtitles and audio descriptions. English audio descriptions use recordings.
 
+Version 0.2.110 restores navigation on the ice in the Village of Sunioo. It also fixes five places where the beacon could cut out on long paths and corrects directions near the lifts in Sanctissimus Shrine. [0.2.110 beta notes](docs/release-notes-0.2.110.md)
+
 Version 0.2.108 adds spoken airship directions, distance and landing updates, plus two optional farming destinations under Landing Spots. It also fixes routes for Errand’s End and Victoria Revivified. [0.2.108 beta notes](docs/release-notes-0.2.108.md)
 
 Version 0.2.107 improves guidance for Nichol’s Duty, Beyond the Blue, Mechabo Evolved and Iron Splitter. It also restores routes to Ayaka in Sian, adds clearer NPC names and reduces pauses while browsing Mobliz Shipyard. [0.2.107 beta notes](docs/release-notes-0.2.107.md)

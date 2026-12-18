@@ -28,6 +28,7 @@
 #include "ChapterFiveLibrary.hpp"
 #include "ChapterFiveStory.hpp"
 #include "ChapterSixRoads.hpp"
+#include "WalkingLane.hpp"
 #include "ChapterSixLab.hpp"
 #include <algorithm>
 #include <array>
@@ -1697,6 +1698,11 @@ std::optional<NativeGroundTravel> ground_travel(UObject* pawn) {
     if(!travel||!movement)return {};
     const bool chocobo=is(pawn,L"/Script/mucha.CPP_MapUnit_Chocobo");
     if(chocobo&&!world_map(actor_world(pawn)))return {};
+    if(*travel==1&&*movement==5&&!chocobo) {
+        const auto feet=controlled_agent_position(pawn);
+        const bool ice=feet&&sunioo_ice_surface(path(actor_world(pawn)),is(pawn,L"/Script/mucha.CPP_MapUnit_Player"),feet->z);
+        return native_ground_travel(*travel,*movement,chocobo,ice);
+    }
     return native_ground_travel(*travel,*movement,chocobo);
 }
 // Diagnostic for unrecognized travel modes (e.g. the deluxe Magitek Armor
@@ -2818,7 +2824,8 @@ std::optional<NativeWalkingPulse> prepare_walking_pulse(UObject* pawn,std::wstri
     auto* movement=object(pawn,L"CharacterMovement");
     auto* movement_slot=property(pawn,L"CharacterMovement",L"ObjectProperty",sizeof(UObject*));
     auto* input_slot=property(pawn,L"m_InputActionValue",L"StructProperty",2*sizeof(double));
-    auto* max_speed=property(movement,L"MaxWalkSpeed",L"FloatProperty",sizeof(float));
+    const auto* speed_property=travel==NativeGroundTravel::SuniooIce?L"MaxFlySpeed":L"MaxWalkSpeed";
+    auto* max_speed=property(movement,speed_property,L"FloatProperty",sizeof(float));
     auto* velocity_slot=property(movement,L"Velocity",L"StructProperty",sizeof(Vec3));
     auto* movement_mode=property(movement,L"MovementMode",nullptr,sizeof(unsigned char));
     auto* accumulated_input=property(pawn,L"ControlInputVector",L"StructProperty",sizeof(Vec3));
@@ -2905,7 +2912,7 @@ std::optional<NativeWalkingPulse> prepare_walking_pulse(UObject* pawn,std::wstri
         if(!sweep)return fail("current mesh or capsule profile unavailable");
         const auto jogging=boolean(pawn,L"m_IsDash");
         const auto authored=read<float>(pawn,jogging?L"m_MaxJogSpeed":L"m_MaxRunningSpeed",L"FloatProperty");
-        const auto retained=read<float>(movement,L"MaxWalkSpeed",L"FloatProperty");
+        const auto retained=read<float>(movement,speed_property,L"FloatProperty");
         if(!positive(retained))return fail("native maximum speed unavailable");
         const double preferred=std::max(*retained,positive(authored)?*authored:0.f)*(jogging?1.:.8);
         const auto stopping_distance=[&](double velocity) {
@@ -2956,9 +2963,11 @@ std::optional<NativeWalkingPulse> prepare_walking_pulse(UObject* pawn,std::wstri
         const auto minimum=getter<float>(movement,L"GetMinAnalogSpeed");
         if(minimum&&std::isfinite(*minimum)&&*minimum>=0)min_analog_speed=*minimum;
     }
+    const bool shore=*travel==NativeGroundTravel::Walking&&sunioo_ice_height(feet.z)&&
+        sunioo_ice_surface(path(actor_world(pawn)),is(pawn,L"/Script/mucha.CPP_MapUnit_Player"),feet.z);
     return NativeWalkingPulse{pawn,input_slot,movement_slot,movement,max_speed,velocity_slot,movement_mode,accumulated_input,
         root_slot,root,position_slot,root_position,direction,*stick,lane-std::min(scale*.04,lane*.2),
-        scale*.01,*acceleration,*braking,*tick,min_analog_speed,*travel};
+        scale*.01,*acceleration,*braking,*tick,min_analog_speed,*travel,shore};
 }
 UObject* walking_mesh(UObject* pawn,UObject* system,Vec3 start) {
     if(!valid(system)||path(system->GetClassPrivate())!=L"/Script/NavigationSystem.NavigationSystemV1")return nullptr;
@@ -3016,9 +3025,13 @@ UObject* walking_mesh(UObject* pawn,UObject* system,Vec3 start) {
 }
 std::optional<WalkingGroundPolicy> capture_ground_policy(UObject* pawn,double scale) {
     auto* movement=object(pawn,L"CharacterMovement");
-    const auto speed=read<float>(movement,L"MaxWalkSpeed",L"FloatProperty");
+    // On the ice the walking properties still describe the shore. Plan
+    // with the same live speed and braking limits as the movement component.
+    const bool ice=ground_travel(pawn)==NativeGroundTravel::SuniooIce;
+    const auto speed=read<float>(movement,ice?L"MaxFlySpeed":L"MaxWalkSpeed",L"FloatProperty");
     const auto velocity=read<Vec3>(movement,L"Velocity",L"StructProperty");
-    const auto braking=read<float>(movement,L"BrakingDecelerationWalking",L"FloatProperty");
+    const auto braking=ice?getter<float>(movement,L"GetMaxBrakingDeceleration"):
+        read<float>(movement,L"BrakingDecelerationWalking",L"FloatProperty");
     const auto friction=read<float>(movement,L"GroundFriction",L"FloatProperty");
     const auto braking_friction=read<float>(movement,L"BrakingFriction",L"FloatProperty");
     const auto factor=read<float>(movement,L"BrakingFrictionFactor",L"FloatProperty");
@@ -4766,9 +4779,10 @@ std::optional<NativeRoute> chapter_seven_walking_route(UObject* pawn,UObject* ta
         WalkingAxes axes,double scale,bool ground_check,std::uint64_t path_id,bool diagnostic) {
     const auto name=path(target);
     const auto id=read<int>(target,L"m_UniqueId");
-    const auto follow=[&](const ActivationBox& bounds,std::span<const Vec3> points,const char* label,std::size_t probes) {
+    const auto follow=[&](const ActivationBox& bounds,std::span<const Vec3> points,const char* label,
+                          std::size_t probes,double join=8.) {
         return verified_trigger_turns(pawn,target,start,bounds,points,axes,scale,ground_check,path_id,
-            probes,diagnostic?label:"",true);
+            probes,diagnostic?label:"",true,join);
     };
     if(id==1&&name==L"/Game/Map/Town/09Pha/09Pha_01/GD/Town_09Pha_01_01_GD.Town_09Pha_01_01_GD:"
         L"PersistentLevel.BP_MapTransitionTrigger_C_2") {
@@ -4785,12 +4799,13 @@ std::optional<NativeRoute> chapter_seven_walking_route(UObject* pawn,UObject* ta
         // beyond the final polygon of the Default bake.
         constexpr ActivationBox approach{{-4790.,-17490.,115.},{1670.,410.,140.},0};
         constexpr std::array points{Vec3{-3900.,-17435.,38.},Vec3{-4496.,-17480.,39.05},
-            Vec3{-5149.,-17534.,35.97},Vec3{-5434.,-17530.,34.37},
+            Vec3{-4850.,-17497.,35.97},Vec3{-5149.,-17534.,35.97},Vec3{-5434.,-17530.,34.37},
             Vec3{-5514.,-17512.,46.},Vec3{-5544.,-17482.,52.2},Vec3{-5584.,-17448.,61.2},
             Vec3{-5700.,-17370.,86.},Vec3{-5763.,-17329.,98.5},Vec3{-5808.,-17320.,107.5},
             Vec3{-5888.,-17320.,122.6},Vec3{-5950.,-17328.,135.},Vec3{-6023.,-17378.,147.55},
             Vec3{-6108.,-17458.,169.77},Vec3{-6165.,-17534.,179.64},Vec3{-6192.,-17534.,181.5},Vec3{-6186.,-17577.,185.85}};
-        return follow(approach,points,"Pharm road to Mt. Reizan",2300);
+        // Look for the next bend before testing shortcuts across the rock.
+        return follow(approach,onward_lane(start,points,scale,3.),"Pharm road to Mt. Reizan",2300,3.);
     }
 
     if(id==5&&name==L"/Game/Map/Town/00Com/00Com_01/EV/Town_00Com_01_EV.Town_00Com_01_EV:"
@@ -4844,10 +4859,13 @@ std::optional<NativeRoute> chapter_seven_walking_route(UObject* pawn,UObject* ta
         L"PersistentLevel.BP_MapTransitionTrigger_C_0") {
         // The live bake returns a partial route across the two shallow ramps.
         constexpr ActivationBox trail{{5650.,50500.,5310.},{5900.,1000.,295.},0};
+        // Rejoin the middle of the trail before the wall on the right.
+        // Heading straight to the ramp from the shoulder clips that wall.
         constexpr std::array points{Vec3{5200.,50120.,5102.27},Vec3{5490.,50124.,5122.},
-            Vec3{6048.,50136.,5302.15},Vec3{8682.,50196.,5320.},Vec3{9072.,50204.,5502.15},
+            Vec3{6048.,50136.,5302.15},Vec3{7640.,50172.,5302.15},Vec3{8682.,50196.,5320.},
+            Vec3{9072.,50204.,5502.15},
             Vec3{9770.,50160.,5502.11},Vec3{11150.,50820.,5502.11},Vec3{11150.,51150.,5502.11}};
-        return follow(trail,points,"Wandering Lands outer trail",2600);
+        return follow(trail,onward_lane(start,points,scale),"Wandering Lands outer trail",2600);
     }
     if(wandering_crystal_gate(target)) {
         // The native Default path has a connected gate approach, but its
@@ -4862,7 +4880,7 @@ std::optional<NativeRoute> chapter_seven_walking_route(UObject* pawn,UObject* ta
             Vec3{16385.,1008.,202.15},
             Vec3{16461.,1104.,202.15},Vec3{16527.,1142.,202.15},Vec3{16718.,1251.,202.15},
             Vec3{17376.,1632.,202.15}};
-        return follow(trail,points,"Wandering Lands Dark Crystal trail",4200);
+        return follow(trail,onward_lane(start,points,scale),"Wandering Lands Dark Crystal trail",4200);
     }
     // The Forest Path bakes do not cover the floor between the native gates.
     // Use the authored ground and wall lanes, checked against the live capsule.
@@ -4881,13 +4899,13 @@ std::optional<NativeRoute> chapter_seven_walking_route(UObject* pawn,UObject* ta
             Vec3{3035.73,-36181.26,2.15},Vec3{3109.78,-36032.41,2.15},Vec3{3118.19,-36005.78,2.15},
             Vec3{3142.41,-35845.64,2.15},Vec3{3143.42,-35832.08,2.15},Vec3{3238.,-35775.,2.15},Vec3{3243.,-35220.,2.15},
             Vec3{3243.43,-30309.61,2.15}};
-            return follow(lower,points,"Forest Path lower trail",3500);
+            return follow(lower,onward_lane(start,points,scale),"Forest Path lower trail",3500);
         }
         if(id==2&&actor==L"BP_MapTransitionTrigger_C_2") {
             constexpr std::array points{
             Vec3{-1215.17,40040.00,102.15},Vec3{-780.55,39903.39,102.15},Vec3{-601.15,39862.27,102.15},
             Vec3{-581.04,39860.00,102.15},Vec3{2214.70,39679.55,102.15}};
-            return follow(upper,points,"Forest Path upper exit",2000);
+            return follow(upper,onward_lane(start,points,scale),"Forest Path upper exit",2000);
         }
     }
     if(id==6&&name==L"/Game/Map/Dng/09Pha/09Pha_42/EV/Dng_09Pha_42_01_EV.Dng_09Pha_42_01_EV:"
@@ -4901,7 +4919,7 @@ std::optional<NativeRoute> chapter_seven_walking_route(UObject* pawn,UObject* ta
             Vec3{-1660.35,44408.65,102.15},Vec3{-1636.47,44385.88,102.15},Vec3{-1537.89,44249.19,102.15},
             Vec3{-1524.96,44223.31,102.15},Vec3{-1474.07,44059.91,102.15},Vec3{-1470.00,44033.15,102.15},
             Vec3{-1215.17,40121.69,102.15}};
-        return follow(upper,points,"Forest Path Story trail",3500);
+        return follow(upper,onward_lane(start,points,scale),"Forest Path Story trail",3500);
     }
     return {};
 }
@@ -6781,8 +6799,8 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
                 {420.,std::abs(y-destination.y)*.5+230.,95.},0};
             const std::array turns{Vec3{start->x,y,z+7.25},Vec3{dock->aisle_x,y,z+2.15},
                 Vec3{dock->aisle_x,destination.y,z+2.15},Vec3{destination.x,destination.y,z+7.25}};
-            if(auto route=verified_interaction_turns(p,target,*start,landing,turns,*axes,*scale,ground_check,path_id,
-                log_query?"Sanctissimus lift landing":""))return route;
+            if(auto route=verified_interaction_turns(p,target,*start,landing,onward_lane(*start,turns,*scale),
+                    *axes,*scale,ground_check,path_id,log_query?"Sanctissimus lift landing":""))return route;
         }
     }
     if(read<int>(target,L"m_UniqueId")==90&&

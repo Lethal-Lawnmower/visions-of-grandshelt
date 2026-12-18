@@ -87,6 +87,8 @@ RB's direct Quests shortcut is reserved while field navigation is available. Ope
 
 Release RB and the right-stick click to begin automatic walking. The mod waits for both controls to be up, even when you release one before the other. Release any held movement controls before starting. Use a movement control or RB+B to stop the walk. Captured closing controls remain withheld until released. Returning to the field, restoring focus, reconnecting or changing bindings never starts navigation from a held chord. One active XInput controller is supported. F10 explains controller availability.
 
+In the **Village of Sunioo**, you can browse targets, ask for directions and follow the beacon on the ice. Auto-walk waits through the initial slide before steering. Use a movement control to take over. You may glide a little farther before you stop.
+
 The categories are All, People, Objects, Exits/doors/ladders, Save points, Story, and Destinations. The field lists show active targets with a walking route from your current location, including offscreen targets on the same reachable ground. People, objects and exits in another interior stay out of your list until you enter it. Offscreen moving actors update their positions live. Visible inn and shop icons distinguish those attendants. Each selection is remembered for its category and area, and navigation checks the target again when you start.
 
 **Map Markers** appears when the game shows supported minimap icons, such as the Vision shop.
