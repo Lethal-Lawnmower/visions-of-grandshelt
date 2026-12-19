@@ -106,8 +106,12 @@ NarrationPlaybackStatus Speech::description_status() const {
 namespace {
 // Wine and Proton export wine_get_version from ntdll; Windows does not.
 bool running_under_wine() {
+#ifdef RESONANCE_TEST_WINE
+    return true;
+#else
     const HMODULE ntdll=GetModuleHandleW(L"ntdll.dll");
     return ntdll&&GetProcAddress(ntdll,"wine_get_version");
+#endif
 }
 }
 void Speech::run() {
