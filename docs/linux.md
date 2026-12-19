@@ -30,12 +30,12 @@ The Linux manager adapts a Windows release for Proton by itself. For the 0.2.112
 | Speech test under Wine: a bridge is used, `acquire_best` never | pass; the same test checks the reverse on Windows (not run on Windows) |
 | Manager 2.0.14 adapter, official 0.2.112 Amethyst ZIP | refused: Prism and Tolk |
 | Same ZIP after `add-linux-support.py` | converted: `dwmapi=n,b`, bridges for Orca, Speech Dispatcher and Spiel, .NET 9.0.20 |
-| In the game under Proton 11 | **not yet** |
+| In the game under Proton 11, inside Steam's container, test build from this branch | works: log `Wine detected`, `Prism ready: Orca`, 63 lines accepted in the first 3 minutes, no crash; the user: "Looks good. I like this." |
 
 The manager check ran the manager's own adapter code from source (commit f8fcf28) against a copy of the game's program files, offline. It did not install anything.
 
 ## Known problems from earlier tests (2026-12-06, 0.2.88)
 
 - Proton Experimental (experimental-11.0-20261203b) crashed the game seconds after start whenever a Prism bridge was active. Proton 11.0-3 did not.
-- With the Orca bridge, the game crashed while the screen reader answering as Orca was Linda; that was also on Proton Experimental. Orca on Proton 11 was not retested then.
+- With the Orca bridge, the game crashed while the screen reader answering as Orca was Linda; that was also on Proton Experimental. Orca on Proton 11 was not retested then. On 2026-12-19 it worked (see the table above).
 - Linda's automatic Wine helpers could keep the prefix running after the game closed, so the next launch hung.
