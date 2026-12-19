@@ -760,6 +760,18 @@ void destination_identity_changes() {
         "an unavailable destination list must never reuse an authorized signature");
 }
 void minimap_marker_gates() {
+    constexpr auto landmark=L"Field.Object.Interact.Type.Landmark";
+    require(flight_world_landmark(true,1000,6,landmark,true),
+        "a hidden minimap can still have world destinations in flight");
+    require(!flight_world_landmark(false,1000,6,landmark,true)&&!flight_world_landmark(true,2140,6,landmark,true)&&
+        !flight_world_landmark(true,1000,1,landmark,true)&&!flight_world_landmark(true,1000,6,landmark,false)&&
+        !flight_world_landmark(true,1000,6,L"Field.Object.Interact.Type.MythicalBeast",true),
+        "the fallback does not expose hidden offers, rumors, ground or interior markers");
+    require(disclosed_flight_destination(2100,true,false)&&disclosed_flight_destination(2100,false,true),
+        "either known or previously visited is native evidence for a live world entrance");
+    require(!disclosed_flight_destination(2100,false,false)&&!disclosed_flight_destination(2100,{},false)&&
+        !disclosed_flight_destination(2100,{},{})&&!disclosed_flight_destination(-1,true,true)&&
+        !disclosed_flight_destination(1000,true,true),"an unknown or invalid exit cannot disclose a destination");
     // Shipped field minimap: ProjectionScale 0.03, RangeSize 220 by 220 (da-area-minimap.txt).
     require(marker_within_minimap_range(3600,.03,1.,220,220),"an entry 36 metres away at zoom 1 is inside the range rectangle");
     require(!marker_within_minimap_range(3700,.03,1.,220,220),"an entry past the inscribed range circle is not disclosed");

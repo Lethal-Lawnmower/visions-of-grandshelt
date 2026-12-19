@@ -115,6 +115,8 @@ In the Village of Kol, Story guides you to the inn door, the innkeeper, and the 
 
 While flying the Enterprise, use Home and End or RB with D-pad Left and Right to browse Story, Destinations, Map Markers, Side Quests and Landing Spots. Choose a target with Page Up or Page Down, or RB with D-pad Up and Down. You can review a tracked objective even when it has no visible flight target.
 
+**Destinations** stays next to Story in flight. If you hide the minimap, the list can still guide you to active entrances for places the world map marks as known or visited. If no destination can be verified, the reader says so. This does not change where you can land or use Fast Travel.
+
 Press F8 for the steering direction, horizontal distance and current landing status. Up means push the stick up. F9 also reports whether the game currently allows landing under the ship. Delete or RB with a left-stick click starts the beacon. Listen for updates as your heading changes, as you get closer and when landing becomes possible near the target. Steer and land with the game's controls.
 
 **Landing Spots** is an optional guide to two clearings. Choose Dirnado for Cactuars and MRP, or the snowy island in Mysidia for EXP. Encounters vary. Check the landing cue before trying to land.

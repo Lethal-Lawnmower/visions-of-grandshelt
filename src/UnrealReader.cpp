@@ -1585,8 +1585,8 @@ std::vector<NativeMapMarker> presented_map_markers(UObject* pawn,std::string_vie
         if(model&&model!=vm)return {};
         model=vm;
     }
-    // A hidden minimap suppresses ordinary icons. The player's tracked
-    // Journal step can still have a live, marked objective in the field.
+    // A hidden minimap suppresses ordinary icons. Tracked objectives
+    // and known flight destinations have their own disclosure checks.
     return capture_map_markers(pawn,instance,model,only_id,selected_esper,flying);
 }
 UObject* nav_library(UObject* pawn) {
@@ -8874,7 +8874,9 @@ bool UnrealReader::flight_selection_commands(UObject* pawn,unsigned commands) {
         const auto count=flight_categories.size();
         const auto step=previous_category?count-1:1;
         do flight_category_=(flight_category_+step)%count;
-        while(flight_category_&&!(quest&&flight_categories[flight_category_]==side_quests_category)&&
+        // Keep Destinations next to Story even while the map is loading.
+        while(flight_category_&&flight_categories[flight_category_]!=destination_category&&
+            !(quest&&flight_categories[flight_category_]==side_quests_category)&&
             std::none_of(markers.begin(),markers.end(),[&](const auto& marker) {
             return flight_marker_matches(marker,flight_categories[flight_category_]);
         }));
@@ -8894,7 +8896,9 @@ bool UnrealReader::flight_selection_commands(UObject* pawn,unsigned commands) {
         stop_navigation("");
         flight_targets_[flight_category_].clear();
         const auto detail=quest&&category==side_quests_category?journal_label(*quest)+". ":std::string{};
-        speech_.say(flight_category_label(category)+". "+detail+tr("No visible flight targets."));
+        const auto reason=category==destination_category?tr("No destinations could be verified on the world map."):
+            tr("No visible flight targets.");
+        speech_.say(flight_category_label(category)+". "+detail+reason);
         return true;
     }
     const auto spatial=story_spatial_context(pawn);
@@ -8930,6 +8934,7 @@ bool UnrealReader::flight_selection_commands(UObject* pawn,unsigned commands) {
 }
 NavigationFrame UnrealReader::flight_frame(UObject* pawn,NavigationFrame frame,bool refresh) {
     frame.field_eligible=!frame.world.empty();
+    frame.target_available=false;
     const auto category=flight_categories[flight_category_];
     const StoryFlightDestination* destination=nullptr;
     if(category==story_category) {
@@ -8958,6 +8963,8 @@ NavigationFrame UnrealReader::flight_frame(UObject* pawn,NavigationFrame frame,b
             frame.target_unavailable_reason=quest?journal_label(*quest)+". "+tr("No visible flight targets."):
                 tr("The map no longer shows this marker.");
         }
+        else if(category==destination_category&&frame.target.empty())
+            frame.target_unavailable_reason="No destinations could be verified on the world map.";
         else frame.target_unavailable_reason=frame.target.empty()?"Choose a visible flight target.":"The map no longer shows this marker.";
     }
     if(!destination)return frame;

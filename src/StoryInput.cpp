@@ -199,18 +199,21 @@ public:
         const bool progress=method==L"GetMainProgress";
         const bool progress_flag=method==L"GetFlag";
         const bool progress_list=method==L"GetProgressList";
+        const bool map_status=method==L"IsKnown"||method==L"IsVisited";
         const auto library_type=progress?L"/Script/mucha.CPP_BFL_Progress":
             progress_flag?L"/Script/mucha.CPP_BFL_SaveDataProgress":
+            map_status?L"/Script/mucha.CPP_BFL_SaveData_PerMap":
             progress_list?L"/Script/mucha.CPP_BFL_DBG_FlagSaveData":L"/Script/mucha.CPP_BFL_Map";
         if(public_library) {
             const auto default_path=progress?L"/Script/mucha.Default__CPP_BFL_Progress":
                 progress_flag?L"/Script/mucha.Default__CPP_BFL_SaveDataProgress":
+                map_status?L"/Script/mucha.Default__CPP_BFL_SaveData_PerMap":
                 progress_list?L"/Script/mucha.Default__CPP_BFL_DBG_FlagSaveData":L"/Script/mucha.Default__CPP_BFL_Map";
             if(!receiver||path(receiver)!=default_path||
                path(receiver->GetClassPrivate())!=library_type||
                !(static_cast<std::uint32_t>(receiver->GetObjectFlags())&0x10u)||
                (static_cast<std::uint32_t>(receiver->GetObjectFlags())&dying_flags)||
-               (!progress&&!progress_flag&&!progress_list&&
+               (!progress&&!progress_flag&&!progress_list&&!map_status&&
                 method!=L"GetCurrentMapId"&&method!=L"GetGroupMapIdListAtMap"))return;
         } else if(!live(receiver))return;
         rejected_at_="function lookup";
@@ -381,6 +384,22 @@ std::optional<int> current_map(UObject* world) {
     // current-world manager prevents a global BFL lookup selecting another world.
     int local_id{};std::memcpy(&local_id,reinterpret_cast<std::byte*>(manager.object)+48,4);
     return id>=0&&id==local_id?std::optional<int>(id):std::nullopt;
+}
+// These are independent read-only per-map flags. A world map location can
+// already be known before it is available for Fast Travel.
+bool known_flight_destination(int map_id) {
+    if(map_id<=0||map_id==1000)return false;
+    auto* library=UObjectGlobals::StaticFindObject(L"/Script/mucha.Default__CPP_BFL_SaveData_PerMap");
+    const auto flag=[&](const wchar_t* name)->std::optional<bool> {
+        Call query(library,name,8,4,1,{},true);
+        if(!query||!query.parameter(L"InMapId",0,4,L"IntProperty")||!query.return_kind(L"BoolProperty"))return {};
+        query.put(0,map_id);
+        query.invoke(library);
+        const auto value=query.get<unsigned char>(4);
+        return value<=1?std::optional<bool>(value==1):std::nullopt;
+    };
+    const auto known=flag(L"IsKnown");
+    return disclosed_flight_destination(map_id,known,known==true?std::nullopt:flag(L"IsVisited"));
 }
 std::optional<std::vector<int>> native_group_maps(int map_id) {
     auto* library=UObjectGlobals::StaticFindObject(L"/Script/mucha.Default__CPP_BFL_Map");
@@ -3886,7 +3905,8 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
         const bool local_goal=tracked&&std::any_of(goals.begin(),goals.end(),[&](const auto& point) {
             return point.role==0&&point.map_kind==0&&point.map_id==*map&&point.object_target;
         });
-        if(entries.empty()&&!local_goal)return result;
+        const bool flight_places=flying&&*map==1000&&(only_id.empty()||only_id.starts_with("marker:"));
+        if(entries.empty()&&!local_goal&&!flight_places)return result;
         // Current-world subsystems and the live registry.
         const auto minimap=world_scoped(L"CPP_MiniMapSubsystem",world);
         if(minimap.ambiguous||!native_shape(minimap.object,L"/Script/mucha.CPP_MiniMapSubsystem",392)||
@@ -3902,11 +3922,11 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
         if(!registry||!unique_capture_ids(*registry,1024))return result;
         auto blueprints_approach=blueprints_tracked&&(only_id.empty()||selected_blueprints)?
             mobliz_blueprints_approach(pawn,world,tracked_title):std::nullopt;
-        // The Journal can still mark a specific field object when its HUD
-        // icon is not drawn. Only look outside the displayed list for that
-        // step. Keep ordinary icons and offers scoped to the visible HUD.
+        // A hidden HUD can still have a tracked Journal goal or a known
+        // world map entrance. Registry membership alone discloses neither.
         const auto displayed=entries.size();
-        if(local_goal&&!intermediate&&(only_id.empty()||only_id.starts_with("side-quest:"))&&!blueprints_approach) {
+        const bool journal_pins=local_goal&&!intermediate&&(only_id.empty()||only_id.starts_with("side-quest:"))&&!blueprints_approach;
+        if(flight_places||journal_pins) {
             for(const int id:*registry) {
                 if(selected&&*selected!=id)continue;
                 if(std::find(entries.begin(),entries.end(),id)==entries.end())entries.push_back(id);
@@ -3938,11 +3958,15 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
             if(tracked_pin&&intermediate)continue;
             if(tracked_pin&&tracked==24&&*map==2130&&type==6&&key==6&&
                journal_object_goal(goals,*map,{1,25}))continue;
-            if(index>=displayed&&(!tracked_pin||!journal_object_goal(goals,*map,{type,key})))continue;
+            const bool unlisted=index>=displayed;
+            if(unlisted&&tracked_pin&&(!journal_pins||!journal_object_goal(goals,*map,{type,key})))continue;
+            if(unlisted&&!tracked_pin&&!flight_places)continue;
             const bool blueprint_pin=blueprints_tracked&&tracked_pin&&type==2&&key==53;
             if(selected_blueprints&&!blueprint_pin)continue;
             FName tag{};std::memcpy(&tag,data+0x70,sizeof tag);
             const auto tag_name=tag.ComparisonIndex?tag.ToString():std::wstring{};
+            const bool verify_place=unlisted&&!tracked_pin;
+            if(verify_place&&!flight_world_landmark(flying,*map,type,tag_name,default_display))continue;
             const char* kind=marker_kind_label(tag_name);
             if(!tracked_pin&&(!default_display||!kind))continue;
             Call actor_call(field.object,L"GetActorAtId",16,8,8);
@@ -3950,6 +3974,7 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
             actor_call.put(0,id);actor_call.invoke(field.object);
             auto* actor=actor_call.get<UObject*>(8);
             if(!live(actor)||actor==pawn||actor_world(actor)!=world||!story_actor_available(pawn,actor))continue;
+            if(verify_place&&(!is(actor,L"/Script/mucha.CPP_MapLandmarkPoint")||thunderclap_esper_marker(actor)))continue;
             const auto position=tracked_actor_position(actor);
             if(!position||!finite_point(*position))continue;
             const bool blueprints=blueprint_pin&&path(actor)==blueprints_actor;
@@ -4036,6 +4061,7 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
             } else if(*map==1000&&is(actor,L"/Script/mucha.CPP_MapLandmarkPoint")&&!thunderclap_esper_marker(actor)) {
                 const auto passage=capture_story_exit_route(pawn,actor);
                 if(!passage||passage->event_only)continue;
+                if(verify_place&&!known_flight_destination(passage->destination_map))continue;
                 if(!flying) {
                     target=passage->actor;
                     target_position=passage->position;
