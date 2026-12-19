@@ -25,6 +25,8 @@ Use the game's interaction button when Story guides you to a door, switch or per
 
 The mod follows the game's Text Language setting. French, German, Spanish (Spain), Japanese, Korean, Simplified Chinese and Traditional Chinese use the screen reader for displayed subtitles and audio descriptions. English audio descriptions use recordings.
 
+Version 0.2.113 improves the route to the broken sword and the return through the Nameless Ruins in Iron Splitter. Story guides you from the Veritas camp through Fina’s Psyche to the Battlefield. You can also follow the stairs to the weapon shop aboard the airship. [0.2.113 beta notes](docs/release-notes-0.2.113.md)
+
 Version 0.2.112 adds the moving moogles in Mog Tag to People and Side Quests. It also fixes the second visit to Fina’s Psyche and routes for four character quests, including the way back to the library save point. [0.2.112 beta notes](docs/release-notes-0.2.112.md)
 
 Version 0.2.111 keeps Destinations available in flight when the minimap is hidden. You can use the beacon to reach places the game marks as known or visited. [0.2.111 beta notes](docs/release-notes-0.2.111.md)

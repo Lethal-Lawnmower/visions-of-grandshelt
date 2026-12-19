@@ -40,6 +40,25 @@ void mysidia_story_requires_the_current_phase_and_goal() {
     require(chapter_step_matches(memory_interactions[3],3210,5170,{&goal,1})&&
             !chapter_step_matches(memory_interactions[3],3210,5165,{&goal,1}),
         "the return book is a Story target when the first visit ends");
+    const Vec3 camp{-2551,77322,102},junction{2100,39700,102},outer{-578,16517,2};
+    const FilteredPoint tent_goal{0,0,3211,true,{6,1}},gate_goal{0,0,3210,true,{3,0}},
+        battlefield{0,0,10040,true,{6,0}},book{0,0,3200,true,{2,27}};
+    const auto matches=[&](int map,int phase,Vec3 at,FilteredPoint target,int actor,int to,int entry) {
+        const std::array points{book,target};
+        const auto* passage=battlefield_passage(map,phase,at,points);
+        return passage&&passage->actor==actor&&passage->destination==to&&passage->entry==entry;
+    };
+    require(matches(3211,5250,camp,tent_goal,16,3211,5002)&&
+        matches(3211,5260,camp,gate_goal,14,3212,4003)&&matches(3212,5260,junction,gate_goal,12,3210,4001),
+        "leave Umbra by the second camp junction, not the first visit's passage");
+    require(matches(3211,5270,camp,battlefield,14,3212,4003)&&
+        matches(3212,5270,junction,battlefield,12,3210,4001)&&matches(3210,5270,outer,battlefield,18,10044,0),
+        "recover from backtracking to the camp while travelling to the Battlefield");
+    require(matches(10044,5270,{0.,50000.,5102.},battlefield,0,10042,2)&&
+        !battlefield_passage(10044,5260,outer,{&gate_goal,1}),"follow the current Battlefield crossing");
+    require(!battlefield_passage(3211,5260,{-1250,-12650,100},{&gate_goal,1})&&
+        !battlefield_passage(3211,5240,camp,{&tent_goal,1})&&!battlefield_passage(3210,5270,outer,{&book,1})&&
+        !battlefield_passage(3210,5270,outer,{&gate_goal,1}),"reject a different room, phase or journal marker");
     const auto* tent=memory_tent_exit(5130,{-2200.,104556.,102.15});
     require(tent&&tent->actor==4&&tent->destination==3211&&tent->entry==6002&&
             !memory_tent_exit(5130,{-1200.,-13850.,102.15})&&

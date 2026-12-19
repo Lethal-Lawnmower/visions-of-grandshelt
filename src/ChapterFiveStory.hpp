@@ -94,6 +94,41 @@ bool chapter_step_matches(const Step& step,int map,int phase,std::span<const sto
     return step.map==map&&step.phase==phase&&chapter_goal(points,step.goal_map);
 }
 
+// The later memories reuse all three map IDs. The journal also lists
+// the tower book, which cannot identify the next passage in the camp.
+inline const Passage* battlefield_passage(int map,int phase,Vec3 pawn,
+        std::span<const story_input_detail::FilteredPoint> points) {
+    using story_input_detail::journal_object_goal;
+    constexpr static Passage umbra{3211,5250,3211,16,3211,5002,"psyche-umbra",
+        "Entrance to Umbra's tent","Enter the tent to speak to Umbra."};
+    constexpr static Passage camp{3211,5260,3210,14,3212,4003,"psyche-leave-camp",
+        "Passage back to the gate","Return to the gate to investigate it."};
+    constexpr static Passage junction{3212,5260,3210,12,3210,4001,"psyche-junction-return",
+        "Passage back to the gate","Return to the gate to investigate it."};
+    constexpr static Passage crossing{3210,5270,10040,18,10044,0,"psyche-battlefield",
+        "Passage to the Battlefield","Go through the gate to the Battlefield."};
+    constexpr static Passage causeway{10044,5270,10040,0,10042,2,"psyche-battlefield-crossing",
+        "Exit to the next Battlefield section","Continue along the path."};
+    constexpr static Passage backtrack{3211,5270,10040,14,3212,4003,"psyche-camp-battlefield",
+        "Passage back to the gate","Return to the gate to reach the Battlefield."};
+    constexpr static Passage backtrack_junction{3212,5270,10040,12,3210,4001,"psyche-junction-battlefield",
+        "Passage back to the gate","Return to the gate to reach the Battlefield."};
+    const bool in_camp=map==3211&&pawn.y>73500.&&pawn.y<81000.;
+    const bool in_junction=map==3212&&pawn.y>36500.&&pawn.y<46000.;
+    if(phase==5250&&in_camp&&journal_object_goal(points,3211,{6,1}))return &umbra;
+    if(phase==5260&&journal_object_goal(points,3210,{3,0})) {
+        if(in_camp)return &camp;
+        if(in_junction)return &junction;
+    }
+    if(phase==5270&&journal_object_goal(points,10040,{6,0})) {
+        if(in_camp)return &backtrack;
+        if(in_junction)return &backtrack_junction;
+        if(map==3210)return &crossing;
+        if(map==10044)return &causeway;
+    }
+    return nullptr;
+}
+
 inline constexpr Vec3 tower_entrance_landing{960.,0.,168.7};
 inline bool inside_tower_entrance(Vec3 feet) {
     return feet.x>=-1818.&&feet.x<930.&&std::abs(feet.y)<=640.&&feet.z>=120.&&feet.z<=205.;

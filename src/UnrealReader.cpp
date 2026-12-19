@@ -4518,6 +4518,39 @@ std::optional<NativeRoute> verified_interaction_turns(UObject* pawn,UObject* tar
         approach->arrival_metres,probes,diagnostic,repair_corner,join_metres);
 }
 
+// A talk prompt surrounds an occupied capsule. Choose a clear face or
+// corner from the last stretch, then prove every turn from the live pawn.
+std::optional<NativeRoute> verified_talk_walk(UObject* pawn,UObject* target,Vec3 start,
+        const ActivationBox& bounds,std::span<const Vec3> lane,WalkingAxes axes,double scale,
+        bool ground_check,std::uint64_t path_id,std::string_view diagnostic) {
+    if(lane.empty()||!inside_box(bounds,start))return {};
+    const auto box=capture_interaction_box(target,pawn);
+    const auto sweep=box?capture_capsule_sweep(pawn):std::nullopt;
+    if(!sweep)return {};
+    const WalkingCapsule capsule{sweep->radius,sweep->half_height};
+    const auto last=lane.back();
+    auto candidates=box_corner_approaches(*box,capsule,last.z);
+    for(const auto gap:{.60,.82}) {
+        const auto sides=interaction_side_approaches(*box,capsule,last.z,gap,.85);
+        candidates.insert(candidates.end(),sides.begin(),sides.end());
+    }
+    const auto distance=[&](Vec3 point){return std::hypot(point.x-last.x,point.y-last.y);};
+    std::stable_sort(candidates.begin(),candidates.end(),[&](Vec3 a,Vec3 b){return distance(a)<distance(b);});
+    std::size_t probes=480;
+    for(const auto point:candidates) {
+        const auto floor=room_lane(*sweep,bounds,last,point,scale,&probes);
+        if(!floor||std::abs(floor->z-last.z)>scale*.2)continue;
+        const auto approach=activation_approach(*box,capsule,*floor,scale);
+        if(!approach)continue;
+        std::vector<Vec3> turns(lane.begin(),lane.end());
+        turns.push_back(*floor);
+        return verified_walking_turns(*sweep,bounds,start,turns,axes,scale,ground_check,path_id,
+            approach->arrival_metres,3100,diagnostic,true,12.);
+    }
+    if(!diagnostic.empty())log("NAV "+std::string(diagnostic)+" no clear approach at "+coordinates(last));
+    return {};
+}
+
 std::optional<NativeRoute> gaberada_street(UObject* pawn,UObject* target,Vec3 start,WalkingAxes axes,double scale,
         bool ground_check,std::uint64_t path_id,bool log_query) {
     constexpr ActivationBox town{{2050,-1900,95},{2350,2050,270},0};
@@ -4595,7 +4628,47 @@ std::optional<NativeRoute> mysidia_story_walk(UObject* pawn,UObject* target,Vec3
         return verified_trigger_turns(pawn,target,start,road,turns,axes,scale,ground_check,path_id,
             2600,"Mysidia tower road",true);
     }
+    if(area==L"/Game/Map/Com/00Com/00Com_49/Com_00Com_49_PL.Com_00Com_49_PL"&&exit&&id==0) {
+        // The final step is a right turn after the second rise. The
+        // transition box sits above the lane at the end of the crossing.
+        constexpr ActivationBox lane{{5600,50400,5330},{6500,1330,360},0};
+        constexpr std::array turns{Vec3{1800,50000,5102.15},Vec3{2800,50000,5102.15},
+            Vec3{3800,50000,5102.15},Vec3{4800,50000,5102.15},Vec3{5800,50000,5278.76},
+            Vec3{6800,50000,5302.15},Vec3{7800,50000,5302.15},Vec3{8800,50000,5378.76},
+            Vec3{9800,50000,5502.15},Vec3{10900,50000,5502.15},Vec3{10900,51150,5502.15}};
+        return verified_trigger_turns(pawn,target,start,lane,turns,axes,scale,ground_check,path_id,
+            3200,"Battlefield crossing",true,14.);
+    }
+    if(area==L"/Game/Map/Com/00Com/00Com_47/Com_00Com_47_PL.Com_00Com_47_PL"&&event&&id==6) {
+        constexpr ActivationBox lane{{16900,280,200},{2040,2450,250},0};
+        if(!inside_box(lane,start))return {};
+        const auto box=capture_activation_box(target);
+        const auto sweep=box?capture_capsule_sweep(pawn):std::nullopt;
+        if(!sweep)return {};
+        const WalkingCapsule capsule{sweep->radius,sweep->half_height};
+        const std::array goals{Vec3{17140.,1450.,202.15},box->center,Vec3{17860.,1450.,202.15}};
+        const auto probe=sweep->ground_probe();
+        const auto walk=[&](Vec3 from,Vec3 to)->std::optional<Vec3> {
+            to.z=from.z;
+            if(!inside_box(lane,to))return {};
+            const auto feet=probe.project(to);
+            if(!feet||!inside_box(lane,*feet)||probe.blocked(from,*feet)!=false)return {};
+            return feet;
+        };
+        const auto route=checked_walking_path(start,goals,.58*scale,780,walk,[&](Vec3 feet) {
+            return activation_approach(*box,capsule,feet,scale).has_value();
+        });
+        if(!route)return {};
+        return verified_trigger_turns(pawn,target,start,lane,std::span{*route}.subspan(1),axes,scale,ground_check,
+            path_id,2600,"Battlefield beyond save",false,5.);
+    }
     if(area==L"/Game/Map/Dng/07Mys/07Mys_44/Dng_07Mys_44_PL.Dng_07Mys_44_PL") {
+        if(exit&&id==18) {
+            constexpr ActivationBox lane{{-850,16600,40},{1840,1500,220},0};
+            constexpr std::array turns{Vec3{-580,16500,2.15},Vec3{100,16500,2.15},Vec3{430,16500,2.15}};
+            return verified_trigger_turns(pawn,target,start,lane,turns,axes,scale,ground_check,path_id,
+                1600,"Psyche Battlefield gate",true);
+        }
         if(exit&&id==0) {
             constexpr ActivationBox lane{{-1810,15130,40},{920,2140,220},0};
             constexpr std::array turns{Vec3{-1890.,14758.,2.15},Vec3{-1890.,13290.,2.15}};
@@ -4624,6 +4697,26 @@ std::optional<NativeRoute> mysidia_story_walk(UObject* pawn,UObject* target,Vec3
         return verified_interaction_turns(pawn,target,start,courtyard,turns,axes,scale,ground_check,path_id,
             "Fina's psyche courtyard",true);
     }
+    if(area==L"/Game/Map/Dng/07Mys/07Mys_45/Dng_07Mys_45_PL.Dng_07Mys_45_PL"&&start.y>73500.) {
+        constexpr ActivationBox camp{{-2450,77250,150},{1920,2390,180},0};
+        if(exit&&(id==14||id==16)) {
+            const std::array turns{Vec3{-2500,77350,102.15},Vec3{id==14?-3900.:-900.,77350,102.15}};
+            return verified_trigger_turns(pawn,target,start,camp,turns,axes,scale,ground_check,path_id,
+                1800,"Psyche camp",true,15.);
+        }
+        if(is(target,L"/Script/mucha.CPP_MapUnit_NPC")&&inside_box(camp,start)) {
+            // The two southern contacts are behind a row of other people.
+            // Leave room for the person immediately beside the player.
+            const bool west=std::hypot(goal.x+2380.,goal.y-75460.)<10.;
+            const bool east=std::hypot(goal.x+1230.,goal.y-75520.)<10.;
+            if(west||east) {
+                const std::array turns{Vec3{-2680,76140,102.15},Vec3{-2744,75825,102.15},
+                    Vec3{-2450,75700,102.15},Vec3{-1980,75600,102.15},Vec3{-1500,75520,102.15}};
+                return verified_talk_walk(pawn,target,start,camp,
+                    std::span{turns}.first(west?3:5),axes,scale,ground_check,path_id,"Veritas camp contact");
+            }
+        }
+    }
     if(area==L"/Game/Map/Dng/07Mys/07Mys_46/Dng_07Mys_46_PL.Dng_07Mys_46_PL"&&start.z>50.) {
         // The map icon is the disclosed objective while the parallel memory
         // trigger is inactive. Its approach starts along the entry corridor.
@@ -4639,6 +4732,11 @@ std::optional<NativeRoute> mysidia_story_walk(UObject* pawn,UObject* target,Vec3
             constexpr std::array turns{Vec3{1000,39700,102.15},Vec3{100,39700,102.15},Vec3{-787,39702,102.15}};
             return verified_trigger_turns(pawn,target,start,lane,turns,axes,scale,ground_check,path_id,
                 1900,"Psyche memory",true,14.);
+        }
+        if(exit&&id==12) {
+            constexpr std::array turns{Vec3{1000,39700,102.15},Vec3{1000,38400,102.15},Vec3{1000,37100,102.15}};
+            return verified_trigger_turns(pawn,target,start,lane,turns,axes,scale,ground_check,path_id,
+                1900,"Psyche return junction",true,14.);
         }
         if(exit&&(id==13||id==15)) {
             // The short west lane ends at a wall. Both directions must use
@@ -5680,13 +5778,20 @@ std::optional<NativeRoute> nameless_door_approach(const CapsuleSweep& sweep,UObj
 
 std::optional<NativeRoute> nameless_guardian_approach(UObject* pawn,UObject* target,Vec3 start,
         WalkingAxes axes,double scale,bool ground_check,std::uint64_t path_id) {
-    if(!inside_box(nameless_guardian_hall,start))return {};
     constexpr std::wstring_view level=L"/Game/Map/Dng/07Mys/07Mys_41/EV/"
         L"Dng_07Mys_41_01_EV.Dng_07Mys_41_01_EV:PersistentLevel.";
     const auto name=path(target);
     if(!name.starts_with(level))return {};
     const auto suffix=std::wstring_view(name).substr(level.size());
     const auto id=read<int>(target,L"m_UniqueId");
+    if(id==3&&suffix==L"BP_MapUnit_NPC_C_4") {
+        constexpr ActivationBox chamber{{-1400,-33700,110},{4040,940,260},0};
+        constexpr std::array aisle{Vec3{-3800,-33695,2.15},Vec3{-2700,-33695,2.15},
+            Vec3{-1600,-33695,2.15},Vec3{-500,-33695,2.15},Vec3{500,-33695,2.15},
+            Vec3{950,-33695,66.37},Vec3{1300,-33695,153.87},Vec3{1580,-33695,202.15}};
+        return verified_talk_walk(pawn,target,start,chamber,aisle,axes,scale,ground_check,path_id,"Nameless Ruins owner");
+    }
+    if(!inside_box(nameless_guardian_hall,start))return {};
     const bool near_guardian=id==1&&suffix==L"BP_MapUnit_NPC_C_0";
     if(!near_guardian&&(id!=0||suffix!=L"BP_MapUnit_NPC_C_1"))return {};
     const auto box=capture_interaction_box(target,pawn);
@@ -6049,12 +6154,19 @@ std::optional<NativeRoute> nameless_passage_walk(UObject* pawn,UObject* target,V
         }
         return {};
     }
-    if(id!=3||suffix!=L"BP_MapTransitionTrigger_C_12")return {};
-    constexpr ActivationBox ramp{{2490.,-25000.,300.},{1830.,860.,485.},0};
+    const bool save=id==4&&suffix==L"BP_MapGimmick_SavePoint_C_3";
+    if(!save&&(id!=3||suffix!=L"BP_MapTransitionTrigger_C_12"))return {};
+    constexpr ActivationBox ramp{{2490.,-24600.,300.},{1830.,1700.,485.},0};
     if(!inside_box(ramp,start))return {};
     constexpr std::array turns{Vec3{1734.,-25500.,162.15},Vec3{1956.,-25204.,162.15},
         Vec3{1956.,-24480.,422.15},Vec3{3404.,-24480.,682.15},
         Vec3{3409.,-25410.,682.15},Vec3{4075.,-25410.,682.15}};
+    if(save) {
+        auto path=turns;
+        path.back()={3495.,-25820.,682.15};
+        return verified_interaction_turns(pawn,target,start,ramp,path,axes,scale,ground_check,path_id,
+            "Nameless Ruins save point",true,14.,2600);
+    }
     // Start on the current run after rounding a switchback. The longer
     // uphill leg still needs a full sweep from the pawn's current feet.
     std::size_t first=0;
@@ -6634,7 +6746,30 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
             return link.platform_id<0&&(is_landing(link.first_walkway)||is_landing(link.second_walkway));
         }))return fail("A walking route across the library ramp could not be verified.");
     }
-    if((transition||person)&&actor_world(target)==world&&nameless_ruins_world(world)) {
+    if(person&&actor_world(target)==world&&
+       path(world)==L"/Game/Map/Town/00Com/00Com_01/Town_00Com_01_PL.Town_00Com_01_PL") {
+        // Both outside stairs meet the central landing. The shop counter
+        // is one more flight down, on the inside of the lower railing.
+        const bool weapon=std::hypot(destination.x-850.,destination.y-667.)<8.;
+        const bool item=std::hypot(destination.x-976.,destination.y+696.)<8.;
+        if(weapon||item) {
+            const double side=start->y<0.?-1.:1.;
+            constexpr ActivationBox deck{{1420,0,280},{1710,1130,350},0};
+            std::array turns{Vec3{1070,side*880,538.59},Vec3{1340,side*880,538.59},
+                Vec3{1910,side*880,272.71},Vec3{1910,side*445,272.71},Vec3{1685,side*445,272.71},
+                Vec3{1243,side*445,16.},Vec3{980,side*445,16.},weapon?Vec3{980,445,16.}:Vec3{976,-445,16.}};
+            if(start->x>2050.&&std::abs(start->y)<420.) {
+                // The raised platform has a narrow gap on either side of
+                // the middle railing. Hold the line through the opening.
+                turns[0]={2450,side*127,307.93};
+                turns[1]={2260,side*127,272.71};
+                turns[2]={1910,side*127,272.71};
+            }
+            if(auto route=verified_talk_walk(p,target,*start,deck,turns,*axes,*scale,ground_check,path_id,
+                    log_query?"Enterprise shop":""))return route;
+        }
+    }
+    if((transition||person||save_point)&&actor_world(target)==world&&nameless_ruins_world(world)) {
         auto route=person?nameless_guardian_approach(p,target,*start,*axes,*scale,ground_check,path_id):
             nameless_passage_walk(p,target,*start,*axes,*scale,ground_check,path_id);
         if(route)return route;
@@ -7007,7 +7142,7 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
         if(inside_box(road,*start)) {
             const auto turns=chapter_six_roads::sword_road(*start);
             if(auto route=verified_interaction_turns(p,target,*start,road,turns,*axes,*scale,ground_check,path_id,
-                    log_query?"Gronoa precipice":"",false,18.,4200))return route;
+                    log_query?"Gronoa precipice":"",false,12.,4200))return route;
         }
     }
     if(!town_collision&&!alternate)

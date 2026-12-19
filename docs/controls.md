@@ -97,6 +97,10 @@ The categories are All, People, Objects, Exits/doors/ladders, Save points, Story
 
 You can keep the minimap hidden. When the Journal identifies a specific person or object and the game marks it for the current step, **Side Quests** can still guide you to it. **People** uses a character's name or role when the mod can identify them. For example, look for Fishermen in Olderion and Verun at the Dwarven Forge.
 
+For **Iron Splitter**, keep the quest tracked and follow **Side Quests** down to the broken sword in Gronoa. On the return trip through the Nameless Ruins, choose **Save points** to reach the save point by the ramp. Switch back to **Side Quests** to continue to the sword’s owner.
+
+While walking aboard the Chapter 6 airship, select **Weapon shop** in **Map Markers** or **Weapon shop attendant** in **People** to follow the stairs to the counter.
+
 During **Mog Tag**, open **People**, or track Mog Tag in the Journal and open **Side Quests**. Use Page Up or Page Down to choose a moogle. Each keeps its number as it moves. If it flies beyond the walkway, F8 describes a path near it. Use the game's interaction button when the prompt appears. Caught moogles leave the list. The game's timer keeps running.
 
 In the **Forbidden Text Wing** of the Arcane Library, select **Save points**. From the upper ledge, follow the directions to the ladder and climb down. Ask for directions again at the bottom to reach the save point. Use the game's teleport option to return to the entrance.
@@ -110,6 +114,8 @@ Use Exits to travel between rooms, areas, and towns. Choose a named entrance or 
 On Mt. Thunderclap, Story follows the far-side passage from the main trail. On the upper trails, it points to the rope or the climbable end of the ladder as the game enables it. In Oblivion Palace, browse People to find the palace resident. Use Exits for open reward passages and Objects for reachable chests in the chamber you enter.
 
 Use **Destinations** to pick a town or area once. Select it with Page Up/Down or RB and D-pad Up/Down. Start the beacon with Delete or RB and the left-stick click. Start automatic walking with Shift+Delete or RB and the right-stick click. The selected mode continues after you enter the expected room or area. Automatic walking also resumes after a battle when field controls return. Press the game's Interact button when a door or gate asks for it. RB+B stops the trip.
+
+In **Fina’s Psyche**, use **Story** to choose a marked Veritas, then follow the objectives to Umbra’s tent and back to the gate. If the Journal says **Multiple Regions** for the Battlefield, press F8 in Story for the next local passage. After the crossing, follow Story to the save point and onward.
 
 Story reads the current main objective and the game's available quest destinations. In the opening Battlefield, active continuations appear as Story events. Select the exit to the next Battlefield section when that is the active step. Control-relative direction and straight-line distance distinguish the available points before you request a route.
 

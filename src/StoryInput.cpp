@@ -2233,8 +2233,9 @@ bool capture_mysidia_story(StorySnapshot& story,UObject* pawn,UObject* world,int
     const bool library=map==2130&&((phase==5080&&chapter_goal(points,2130))||visit||grave);
     const bool tower=(map==3190||map==2130)&&((phase==5180&&chapter_goal(points,3200))||climb);
     const bool summit=map==3200&&((phase==5190&&chapter_goal(points,3200))||climb);
-    const bool memories=((phase>=5120&&phase<=5170)||(phase>=5205&&phase<=5230))&&map>=3210&&map<=3212;
-    if(!library&&!tower&&!summit&&!memories)return false;
+    const bool memories=((phase>=5120&&phase<=5170)||(phase>=5205&&phase<=5270))&&map>=3210&&map<=3212;
+    const bool battlefield=(map==10042||map==10044)&&phase==5270&&journal_object_goal(points,10040,{6,0});
+    if(!library&&!tower&&!summit&&!memories&&!battlefield)return false;
 
     const auto position=tracked_actor_position(pawn);
     if(!position)return false;
@@ -2292,6 +2293,29 @@ bool capture_mysidia_story(StorySnapshot& story,UObject* pawn,UObject* world,int
     if(tower&&map==3190&&position->z>11000.&&position->z<11600.&&
        story_return_save_point(story,pawn,world,11,6,"library-save-return"))return true;
 
+    if(map==3211&&phase==5240&&position->y>73500.&&position->y<81000.&&chapter_goal(points,map)) {
+        auto contacts=area_destinations(pawn,world,map,1005,points,{},{});
+        if(!contacts.empty()) {
+            story_step(story,"psyche-veritas","Speak to the marked Veritas in the camp.");
+            story.destinations=std::move(contacts);
+            return true;
+        }
+    }
+    if(const auto* leg=battlefield_passage(map,phase,*position,points))return gate(*leg);
+    if(battlefield&&map==10042) {
+        auto* actor=registered_gimmick(registry,world,6,L"/Script/mucha.CPP_MapGimmick_EventTrigger");
+        if(const auto approach=active_story_trigger(pawn,actor,"C05_537_Trigger")) {
+            // The final walkway is separated from the approach mesh. Guide
+            // to the visible save point first, then switch on the last rise.
+            if(position->x<15300.||(position->x<16400.&&position->y<-100.)) {
+                auto* save=registered_gimmick(registry,world,8,L"/Script/mucha.CPP_MapGimmick_SavePoint");
+                if(checked_interaction(save,"battlefield-save","Save point","Follow the path to the save point."))return true;
+            }
+            story_step(story,"battlefield-memory","Continue along the trail beyond the save point.");
+            story_step_actor(story,actor,*approach,"battlefield-memory","Path through the Battlefield",true);
+            return true;
+        }
+    }
     if(map==3211&&chapter_goal(points,phase==5140||phase==5150?3211:3210))
         if(const auto* tent=memory_tent_exit(phase,*position);tent&&gate(*tent))return true;
 
@@ -3805,7 +3829,8 @@ std::optional<NativeMapMarker> quest_passage(UObject* pawn,UObject* world,int ma
     const bool factory=quest.id==24&&map==2130&&journal_object_goal(goals,2130,{1,25});
     const bool shrine=quest.id==24&&map==2130&&journal_object_goal(goals,3213,{1,0});
     const bool powder=quest.id==24&&map==2130&&journal_object_goal(goals,2130,{2,12});
-    if(!siren&&!shera&&!amelia&&!posters&&!factory&&!shrine&&!powder)return {};
+    const bool sword=quest.id==38&&map==3180&&journal_object_goal(goals,3180,{1,3});
+    if(!siren&&!shera&&!amelia&&!posters&&!factory&&!shrine&&!powder&&!sword)return {};
     const auto manager=world_scoped(L"CPP_MapManager",world);
     if(manager.ambiguous)return {};
     const auto area=getter<int>(manager.object,L"GetMapAreaId");
@@ -3821,6 +3846,14 @@ std::optional<NativeMapMarker> quest_passage(UObject* pawn,UObject* world,int ma
         if(!route)return {};
         return marker(route->actor,route->position,label);
     };
+    if(sword) {
+        // The journal's route icons float above the doors. Use each open
+        // transition until the actual quest contact is in the current room.
+        if(*area==0)return gate(8,3180,3192,"Passage deeper into the ruins");
+        if(*area==1)return gate(9,3180,6000,"Passage past the guardians");
+        if(*area==2)return gate(3,3180,5000,"Passage to the inner chamber");
+        return {};
+    }
     if(siren) {
         if(*area==6||*area<0||*area>7)return {};
         if(*area==0&&origin.x<-5300.) {
