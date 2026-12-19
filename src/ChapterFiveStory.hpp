@@ -29,6 +29,12 @@ inline constexpr Passage passages[]{
         "Return to Mysidia to reach the tower."},
     {2130,5180,3200,2,1000,2131,"mysidia-tower-road","Mysidia city gate",
         "Leave Mysidia to reach the Tower of Mysidia."},
+    {3210,5210,3210,11,3212,4000,"psyche-second-passage","Passage deeper into Fina's psyche",
+        "Follow the passage to look for Fina."},
+    {3212,5220,3212,13,5195,7001,"psyche-west-passage","Passage deeper into Fina's psyche",
+        "Continue along the path."},
+    {3212,5230,3212,15,3211,4002,"psyche-east-passage","Passage deeper into Fina's psyche",
+        "Continue along the path."},
 };
 
 struct MemoryEvent {
@@ -47,6 +53,10 @@ inline constexpr MemoryEvent memory_events[]{
         "Continue along the path."},
     {3200,5190,3200,2,"C05_528_01","Top of the Tower of Mysidia",
         "Reach the top of the tower."},
+    {3210,5205,3210,14,"C05_530_02","Path through Fina's psyche",
+        "Continue along the path."},
+    {3212,5210,3212,19,"C05_531_01","Path through Fina's psyche",
+        "Continue along the path."},
 };
 
 inline constexpr MemoryEvent memory_interactions[]{

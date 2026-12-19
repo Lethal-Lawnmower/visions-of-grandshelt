@@ -97,6 +97,10 @@ The categories are All, People, Objects, Exits/doors/ladders, Save points, Story
 
 You can keep the minimap hidden. When the Journal identifies a specific person or object and the game marks it for the current step, **Side Quests** can still guide you to it. **People** uses a character's name or role when the mod can identify them. For example, look for Fishermen in Olderion and Verun at the Dwarven Forge.
 
+During **Mog Tag**, open **People**, or track Mog Tag in the Journal and open **Side Quests**. Use Page Up or Page Down to choose a moogle. Each keeps its number as it moves. If it flies beyond the walkway, F8 describes a path near it. Use the game's interaction button when the prompt appears. Caught moogles leave the list. The game's timer keeps running.
+
+In the **Forbidden Text Wing** of the Arcane Library, select **Save points**. From the upper ledge, follow the directions to the ladder and climb down. Ask for directions again at the bottom to reach the save point. Use the game's teleport option to return to the entrance.
+
 Guidance can take a detour if the direct approach to an exit is blocked. For a hunt marked as an area, it can lead to a walkable spot inside the area. If the route is blocked or the game gives no precise destination, you can still review the objective. After taking a different exit, request guidance again from your new location. To track a different quest, select it in the Journal.
 
 The navigator lists targets with an interaction available first, including ground pickups. You can browse while other routes are checked quietly. Treasure chests appear when the game offers an interaction or the mod verifies a walking route to the interaction point.

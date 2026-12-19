@@ -54,12 +54,29 @@ void mysidia_story_requires_the_current_phase_and_goal() {
     goal.role=1;
     require(!chapter_step_matches(memory_events[3],3200,5190,{&goal,1}),
         "a waypoint without the active goal does not authorize the summit");
+    goal.role=0;
+    goal.map_id=3210;
+    require(chapter_step_matches(memory_events[4],3210,5205,{&goal,1})&&
+            !chapter_step_matches(memory_events[4],3210,5165,{&goal,1})&&
+            chapter_step_matches(passages[7],3210,5210,{&goal,1})&&
+            passages[7].destination==3212&&passages[7].entry==4000,
+        "the open gate follows the second visit event only on the matching side");
+    goal.map_id=3212;
+    require(chapter_step_matches(memory_events[5],3212,5210,{&goal,1})&&
+            chapter_step_matches(passages[8],3212,5220,{&goal,1})&&
+            !chapter_step_matches(passages[8],3212,5230,{&goal,1})&&
+            chapter_step_matches(passages[9],3212,5230,{&goal,1}),
+        "the second visit junction, encounter and eastern passage follow successive objectives");
     require(inside_tower_entrance({-1200.,0.,146.768})&&!inside_tower_entrance(tower_entrance_landing)&&
             !inside_tower_entrance({-1200.,0.,4586.367}),
         "the tower doorway is used only until the player reaches the bottom of the ramp");
 }
 void library_story_routes_from_the_current_floor_to_an_unfinished_tome() {
     using namespace chapter_five::library;
+    require(ledge_above_save({31770,47666,12202})&&!ledge_above_save({31523,46786,11302})&&
+            other_save_floor(6,11302)&&other_save_floor(11,502)&&!other_save_floor(11,11302)&&
+            !other_save_floor(6,502)&&!other_save_floor(8,12202),
+        "separate the library entrance and wing, with a ladder from the upper ledge");
     const std::array all_tomes{5,8,9,10,31};
     const std::array east_tome{8};
     const std::array north_tome{31};
@@ -1251,6 +1268,19 @@ void siren_story_follows_the_door_ascent_and_return() {
 }
 int main() {
     using namespace quest_approach;
+    require(active_moogle(500,"SubEv_C05_MogChase_05_NPC01")&&active_moogle(501,"SubEv_C05_MogChase_05_NPC02")&&
+            active_moogle(502,"SubEv_C05_MogChase_05_NPC03"),"all three live chase prompts");
+    require(!active_moogle(501,"")&&!active_moogle(502,"SubEv_C05_MogChase_05_NPC01")&&
+            !active_moogle(503,"SubEv_C05_MogChase_05_NPC03")&&!active_moogle(31,"")&&
+            !active_moogle(500,"SubEv_C05_MogChase_09_library"),"exclude caught, mismatched and out-of-play moogles");
+    const auto bridge=mog_bridge(500,{15554.,4513.,120.});
+    const auto ramp=mog_bridge(500,{16100.,4200.,206.});
+    require(bridge&&bridge->x==15554.&&bridge->y==4200.&&bridge->z==42.15&&
+            ramp&&std::abs(ramp->z-106.18)<1.&&!mog_bridge(501,{15554.,4513.,120.})&&
+            !mog_bridge(500,{16100.,-4200.,206.}),"live bridge and slope are limited to the first chase circuit");
+    require(mog_bridge(500,{15445.,3569.,115.})&&mog_bridge(500,{15680.,3525.,229.})&&
+            mog_bridge(500,{15909.,4722.,145.},-160.)&&!mog_bridge(500,{15680.,3350.,229.}),
+        "both outer arcs of the live moogle circuit stay in range of the bridge");
     require(waterfall(0,false)==12&&waterfall(3,false)==1&&waterfall(6,false)==local,"Amelia's passage chain");
     require(waterfall(1,false)==climb&&waterfall(2,false)==climb,"Amelia's ladder");
     require(waterfall(6,true)==14&&waterfall(3,true)==descend&&waterfall(1,true)==13&&waterfall(0,true)==11,"return from Amelia");

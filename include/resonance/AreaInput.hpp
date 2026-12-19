@@ -24,6 +24,8 @@ struct AreaTarget { TargetSnapshot snapshot; resonance::unreal::UObject* actor{}
 // inactive or removed entities are never counted here.
 struct AreaCaptureReport { std::string unavailable_reason; std::array<std::size_t,6> unreadable{}; std::array<std::string,6> first_issue; };
 // Active NPCs, supported gimmicks and normal exits in the pawn's world, nearest first.
+std::optional<AreaTarget> capture_library_descent(unreal::UObject* pawn,unreal::UObject* save,Vec3 origin);
+std::optional<AreaTarget> capture_mog_tag(unreal::UObject* pawn,unreal::UObject* actor,Vec3 origin);
 std::vector<AreaTarget> capture_area_targets(resonance::unreal::UObject* pawn);
 struct FieldLocation {int map,area;};
 std::optional<FieldLocation> capture_field_location(resonance::unreal::UObject* pawn);

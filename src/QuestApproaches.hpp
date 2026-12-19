@@ -1,8 +1,35 @@
 #pragma once
 #include "resonance/Core.hpp"
+#include <algorithm>
 #include <cmath>
+#include <optional>
+#include <string_view>
 
 namespace resonance::quest_approach {
+// Each live event disappears separately. IDs 503 and higher in the same
+// scene are different stages and must not be exposed as chase targets.
+constexpr std::string_view mog_tag_event(int id) {
+    switch(id) {
+    case 500:return "SubEv_C05_MogChase_05_NPC01";
+    case 501:return "SubEv_C05_MogChase_05_NPC02";
+    case 502:return "SubEv_C05_MogChase_05_NPC03";
+    default:return {};
+    }
+}
+constexpr bool active_moogle(int id,std::string_view event) {
+    return !event.empty()&&event==mog_tag_event(id);
+}
+
+// Moogle 1 flies outside both rails, up to seven metres from the centre.
+// Sample the bridge opposite its current position, including the ramp.
+// The caller still checks each proposed route and live floor.
+inline std::optional<Vec3> mog_bridge(int id,Vec3 center,double offset=0.) {
+    if(id!=500||!(center.x>=14000.&&center.x<=17150.&&std::abs(center.y-4200.)<=710.))return {};
+    const double x=std::clamp(center.x+offset,14500.,16700.);
+    const double rise=130.*std::clamp((x-15915.)/375.,0.,1.);
+    return Vec3{x,4200.,42.15+rise};
+}
+
 // Positive values are native transition IDs. Only the two objectives on
 // either side of Amelia's conversation use this route.
 constexpr int local=-1,climb=-2,descend=-3;

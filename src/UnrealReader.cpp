@@ -5,6 +5,7 @@
 #include "resonance/StoryInput.hpp"
 #include "resonance/AreaInput.hpp"
 #include "TravelCatalog.hpp"
+#include "QuestApproaches.hpp"
 #include "resonance/ActivationGoal.hpp"
 #include "CrystalTowerSpiral.hpp"
 #include "resonance/NarrationInput.hpp"
@@ -3425,6 +3426,7 @@ struct NativeRoute {
     std::size_t bypass_rejoin{};
     std::optional<ActivationBox> capsule_room;
     bool door_approach{};
+    bool chase_approach{};
 };
 std::array<Vec3,12> interaction_side_approaches(const ActivationBox& box,WalkingCapsule capsule,double z,double gap,double spread=.32) {
     const auto angle=box.yaw_degrees*3.14159265358979323846/180.;
@@ -4600,6 +4602,14 @@ std::optional<NativeRoute> mysidia_story_walk(UObject* pawn,UObject* target,Vec3
             return verified_trigger_turns(pawn,target,start,lane,turns,axes,scale,ground_check,path_id,
                 1600,"Fina's psyche entrance passage",true);
         }
+        // After the tower, the gate opens onto a continuation outside the first visit's mesh.
+        if((event&&id==14)||(exit&&id==11)) {
+            constexpr ActivationBox lane{{-1350,18100,40},{1390,2450,220},0};
+            constexpr std::array approach{Vec3{-1100,16500,2.15},Vec3{-1100,18864,2.15}};
+            constexpr std::array passage{Vec3{-1100,18864,2.15},Vec3{-1540,19140,2.15},Vec3{-1540,20052,-41.10}};
+            return verified_trigger_turns(pawn,target,start,lane,event?std::span<const Vec3>(approach):
+                std::span<const Vec3>(passage),axes,scale,ground_check,path_id,2000,"Psyche open gate",true);
+        }
         if(!is(target,L"/Script/mucha.CPP_MapGimmick_InteractEventTrigger"))return {};
         constexpr ActivationBox courtyard{{-1140.,16500.,60.},{1400.,2900.,200.},0.};
         constexpr std::array gate{Vec3{-1640.,15820.,2.15},Vec3{-710.,15820.,2.15},
@@ -4613,6 +4623,46 @@ std::optional<NativeRoute> mysidia_story_walk(UObject* pawn,UObject* target,Vec3
         else return {};
         return verified_interaction_turns(pawn,target,start,courtyard,turns,axes,scale,ground_check,path_id,
             "Fina's psyche courtyard",true);
+    }
+    if(area==L"/Game/Map/Dng/07Mys/07Mys_46/Dng_07Mys_46_PL.Dng_07Mys_46_PL"&&start.z>50.) {
+        // The map icon is the disclosed objective while the parallel memory
+        // trigger is inactive. Its approach starts along the entry corridor.
+        constexpr ActivationBox lane{{-2280,41150,125},{5460,4070,240},0};
+        if(path(target)==L"/Game/Map/Dng/07Mys/07Mys_46/EV/Dng_07Mys_46_EV.Dng_07Mys_46_EV:"
+                L"PersistentLevel.BP_MapIconPoint_C_2"&&std::hypot(goal.x+1167.,goal.y-39704.)<20.) {
+            const std::array turns{Vec3{1000,39700,102.15},Vec3{100,39700,102.15},Vec3{goal.x,goal.y,102.15}};
+            if(const auto sweep=capture_capsule_sweep(pawn))
+                return verified_walking_turns(*sweep,lane,start,turns,axes,scale,ground_check,path_id,.38,
+                    1900,"Psyche junction",true,14.);
+        }
+        if(event&&id==19) {
+            constexpr std::array turns{Vec3{1000,39700,102.15},Vec3{100,39700,102.15},Vec3{-787,39702,102.15}};
+            return verified_trigger_turns(pawn,target,start,lane,turns,axes,scale,ground_check,path_id,
+                1900,"Psyche memory",true,14.);
+        }
+        if(exit&&(id==13||id==15)) {
+            // The short west lane ends at a wall. Both directions must use
+            // the walkways around the outside of the courtyard.
+            constexpr std::array around{
+                Vec3{-1280,39700,102.15},Vec3{-1280,40900,102.15},Vec3{-1280,42100,102.15},
+                Vec3{-1280,43300,102.15},Vec3{-1280,44700,102.15},Vec3{-2710,44700,102.15},
+                Vec3{-4140,44700,102.15},Vec3{-5600,44700,102.15},Vec3{-5600,43400,102.15},
+                Vec3{-5600,42100,102.15}};
+            std::array<Vec3,around.size()+3> turns;
+            if(id==13) {
+                turns[0]={-3830,39700,102.15};
+                turns[1]={-2550,39700,102.15};
+                std::copy(around.begin(),around.end(),turns.begin()+2);
+                turns.back()={-7000,42100,102.15};
+            } else {
+                std::reverse_copy(around.begin(),around.end(),turns.begin());
+                turns[around.size()]={100,39700,102.15};
+                turns[around.size()+1]={1400,39700,102.15};
+                turns.back()={2760,39700,102.15};
+            }
+            return verified_trigger_turns(pawn,target,start,lane,turns,axes,scale,ground_check,path_id,
+                4100,"Psyche north road",true,16.);
+        }
     }
     if(area==L"/Game/Map/Dng/07Mys/07Mys_46/Dng_07Mys_46_PL.Dng_07Mys_46_PL"&&((event&&id==2)||(exit&&id==0))) {
         // The south section's collision wraps around a wall outside the baked mesh.
@@ -6193,11 +6243,54 @@ std::optional<NativeRoute> burning_castle_open_chamber_route(UObject* pawn,UObje
         arrival->arrival_metres);
 }
 
+std::optional<NativeRoute> grandshelt_visit(UObject* pawn,UObject* target,Vec3 start,
+        WalkingAxes axes,double scale,bool ground_check,std::uint64_t path_id,bool log_query) {
+    if(actor_world(target)!=actor_world(pawn))return {};
+    const auto name=path(target);
+    constexpr ActivationBox hall{{-13200,-1450,825},{2320,2300,535},0};
+    if(name==L"/Game/Map/Town/01Gra/01Gra_21/EV/Town_01Gra_21_01_EV.Town_01Gra_21_01_EV:"
+            L"PersistentLevel.BP_MapGimmick_FieldItem_C_1"&&field_gimmick_event(target)=="ChrEv_0060_004_01") {
+        // The upper hall is a different mesh. Join it by the two stair
+        // flights and stop at the automatic garrison door while it is closed.
+        constexpr std::array stairs{Vec3{-14420,336,402.15},Vec3{-13901,336,432.72},
+            Vec3{-13142,336,792.13},Vec3{-12610,336,792.13},Vec3{-12610,-484,814.42},
+            Vec3{-12610,-947,1079.95},Vec3{-12610,-1276,1182.44},Vec3{-12800,-2100,1182.15},
+            Vec3{-12800,-3200,1182.15},Vec3{-12478,-3200,1182.15}};
+        if(start.x<-12525.||std::abs(start.y+3200.)>250.) {
+            auto* swing=UObjectGlobals::StaticFindObject(
+                L"/Game/Map/Town/01Gra/01Gra_21/GD/Town_01Gra_21_01_GD.Town_01Gra_21_01_GD:"
+                L"PersistentLevel.BP_MapGimmick_TriggerDoor_C_5");
+            const auto trigger=capture_swing_door_trigger(pawn,swing);
+            const auto sweep=trigger?capture_capsule_sweep(pawn):std::nullopt;
+            if(sweep)if(const auto approach=activation_approach(*trigger,{sweep->radius,sweep->half_height},stairs.back(),scale)) {
+                auto route=verified_walking_turns(*sweep,hall,start,stairs,axes,scale,ground_check,path_id,
+                    approach->arrival_metres,2800,log_query?"Garrison stairs":"",true,12.);
+                if(route)route->door_approach=true;
+                return route;
+            }
+        }
+        constexpr std::array inside{Vec3{-12220,-3200,1182.15},Vec3{-11562,-3212,1182.15}};
+        return verified_interaction_turns(pawn,target,start,hall,inside,axes,scale,ground_check,path_id,
+            log_query?"Garrison room":"",true);
+    }
+    const bool door=is(target,L"/Script/mucha.CPP_MapGimmick_Object_DoorBase")&&read<int>(target,L"m_UniqueId")==19;
+    const bool passage=is(target,L"/Script/mucha.CPP_MapTransitionTrigger")&&read<int>(target,L"m_UniqueId")==1;
+    if(!door&&!passage)return {};
+    const std::array steps{Vec3{-12800,-3200,1182.15},Vec3{-12800,-2100,1182.15},Vec3{-12610,-1276,1182.44},
+        Vec3{-12393,-1276,1182.44},Vec3{-12188,-1180,1182.15},Vec3{-12188,-690,1182.15},
+        Vec3{-12043,-690,1182.15},Vec3{-12043,22,1182.15},Vec3{door?-11648.:-11554.,22,1182.15}};
+    if(door)return verified_interaction_turns(pawn,target,start,hall,steps,axes,scale,ground_check,path_id,
+        log_query?"Throne room approach":"",true,14.,2400);
+    return verified_trigger_turns(pawn,target,start,hall,steps,axes,scale,ground_check,path_id,
+        2400,log_query?"Throne room threshold":"",true,14.);
+}
 std::optional<NativeRoute> colosseum_lobby_route(UObject* pawn,UObject* target,Vec3 start,
         WalkingAxes axes,double scale,bool ground_check,std::uint64_t path_id,bool log_query) {
-    if(read<int>(target,L"m_UniqueId")!=1||
-       path(target)!=L"/Game/Map/Town/01Gra/01Gra_05/GD/Town_01Gra_05_01_GD.Town_01Gra_05_01_GD:"
-           L"PersistentLevel.BP_MapTransitionTrigger_C_1"||!story_actor_available(pawn,target,true))return {};
+    const bool respite=path(target)==L"/Game/Map/Town/01Gra/01Gra_05/EV/Town_01Gra_05_01_EV.Town_01Gra_05_01_EV:"
+        L"PersistentLevel.BP_MapGimmick_FieldItem_C_1"&&field_gimmick_event(target)=="ChrEv_0060_002_02";
+    if(read<int>(target,L"m_UniqueId")!=1||(!respite&&
+       (path(target)!=L"/Game/Map/Town/01Gra/01Gra_05/GD/Town_01Gra_05_01_GD.Town_01Gra_05_01_GD:"
+           L"PersistentLevel.BP_MapTransitionTrigger_C_1"||!story_actor_available(pawn,target,true))))return {};
     // Native walking polygons end before the courtyard. Follow the lower
     // plaza around the retaining wall, up both flights, and into the doorway.
     constexpr ActivationBox grounds{{26700.,-6800.,274.},{2475.,3650.,335.},0.};
@@ -6207,6 +6300,20 @@ std::optional<NativeRoute> colosseum_lobby_route(UObject* pawn,UObject* target,V
         Vec3{24845.,-6750.,197.75},Vec3{24845.,-7208.,202.12},Vec3{25252.,-7208.,325.05},
         Vec3{25892.,-7208.,402.15},Vec3{26421.,-7208.,502.15},Vec3{28898.,-7208.,502.15}
     };
+    if(respite) {
+        // Keep to the lobby aisle until abreast of the quest object. A
+        // wandering character can block the diagonal across the plaza.
+        std::array<Vec3,turns.size()+1> approach{};
+        std::copy_n(turns.begin(),turns.size()-1,approach.begin());
+        approach[turns.size()-1]={28178.,-7208.,502.15};
+        approach.back()={28178.,-6825.,502.15};
+        if(auto route=verified_interaction_turns(pawn,target,start,grounds,approach,axes,scale,ground_check,path_id,
+            log_query?"Colosseum aisle":"",true,12.,2600))return route;
+        auto diagonal=turns;
+        diagonal.back()=approach.back();
+        return verified_interaction_turns(pawn,target,start,grounds,diagonal,axes,scale,ground_check,path_id,
+            log_query?"Colosseum quest stop":"",true,12.,2600);
+    }
     return verified_trigger_turns(pawn,target,start,grounds,turns,axes,scale,ground_check,path_id,
         1600,log_query?"Colosseum lobby approach":"",true);
 }
@@ -6540,7 +6647,9 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
         if(auto route=felicitas_exit_approach(p,target,*start,*axes,*scale,ground_check,path_id))return route;
     if(mobliz_service_lift_world(world))
         if(auto route=mobliz_service_lift_walk(p,target,*start,*axes,*scale,ground_check,path_id))return route;
-    if(transition&&path(world)==L"/Game/Map/Town/01Gra/01Gra_05/Town_01Gra_05_PL.Town_01Gra_05_PL")
+    if(quest_marker&&path(world)==L"/Game/Map/Town/01Gra/01Gra_21/Town_01Gra_21_PL.Town_01Gra_21_PL")
+        if(auto route=grandshelt_visit(p,target,*start,*axes,*scale,ground_check,path_id,log_query))return route;
+    if((transition||quest_marker)&&path(world)==L"/Game/Map/Town/01Gra/01Gra_05/Town_01Gra_05_PL.Town_01Gra_05_PL")
         if(auto route=colosseum_lobby_route(p,target,*start,*axes,*scale,ground_check,path_id,log_query))return route;
     if(burning_castle_world(world)) {
         if(transition)
@@ -7418,10 +7527,65 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
     const bool elder_door=gaberada_elder_door_open(target)==false;
     constexpr Vec3 elder_prompt{5418.731,-3769.290,482.150};
     const bool chest_landing=chest&&shrine_or_cave_chest(p,target);
+    // The chase boxes move at body height, including over the sloped bridges.
+    // Project the player's feet, then require the final swept step to overlap
+    // this prompt. A box centre above the bake can miss the whole street.
+    const bool chase=interaction&&sweep&&is(target,L"/Script/mucha.CPP_MapGimmick_InteractEventTrigger")&&
+        capture_mog_tag(p,target,*start).has_value();
+    const auto feet_z=chase?interaction->center.z-sweep->half_height:destination.z;
+    if(chase)preferred_approach=Vec3{interaction->center.x,interaction->center.y,feet_z};
     auto approach=!boarding&&interaction&&sweep&&actor_world(target)==world?
-        interaction_route_on_mesh(*sweep,library,mesh,*start,*interaction,destination.z,*scale,
+        interaction_route_on_mesh(*sweep,library,mesh,*start,*interaction,feet_z,*scale,
             chest||mailbox||interact_door||checked_prop,elder_door?std::optional{elder_prompt}:preferred_approach,
-            lab_portal||mountain_approach.has_value()||chest_landing||victoria_resident):std::nullopt;
+            chase||lab_portal||mountain_approach.has_value()||chest_landing||victoria_resident):std::nullopt;
+    // A moogle can fly above the street or beyond the edge of a bridge.
+    // Follow it to the nearest supported path, never to a guessed landing
+    // or a predicted position. Only the live interaction list authorizes a tag.
+    bool chase_approach=false;
+    if(chase&&!approach&&has_mesh&&current_walking_mesh(p,library,mesh)) {
+        const auto& aim=*preferred_approach;
+        const auto metre=*scale;
+        const auto ground=sweep->ground_probe();
+        const auto id=read<int>(target,L"m_UniqueId").value_or(-1);
+        // Try either side of the join between the street and ramp where the
+        // bake rises earlier than the physical floor.
+        struct Sample { Vec3 point; double extent,limit; };
+        std::array<Sample,5> samples{};
+        std::size_t count{};
+        for(const auto offset:{0.,-160.,160.})
+            if(auto bridge=quest_approach::mog_bridge(id,interaction->center,offset))
+                samples[count++]={*bridge,.75,7.5};
+        samples[count++]={aim,2.,5.};
+        samples[count++]={aim,5.,5.};
+        for(const auto& sample:std::span(samples).first(count)) {
+            const auto reach=sample.extent*metre;
+            const auto surface=project_navigation(p,library,mesh,sample.point,{reach,reach,reach});
+            if(!surface||!surface->on_mesh)continue;
+            auto lane=query(surface->position,ActivationAnchor::Nearest);
+            if(!lane.valid||lane.points.size()<2)continue;
+            const auto end=lane.points.back(),prior=lane.points[lane.points.size()-2];
+            const auto run=std::hypot(prior.x-end.x,prior.y-end.y);
+            if(run<.01*metre)continue;
+            for(const auto inset:{0.,.45,1.}) {
+                const double fraction=inset*metre/run;
+                if(fraction>=1.)break;
+                const Vec3 spot{end.x+fraction*(prior.x-end.x),end.y+fraction*(prior.y-end.y),
+                    end.z+fraction*(prior.z-end.z)};
+                const auto floor=ground.project(spot);
+                if(!floor||std::abs(floor->z-spot.z)>sweep->step_height||
+                   std::hypot(aim.x-floor->x,aim.y-floor->y)>sample.limit*metre||
+                   std::abs(aim.z-floor->z)>5.*metre)continue;
+                lane.points.back()=*floor;
+                lane.offset_points.clear();
+                approach=InteractionRoute{std::move(lane),.35};
+                chase_approach=true;
+                if(log_query)log("NAV Mog Tag nearby path from="+coordinates(*start)+" toward="+
+                    coordinates(interaction->center)+" end="+coordinates(*floor));
+                break;
+            }
+            if(approach)break;
+        }
+    }
     if(approach&&quest_marker&&sweep&&start->z>5200.&&start->z<5500.&&
        (start->x<19170.||start->y>440.)&&
        path(target)==L"/Game/Map/Town/07Mys/07Mys_01/EV/Town_07Mys_01_01_EV.Town_07Mys_01_01_EV:"
@@ -7647,6 +7811,10 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
             if(!native.valid)native.reason=trial.valid?"No supported capsule overlap at this exit could be verified.":std::move(trial.reason);
         }
     }
+    if(native.partial&&quest_marker&&world_map(world)&&actor_world(target)==world&&
+       path(target)==L"/Game/Map/Wld/GD/Wld_GD.Wld_GD:PersistentLevel.BP_MapGimmick_FieldItem_C_0"&&
+       std::hypot(destination.x-15475.,destination.y-9422.)<125.)
+        return fail("Fly to the island. Fast travel to the airship, then select Side Quests in flight.");
     if(!activation_target&&native.partial) {
         // Rain's room and the hall have separate walking surfaces. Verify the
         // requested target is reachable from the hall side before offering the
@@ -7765,7 +7933,7 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
         if(swept_default&&!ground&&ground_reason.empty())ground_reason="The walking capsule could not verify clear ground ahead.";
     }
     return NativeRoute{std::move(snapshot),ground,std::move(ground_reason),arrival_metres,false,room_door_id,
-        {},ground&&ground->swept_ground?path(mesh):std::wstring{},bypass_rejoin};
+        {},ground&&ground->swept_ground?path(mesh):std::wstring{},bypass_rejoin,{},false,chase_approach};
 }
 std::optional<NativeRoute> route_snapshot(UObject* pawn,UObject* target,Vec3 destination,bool ground_check,
         std::string* reason=nullptr,std::uint64_t path_id=0,bool log_query=true,AreaRouteProbes* browse_probes=nullptr,
@@ -9036,6 +9204,8 @@ NavigationFrame UnrealReader::navigation_frame(resonance::unreal::UObject* pawn,
     frame.interaction_available=!shrine_bridge&&(!navigation_door_approach_||nameless_ruins)&&
         nearby_navigation_target(pawn,live_target)&&navigation_room_door_.empty();
     if(frame.interaction_available)return frame;
+    if(is(live_target,L"/Script/mucha.CPP_MapGimmick_InteractEventTrigger")&&capture_mog_tag(pawn,live_target,*position))
+        frame.arrival_message=tr("Near the moogle. Tag it when the prompt appears.");
     bool aligned_with_activation=false;
     if(navigation_activation_arrival_metres_&&!navigation_path_.points.empty()) {
         const auto& end=navigation_path_.points.back();
@@ -10936,6 +11106,7 @@ void UnrealReader::tick(unsigned commands) {
                 const bool doorway=path&&!path->room_door.empty();
                 speech_.say(path&&path->activation_reached?tr(doorway?hall_door_arrival:"At the target's activation area."):
                     guidance?(doorway?trf("First, go to the door to the hall. {0}",{*guidance}):
+                        path->chase_approach?trf("Path near the moving moogle. {0}",{*guidance}):
                         path->door_approach?trf("First, go to the door. {0}",{*guidance}):*guidance):
                     reason.empty()?tr("A complete native walking route is unavailable."):tr(reason));
             }
@@ -11044,7 +11215,11 @@ void UnrealReader::tick(unsigned commands) {
             bool pickup_in_reach=false;
             for(auto& entry:entries) {
                 if(navigation_category_&&entry.category!=navigation_category_)continue;
-                if(!entry.snapshot.interactable) {
+                // Tag prompts move between every browse check and presentation.
+                // List the fresh live identity. F8 and guidance still require
+                // a checked path to its current interaction volume.
+                const bool moving_prompt=entry.category==1&&entry.type==L"CPP_MapGimmick_InteractEventTrigger";
+                if(!entry.snapshot.interactable&&!moving_prompt) {
                     const auto check=browse.routes.find(entry.snapshot.id);
                     const bool person=entry.type==L"CPP_MapUnit_NPC";
                     const bool origin_matches=check!=browse.routes.end()&&
