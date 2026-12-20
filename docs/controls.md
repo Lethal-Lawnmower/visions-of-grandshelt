@@ -101,7 +101,9 @@ For **Iron Splitter**, keep the quest tracked and follow **Side Quests** down to
 
 While walking aboard the Chapter 6 airship, select **Weapon shop** in **Map Markers** or **Weapon shop attendant** in **People** to follow the stairs to the counter.
 
-During **Mog Tag**, open **People**, or track Mog Tag in the Journal and open **Side Quests**. Use Page Up or Page Down to choose a moogle. Each keeps its number as it moves. If it flies beyond the walkway, F8 describes a path near it. Use the game's interaction button when the prompt appears. Caught moogles leave the list. The game's timer keeps running.
+During **Mog Tag**, open **People**, or track Mog Tag in the Journal and open **Side Quests**. Choose a numbered moogle with Page Up or Page Down. Press Delete for the manual beacon or Right Shift+Delete for auto-walk. Both follow that same moogle as it moves, using your audio and vibration settings. F8 describes the current route to the nearest reachable approach.
+
+When you hear **Tag now**, press the game's interaction button. Auto-walk pauses while the prompt is available. If the moogle slips away, guidance resumes on its own. If it flies off a walkway, auto-walk waits for a safe approach. A catch ends the chase. Choose another moogle to start again, or press the same navigation shortcut to cancel an active chase. The game's timer keeps running.
 
 In the **Forbidden Text Wing** of the Arcane Library, select **Save points**. From the upper ledge, follow the directions to the ladder and climb down. Ask for directions again at the bottom to reach the save point. Use the game's teleport option to return to the entrance.
 

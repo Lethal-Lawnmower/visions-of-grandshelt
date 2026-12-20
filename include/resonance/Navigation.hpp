@@ -101,12 +101,14 @@ struct NavigationFrame {
     // Seconds before sample_seconds the mod itself held the game thread for
     // this frame's checks. Blocked-progress and hold timers skip that time.
     double stall_seconds{};
+    bool mog_tag{}; // This exact moving prompt is still a live participant.
 };
 struct RouteBeaconCue {
     double azimuth_degrees{}; // Zero is forward, positive is to the right of the native walking axes.
     double remaining_metres{};
+    bool mog_tag{};
 };
-unsigned route_beacon_interval_ms(double remaining_metres);
+unsigned route_beacon_interval_ms(double remaining_metres,bool mog_tag=false);
 // Time and distance behind a blocked-progress replan or stop, for the log.
 struct NavigationBlockedProgress { double seconds{},metres{}; };
 struct NavigationUpdate {
@@ -167,6 +169,10 @@ public:
         Vec3 position,std::size_t rejoin,bool advance=true,const GroundCoverage* ground=nullptr) const;
 private:
     struct RoutePoint { Vec3 point; bool endpoint{}; };
+    enum class Chase { Off, Following, Nearby, InReach };
+    Chase chase_{Chase::Off};
+    bool chase_hint_given_{};
+    NavigationUpdate hold_chase(const NavigationFrame&);
     NavigationUpdate arrive(std::string reason);
     NavigationUpdate wait_for_route(const std::string& reason);
     std::size_t advance_waypoint(Vec3 position,double scale,const GroundCoverage* ground,bool follow_outgoing=false) const;

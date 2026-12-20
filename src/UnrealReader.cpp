@@ -9338,9 +9338,22 @@ NavigationFrame UnrealReader::navigation_frame(resonance::unreal::UObject* pawn,
     const bool nameless_ruins=nameless_ruins_world(actor_world(pawn));
     frame.interaction_available=!shrine_bridge&&(!navigation_door_approach_||nameless_ruins)&&
         nearby_navigation_target(pawn,live_target)&&navigation_room_door_.empty();
+    if(is(live_target,L"/Script/mucha.CPP_MapGimmick_InteractEventTrigger")) {
+        if(const auto moogle=capture_mog_tag(pawn,live_target,*position)) {
+            frame.mog_tag=true;
+            frame.target_label=moogle->snapshot.label;
+            frame.interaction_available=moogle->snapshot.interactable;
+            active_target_->position=moogle->position;
+            // A prompt is only a chance to tag. Discard the previous approach
+            // so leaving reach always requires a new path and ground proof.
+            if(frame.interaction_available) {
+                if(navigation_path_sample_!=0)log("NAV Mog Tag in reach "+frame.target_label);
+                navigation_path_sample_=0;
+                navigation_path_={};navigation_ground_.reset();
+            }
+        }
+    }
     if(frame.interaction_available)return frame;
-    if(is(live_target,L"/Script/mucha.CPP_MapGimmick_InteractEventTrigger")&&capture_mog_tag(pawn,live_target,*position))
-        frame.arrival_message=tr("Near the moogle. Tag it when the prompt appears.");
     bool aligned_with_activation=false;
     if(navigation_activation_arrival_metres_&&!navigation_path_.points.empty()) {
         const auto& end=navigation_path_.points.back();
@@ -9348,7 +9361,15 @@ NavigationFrame UnrealReader::navigation_frame(resonance::unreal::UObject* pawn,
         aligned_with_activation=std::hypot(end.x-position->x,end.y-position->y)<1e-8*scale&&
             std::abs(end.z-position->z)<=.5*scale;
     }
-    const double refresh_interval=navigation_path_.valid?.25:.5;
+    // The moogle can reverse before the next ordinary quarter-second query.
+    // Refresh on significant motion, with a rate limit on game-thread sweeps.
+    double refresh_interval=navigation_path_.valid?.25:.5;
+    if(frame.mog_tag) {
+        const auto& goal=active_target_->position;
+        const auto moved=std::hypot(goal.x-navigation_route_goal_.x,goal.y-navigation_route_goal_.y,
+                                    goal.z-navigation_route_goal_.z);
+        if(!navigation_path_.valid||moved>=.20*navigation_path_.world_to_metres)refresh_interval=.1;
+    }
     const bool stale=frame.sample_seconds-navigation_path_sample_>=refresh_interval;
     bool renewed=false;
     if(stale&&!refresh&&!aligned_with_activation&&frame.target_available&&
@@ -9890,6 +9911,9 @@ void UnrealReader::movement_tick() {
     const bool beginning_movement=released||(waiting_for_input&&now<navigation_start_wait_until_);
     auto frame=navigation_frame(guard.pawn,false,guard.eligible,guard.foreground,guard.physical_input,automatic);
     frame.beginning_movement=beginning_movement;
+    // A prompt or braking hold can go several ticks without a walking pulse.
+    // A stick takeover during that gap still cancels the chase.
+    if(automatic&&frame.mog_tag&&!check_controller(false))return;
     if(!frame.field_eligible){stop("Navigation stopped. Player walking state or location is unavailable.");return;}
     if(frame.target.empty()){stop("Navigation stopped. The selected target has no known position in this area.");return;}
     // The rendered shadow can still describe the previous position on
