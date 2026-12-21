@@ -57,7 +57,7 @@ inline const char* npc_appearance_label(int sprite) {
 
 inline const char* object_appearance_label(AreaKind kind,std::wstring_view type,std::optional<bool> state={}) {
     if(kind==AreaKind::FieldItem)
-        return type==L"BP_MapGimmick_FieldItem_Medal_C"?"Medal pickup":"Sparkling ground pickup";
+        return type==L"BP_MapGimmick_FieldItem_Medal_C"?"Tablet Shard":"Sparkling ground pickup";
     if(kind==AreaKind::TreasureChest&&type.starts_with(L"BP_MapGimmick_TreasureBox_Safe"))
         return state.value_or(false)?"Open treasure safe":"Treasure safe";
     if(kind==AreaKind::MovableObject&&type.starts_with(L"BP_MapGimmick_PushObject_WoodenBox"))

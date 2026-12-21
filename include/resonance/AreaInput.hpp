@@ -15,7 +15,7 @@
 #include <vector>
 namespace resonance {
 // actor is valid only during the calling game-thread frame; never retain it.
-struct AreaTarget { TargetSnapshot snapshot; resonance::unreal::UObject* actor{}; double distance{}; std::size_t category{}; std::wstring type; Vec3 position; };
+struct AreaTarget { TargetSnapshot snapshot; resonance::unreal::UObject* actor{}; double distance{}; std::size_t category{}; std::wstring type; Vec3 position; bool tablet_shard{}; };
 // Latest capture only, indexed like the reader's categories: All (0), People, Objects,
 // Exits/doors/ladders, Save points, Story (5, never counted by area captures).
 // unavailable_reason: the pawn, its position or the registries could not be read, so

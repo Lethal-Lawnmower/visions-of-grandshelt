@@ -26,6 +26,26 @@ std::string speech(const NavigationUpdate& out) {
     std::string text;for(const auto& s:out.speech) {if(!text.empty())text+=' ';text+=s.text;}return text;
 }
 bool near(double a,double b) {return std::abs(a-b)<1e-6;}
+void shard_direction_only() {
+    NavigationFollower follower;
+    auto f=frame();f.use_beacon=true;f.target_label="Tablet Shard";
+    f.path={};f.walking_path=false;f.ground.reset();f.route_unavailable_reason="Call the first elevator down to reach this pickup.";
+    f.shard_bearing=NavigationFrame::ShardBearing{{300,0,400},{1,0,0},{0,1,0},100};
+    auto out=follower.start(Mode::Manual,f);
+    require(out.beacon&&near(out.beacon->remaining_metres,5)&&near(out.beacon->azimuth_degrees,90)&&
+        speech(out).find("Direction only")!=std::string::npos&&speech(out).find("first elevator")!=std::string::npos&&!out.movement,"unrouted shard bearing");
+    f.shard_bearing->offset.x=-300;
+    out=follower.observe(f);
+    require(out.beacon&&near(out.beacon->azimuth_degrees,-90)&&out.speech.empty(),"update direction silently");
+    auto restored=frame(.2);restored.use_beacon=true;
+    out=follower.observe(restored);
+    require(out.beacon&&speech(out).find("Walking route available")!=std::string::npos,"recover the walking path");
+    require(follower.start(Mode::Automatic,f).mode==Mode::Off,"no automatic input on a bearing");
+    follower.start(Mode::Manual,f);f.target_available=false;
+    require(follower.observe(f).mode==Mode::Off,"remove collected shard guidance");
+    f.target_available=true;f.shard_bearing->scale=0;
+    require(follower.start(Mode::Manual,f).mode==Mode::Off,"reject unreadable scale");
+}
 void rowing_around_obstacles() {
     using namespace resonance::chapter_three;
     const Vec3 start{40,80,12},goal{440,80,12};
@@ -1194,7 +1214,7 @@ int main() {
     require(!flight.observe(40,0,std::numeric_limits<double>::infinity(),true),"reject invalid samples");
 
     try {
-        failed_floor_turn_renews_expired_proof();
+        shard_direction_only();failed_floor_turn_renews_expired_proof();
         native_walking_basis();activation_endpoint_arrival();native_agent_and_speed_policy();capsule_speed_bound();manual_and_auto();corners_and_replanning();cancellation_guards();freshness_blocking_and_geometry();arrival_and_explicit_mode_switch();
         chatter_and_turns();manual_without_ground_proof();active_target_following();mog_tag_chase();native_route_failure_feedback();target_read_failure_feedback();speech_output_priority();grazing_obstruction_holds_before_stopping();own_ground_check_is_not_lost_progress();stall_credit_edges();real_block_under_repeated_checks();surface_following_corridor_and_progress();
         verified_capsule_routes();walking_path_around_a_town_building();nearby_target_does_not_require_a_route();capsule_route_renewal_keeps_the_turn();

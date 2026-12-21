@@ -589,7 +589,7 @@ NavigationUpdate NavigationFollower::start(NavigationMode requested,const Naviga
                 guiding?"Navigation beacon on.":"Spoken guidance on."):
             trf(requested==NavigationMode::Automatic?"Automatic walking on. {0}.":
                 guiding?"Navigation beacon on. {0}.":"Spoken guidance on. {0}.",{f.target_label});
-        if(requested==NavigationMode::Manual&&guiding&&out.beacon) {
+        if(requested==NavigationMode::Manual&&guiding&&out.beacon&&f.path.valid&&!f.path.points.empty()) {
             const auto direct=distance(f.position,f.path.points.back())/f.path.world_to_metres;
             const auto metres=out.beacon->remaining_metres;
             if(metres>std::max(30.,3.*direct)&&metres<1000000.)
@@ -617,7 +617,7 @@ NavigationUpdate NavigationFollower::stop(std::string reason) {
     mode_=NavigationMode::Off;world_.clear();player_.clear();target_.clear();
     chase_=Chase::Off;chase_hint_given_=false;
     announced_=false;announced_points_.clear();announced_angle_.reset();announced_sample_=0;
-    beacon_active_=false;
+    beacon_active_=shard_direction_=false;
     waiting_for_route_=false;retried_blockage_=false;
     points_.clear();waypoint_=1;path_sample_=-1;last_sample_=-1;progress_sample_=progress_wall_sample_=0;progress_position_={};path_id_=0;
     ground_hold_sample_=ground_rest_sample_=-1;ground_hold_position_=ground_hold_end_={};ground_hold_remaining_=0;stall_credited_=-1;
@@ -733,6 +733,26 @@ NavigationUpdate NavigationFollower::observe(const NavigationFrame& f,bool expli
     if(f.interaction_available)
         return arrive(f.target_label.empty()?tr("At target. Interaction available."):
             trf("At {0}. Interaction available.",{f.target_label}));
+    if(!f.path.valid&&mode_==NavigationMode::Manual&&f.use_beacon&&f.shard_bearing&&chase_==Chase::Off&&
+       std::isfinite(f.sample_seconds)&&f.sample_seconds>=0&&f.sample_seconds>=last_sample_) {
+        const auto& b=*f.shard_bearing;
+        const auto metres=std::hypot(b.offset.x,b.offset.y,b.offset.z)/b.scale;
+        if(std::isfinite(metres)&&metres>0&&std::isfinite(b.scale)&&b.scale>0) {
+            const auto angle=bearing(b.offset,PathSnapshot{{},b.right,b.up,b.scale});
+            if(angle&&std::isfinite(*angle)) {
+                NavigationUpdate out;out.mode=mode_;
+                out.beacon=RouteBeaconCue{std::remainder(90.-*angle,360.),metres};
+                if(!shard_direction_||explicit_status) {
+                    auto hint=tr("Direction only. No walking route.");
+                    if(!f.route_unavailable_reason.empty())hint+=" "+tr(f.route_unavailable_reason);
+                    out.speech.push_back({hint,true});
+                }
+                last_sample_=f.sample_seconds;
+                shard_direction_=waiting_for_route_=true;
+                return out;
+            }
+        }
+    }
     if(!f.path.valid&&chase_!=Chase::Off&&f.route_unavailable_reason.empty())
         return wait_for_route(tr("A complete native walking route is unavailable."));
     if(!f.path.valid&&!f.route_unavailable_reason.empty()) {
@@ -901,6 +921,10 @@ NavigationUpdate NavigationFollower::observe(const NavigationFrame& f,bool expli
         }
     }
     NavigationUpdate out;out.mode=mode_;
+    if(shard_direction_) {
+        shard_direction_=false;
+        out.speech.push_back({tr("Walking route available."),false});
+    }
     const auto to_waypoint=delta(points_[waypoint_],f.position);
     const auto angle=bearing(to_waypoint,f.path);
     if(f.use_beacon||f.retry_vibration) {

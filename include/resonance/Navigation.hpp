@@ -102,6 +102,10 @@ struct NavigationFrame {
     // this frame's checks. Blocked-progress and hold timers skip that time.
     double stall_seconds{};
     bool mog_tag{}; // This exact moving prompt is still a live participant.
+    // A live pickup bearing can guide a manual search across floors. It never
+    // promotes a failed query to a walking path or supplies any movement.
+    struct ShardBearing { Vec3 offset,right,up; double scale; };
+    std::optional<ShardBearing> shard_bearing;
 };
 struct RouteBeaconCue {
     double azimuth_degrees{}; // Zero is forward, positive is to the right of the native walking axes.
@@ -171,7 +175,7 @@ private:
     struct RoutePoint { Vec3 point; bool endpoint{}; };
     enum class Chase { Off, Following, Nearby, InReach };
     Chase chase_{Chase::Off};
-    bool chase_hint_given_{};
+    bool chase_hint_given_{},shard_direction_{};
     NavigationUpdate hold_chase(const NavigationFrame&);
     NavigationUpdate arrive(std::string reason);
     NavigationUpdate wait_for_route(const std::string& reason);

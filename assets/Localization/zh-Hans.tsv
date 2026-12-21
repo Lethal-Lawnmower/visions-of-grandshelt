@@ -634,7 +634,6 @@ Mailbox by the inn	旅店旁的邮箱
 Man	男性
 Man in blue	蓝衣男子
 Masamune	正宗架势
-Medal pickup	地上的奖章
 Merchant	商人
 Merchant and sahagin	商人与萨哈金
 Meteoroid	命运宣告
@@ -1527,3 +1526,13 @@ Passage past the guardians	经过守护者的通道
 Passage to the inner chamber	通往内室的通道
 Continue along the path.	沿路继续前进。
 Tag now.	现在抓住它！
+Tablet Shard	石板碎片
+Tablet Shards	石板碎片列表
+Battle speed {0} of 3.	战斗速度，第{0}档，共3档。
+Regions	地区
+Region. {0}.	地区。{0}。
+Monster at the entrance ramp	入口斜坡的怪物
+Monster at the upper passage	上层通道的怪物
+A monster blocks the passage. Choose People to approach it.	怪物挡住了去路。选择人物以靠近它。
+Direction only. No walking route.	仅提示方向。没有步行路线。
+Walking route available.	已有步行路线。

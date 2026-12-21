@@ -5,6 +5,7 @@
 #include "resonance/Narration.hpp"
 #include "resonance/Navigation.hpp"
 #include "resonance/FlightGuidance.hpp"
+#include "resonance/WorldRegions.hpp"
 #include "resonance/DestinationTravel.hpp"
 #include "resonance/RouteBeaconOutput.hpp"
 #include "resonance/Story.hpp"
@@ -108,7 +109,7 @@ private:
     std::string proximity_world_,proximity_player_;
     StoryTracker story_;
     std::atomic<bool> story_dirty_{true};
-    struct TargetSelection {std::array<std::string,9> targets;};
+    struct TargetSelection {std::array<std::string,11> targets;};
     std::unordered_map<std::string,TargetSelection> navigation_selections_;
     std::string navigation_selection_context_;
     std::size_t navigation_category_{};
@@ -205,7 +206,9 @@ private:
     bool vibration_fallback_announced_{};
     resonance::unreal::UObject* refresh_navigation_target(resonance::unreal::UObject*);
     std::size_t flight_category_{};
-    std::array<std::string,5> flight_targets_;
+    std::array<std::string,6> flight_targets_;
+    RegionAnnouncements regions_;
+    std::uint64_t next_region_sample_{};
     FlightProgress flight_progress_;
     std::uint64_t flight_arrival_since_{};
     std::optional<StoryFlightDestination> flight_marker_;

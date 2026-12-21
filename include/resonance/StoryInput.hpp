@@ -26,7 +26,9 @@ struct NativeMapMarker {
     unreal::UObject* actor{};
     Vec3 position;
     bool side_quest{}, interactable{}, destination{}, flight_interaction{};
+    int destination_map{};
 };
+unsigned current_world_region(unreal::UObject* pawn);
 // minimap_vm is the caller's current, owned and displayed CPP_VM_MiniMap. only_id limits
 // the result to the requested marker or its currently usable approach.
 std::vector<NativeMapMarker> capture_map_markers(unreal::UObject* pawn,unreal::UObject* game_instance,
