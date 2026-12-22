@@ -11748,10 +11748,14 @@ void UnrealReader::tick(unsigned commands) {
             // Only relax path filtering inside a known room. In a town with
             // no such proof retain the existing doorway/route checks.
             const auto passage=passage_map(guard.pawn);
-            const bool town=town_world(actor_world(guard.pawn));
+            auto* world=actor_world(guard.pawn);
+            // The world level holds every island at once. On foot and on a
+            // chocobo, list ordinary targets only after a ground route checks out.
+            const bool on_world_map=world_map(world);
+            const bool town=town_world(world);
             const bool inn_map=zoldaad_capital_street(guard.pawn);
             const bool in_inn=inn_map&&inside_box(zoldaad_inn,*origin);
-            const bool open_streets=mobliz_world(guard.pawn)||sian_world(actor_world(guard.pawn));
+            const bool open_streets=mobliz_world(guard.pawn)||sian_world(world);
             const auto section=(town||passage==PassageMap::Shrine)?
                 capture_walking_section(guard.pawn,false,*origin):std::nullopt;
             bool pickup_in_reach=false;
@@ -11776,7 +11780,7 @@ void UnrealReader::tick(unsigned commands) {
                          nearby_area_origin(check->second.origin,*origin,radius));
                     if(inn_map&&in_inn!=inside_box(zoldaad_inn,entry.position))continue;
                     const bool same_room=section&&inside_box(section->bounds,entry.position);
-                    const bool independent=!inn_map&&(!town||open_streets||same_room)&&
+                    const bool independent=!on_world_map&&!inn_map&&(!town||open_streets||same_room)&&
                         (passage==PassageMap::Other||same_room);
                     if(!independent) {
                         if(!origin_matches||(!same_area_position(check->second.position,entry.position)&&
@@ -11793,9 +11797,7 @@ void UnrealReader::tick(unsigned commands) {
                 current.push_back({std::move(entry.snapshot),entry.actor,entry.distance,entry.category,
                     std::move(entry.type),entry.position});
             }
-            std::stable_sort(current.begin(),current.end(),[](const auto& a,const auto& b) {
-                return a.distance==b.distance?a.snapshot.id<b.snapshot.id:a.distance<b.distance;
-            });
+            // capture_area_targets already orders by distance, then stable ID.
             std::stable_partition(current.begin(),current.end(),[](const auto& target) {
                 return target.snapshot.interactable;
             });
