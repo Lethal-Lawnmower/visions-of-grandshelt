@@ -43,7 +43,7 @@ void missing_or_damaged_settings_use_individual_defaults(const std::filesystem::
 }
 
 void loading_and_saving_preserves_each_choice(const std::filesystem::path& path) {
-    const AudioSettings chosen{25,40,55,70,false,true,false,true,BeaconOutput::Both,40};
+    const AudioSettings chosen{25,40,55,70,false,true,false,true,BeaconOutput::Both,40,true,true,true,true,true};
     require(save_audio_settings(path,chosen),"settings should replace the old file");
     require(load_audio_settings(path)==chosen,"gains and toggles including repeat descriptions must survive a restart");
     const AudioSettings muted{0,15,0,75,true,false,true,false,BeaconOutput::Vibration,0};

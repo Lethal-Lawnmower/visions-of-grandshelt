@@ -17,6 +17,32 @@ struct Placement {
 };
 
 inline constexpr std::array placements{
+    // Each pedestal has its own live Check event. Its decorative weapon
+    // mesh is a separate actor and cannot accept an interaction.
+    Placement{3290,1,L"/Game/Map/Dng/04Dir/04Dir_45/EV/Dng_04Dir_45_01_EV.Dng_04Dir_45_01_EV:"
+        L"PersistentLevel.BP_MapGimmick_InteractEventTrigger_C_1",4,"Whip pedestal",2,L"12Arms_08Whip_Check"},
+    Placement{3290,2,L"/Game/Map/Dng/04Dir/04Dir_45/EV/Dng_04Dir_45_01_EV.Dng_04Dir_45_01_EV:"
+        L"PersistentLevel.BP_MapGimmick_InteractEventTrigger_C_10",4,"Katana pedestal",2,L"12Arms_02Blade_Check"},
+    Placement{3290,3,L"/Game/Map/Dng/04Dir/04Dir_45/EV/Dng_04Dir_45_01_EV.Dng_04Dir_45_01_EV:"
+        L"PersistentLevel.BP_MapGimmick_InteractEventTrigger_C_11",4,"Garment pedestal",2,L"12Arms_10Armor_Check"},
+    Placement{3290,4,L"/Game/Map/Dng/04Dir/04Dir_45/EV/Dng_04Dir_45_01_EV.Dng_04Dir_45_01_EV:"
+        L"PersistentLevel.BP_MapGimmick_InteractEventTrigger_C_12",4,"Accessory pedestal",2,L"12Arms_12Accessorie_Check"},
+    Placement{3290,5,L"/Game/Map/Dng/04Dir/04Dir_45/EV/Dng_04Dir_45_01_EV.Dng_04Dir_45_01_EV:"
+        L"PersistentLevel.BP_MapGimmick_InteractEventTrigger_C_2",4,"Cloak pedestal",2,L"12Arms_11Cloak_Check"},
+    Placement{3290,6,L"/Game/Map/Dng/04Dir/04Dir_45/EV/Dng_04Dir_45_01_EV.Dng_04Dir_45_01_EV:"
+        L"PersistentLevel.BP_MapGimmick_InteractEventTrigger_C_3",4,"Bow pedestal",2,L"12Arms_03Bow_Check"},
+    Placement{3290,7,L"/Game/Map/Dng/04Dir/04Dir_45/EV/Dng_04Dir_45_01_EV.Dng_04Dir_45_01_EV:"
+        L"PersistentLevel.BP_MapGimmick_InteractEventTrigger_C_4",4,"Cuirass pedestal",2,L"12Arms_09HeavyArmor_Check"},
+    Placement{3290,8,L"/Game/Map/Dng/04Dir/04Dir_45/EV/Dng_04Dir_45_01_EV.Dng_04Dir_45_01_EV:"
+        L"PersistentLevel.BP_MapGimmick_InteractEventTrigger_C_5",4,"Greatsword pedestal",2,L"12Arms_01Sword_Check"},
+    Placement{3290,9,L"/Game/Map/Dng/04Dir/04Dir_45/EV/Dng_04Dir_45_01_EV.Dng_04Dir_45_01_EV:"
+        L"PersistentLevel.BP_MapGimmick_InteractEventTrigger_C_6",4,"Rod pedestal",2,L"12Arms_07Rod_Check"},
+    Placement{3290,10,L"/Game/Map/Dng/04Dir/04Dir_45/EV/Dng_04Dir_45_01_EV.Dng_04Dir_45_01_EV:"
+        L"PersistentLevel.BP_MapGimmick_InteractEventTrigger_C_7",4,"Tome pedestal",2,L"12Arms_05Book_Check"},
+    Placement{3290,11,L"/Game/Map/Dng/04Dir/04Dir_45/EV/Dng_04Dir_45_01_EV.Dng_04Dir_45_01_EV:"
+        L"PersistentLevel.BP_MapGimmick_InteractEventTrigger_C_8",4,"Firearm pedestal",2,L"12Arms_06Gun_Check"},
+    Placement{3290,12,L"/Game/Map/Dng/04Dir/04Dir_45/EV/Dng_04Dir_45_01_EV.Dng_04Dir_45_01_EV:"
+        L"PersistentLevel.BP_MapGimmick_InteractEventTrigger_C_9",4,"Hammer pedestal",2,L"12Arms_04Hammer_Check"},
     Placement{2000,39,L"/Game/Map/Town/01Gra/01Gra_20/EV/Town_01Gra_20_EV.Town_01Gra_20_EV:"
         L"PersistentLevel.BP_MapGimmick_InteractEventTrigger_C_1",4,"Flower on the table",2,{}},
     Placement{2000,40,L"/Game/Map/Town/01Gra/01Gra_20/EV/Town_01Gra_20_EV.Town_01Gra_20_EV:"

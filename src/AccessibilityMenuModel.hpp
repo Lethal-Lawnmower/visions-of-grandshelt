@@ -27,10 +27,18 @@ inline constexpr std::array rows{
     Row{"NPC sound volume", &AudioSettings::npc_volume},
     Row{"Object sounds", nullptr, &AudioSettings::object_enabled},
     Row{"Object sound volume", &AudioSettings::object_volume},
+    Row{"PS5 fine haptics over USB", nullptr, &AudioSettings::haptic_fine},
+    Row{"Vibrate for people and objects", nullptr, &AudioSettings::haptic_nearby},
+    Row{"Vibrate for walls", nullptr, &AudioSettings::haptic_walls},
+    Row{"Vibrate when the airship can land", nullptr, &AudioSettings::haptic_landing},
+    Row{"Vibrate on your battle turns", nullptr, &AudioSettings::haptic_battle},
+    Row{"Feel each vibration"},
     Row{"Repeat Resonance and Limit Burst Descriptions", nullptr, &AudioSettings::repeat_battle_skill_descriptions},
     Row{"Reset Battle Descriptions"},
 };
 inline constexpr auto battle_reset_index = static_cast<int>(rows.size()) - 1;
+inline constexpr int sample_index=battle_reset_index-2;
+inline constexpr std::array samples{"Nearby person","Nearby object","Tablet Shard","Treasure chest","Save point","Wall","Landing available","Your turn"};
 inline constexpr int output_index = 1, strength_index = 2, practice_index = 3;
 inline constexpr std::array directions{"up","up-right","right","down-right","down","down-left","left","up-left"};
 
@@ -62,8 +70,8 @@ inline std::string value(const AudioSettings& settings, int index, bool spoken =
     if (index == output_index)
         return tr(settings.beacon_output == BeaconOutput::Audio ? "Audio" :
             settings.beacon_output == BeaconOutput::Vibration ? "Vibration" : "Both");
-    if (index == practice_index) {
-        const auto name = tr(directions.at(direction));
+    if (index == practice_index || index == sample_index) {
+        const auto name = tr(index==sample_index?samples.at(direction):directions.at(direction));
         return spoken ? trf("{0}. Left or right to choose. Confirm to vibrate.", {name}) : name;
     }
     const auto& row = rows[index];

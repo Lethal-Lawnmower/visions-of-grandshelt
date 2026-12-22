@@ -18,6 +18,11 @@ constexpr std::array volume_fields{
     std::pair{"object_volume",&AudioSettings::object_volume},
 };
 constexpr std::array toggle_fields{
+    std::pair{"haptic_fine",&AudioSettings::haptic_fine},
+    std::pair{"haptic_nearby",&AudioSettings::haptic_nearby},
+    std::pair{"haptic_walls",&AudioSettings::haptic_walls},
+    std::pair{"haptic_landing",&AudioSettings::haptic_landing},
+    std::pair{"haptic_battle",&AudioSettings::haptic_battle},
     std::pair{"wall_enabled",&AudioSettings::wall_enabled},
     std::pair{"npc_enabled",&AudioSettings::npc_enabled},
     std::pair{"object_enabled",&AudioSettings::object_enabled},

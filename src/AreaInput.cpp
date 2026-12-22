@@ -299,6 +299,10 @@ const char* presented_npc_role(UObject* npc) {
     return person_service_label(tag->ToString(),native_bool(rendered.call<std::uint8_t>(head))==true);
 }
 const char* person_label(UObject* npc) {
+    if(read<int>(npc,L"m_MapUnitId",2048)==940&&read<int>(npc,L"m_UniqueId",2052)==5&&
+       path(npc)==L"/Game/Map/Town/06Zol/06Zol_01/EV/Town_06Zol_01_01_EV.Town_06Zol_01_01_EV:"
+                  L"PersistentLevel.BP_MapUnit_NPC_C_1"&&ifrit_rumor_available())
+        return "Male Researcher. Ifrit rumor";
     if(byte_value(npc,L"m_MapInteractType",2862)==10) {
         constexpr std::wstring_view maw=L"/Game/Map/Dng/01Gra/01Gra_41/EV/"
             L"Dng_01Gra_41_EV.Dng_01Gra_41_EV:PersistentLevel.";
@@ -754,6 +758,13 @@ const OblivionRewardDoor* oblivion_reward_door(UObject* actor,bool passage=false
     return nullptr;
 }
 const char* authored_transition_label(int map_id,UObject* actor,const EffectiveTransition& transition) {
+    if(map_id==2110&&!transition.event_only&&transition.map_id==2110) {
+        const auto id=read<int>(actor,L"m_UniqueId",1040);
+        if(id==1&&transition.point_id==10)return ifrit_rumor_available()?"Inn entrance. Ifrit rumor inside":"Inn entrance";
+        if(id==2&&transition.point_id==11)return "Exit from the inn";
+    }
+    if(map_id==3010&&!transition.event_only&&transition.map_id==1000&&transition.point_id==3011)
+        return "Exit to the island";
     if(map_id==3020&&!transition.event_only&&transition.map_id==3020&&transition.point_id==5&&
        burning_castle_chamber_exit(actor))return "Passage to the king's chamber";
     if(thunderclap_far_passage(map_id,actor)) {
@@ -1067,7 +1078,8 @@ std::vector<AreaTarget> scan(UObject* pawn,const std::string* only,const StorySp
         const auto distance=std::hypot(position->x-origin->x,position->y-origin->y,position->z-origin->z);
         result.push_back({{std::move(id),std::move(label),interactable?tr("Interaction available"):std::string{},true,interactable},
             actor,distance,category,info.type,*position,
-            kind==AreaKind::FieldItem&&actor->GetClassPrivate()->GetNamePrivate().ToString()==L"BP_MapGimmick_FieldItem_Medal_C"});
+            kind==AreaKind::FieldItem&&actor->GetClassPrivate()->GetNamePrivate().ToString()==L"BP_MapGimmick_FieldItem_Medal_C",
+            town&&town->map==3290});
     };
     const auto layout=unknown("native layout differs from the audited build");
     for(auto* actor:native.units) {

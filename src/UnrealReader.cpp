@@ -41,6 +41,8 @@
 #include <functional>
 #include <initializer_list>
 #include <iterator>
+#include <deque>
+#include <queue>
 #include <map>
 #include <set>
 #include <unordered_map>
@@ -1500,11 +1502,23 @@ constexpr std::size_t markers_category=7;
 constexpr std::size_t side_quests_category=8;
 constexpr std::size_t shards_category=9;
 constexpr std::size_t regions_category=10;
-constexpr std::array<const char*,11> target_categories={
-    "All","People","Objects","Exits, doors and ladders","Save points","Story","Destinations","Map Markers","Side Quests","Tablet Shards","Regions"};
+constexpr std::size_t quest_givers_category=11;
+bool ground_marker_matches(const NativeMapMarker& marker,std::size_t category) {
+    if(category==quest_givers_category)return marker.offer;
+    return marker.side_quest==(category==side_quests_category);
+}
+constexpr std::array<const char*,12> target_categories={
+    "All","People","Objects","Exits, doors and ladders","Save points","Story","Destinations","Map Markers","Side Quests","Tablet Shards","Regions","Quest givers"};
 constexpr auto landing_category=target_categories.size();
-constexpr std::array flight_categories{story_category,destination_category,markers_category,side_quests_category,landing_category,regions_category};
+constexpr auto treasures_category=landing_category+1;
+constexpr auto farming_category=landing_category+2;
+constexpr auto espers_category=landing_category+3;
+constexpr std::array flight_categories{story_category,destination_category,markers_category,side_quests_category,
+    landing_category,regions_category,treasures_category,quest_givers_category,farming_category,espers_category};
 std::string flight_category_label(std::size_t category) {
+    if(category==farming_category)return tr("Farming spots");
+    if(category==espers_category)return tr("Espers");
+    if(category==treasures_category)return tr("Treasures");
     return category==landing_category?tr("Landing Spots"):tr(target_categories[category]);
 }
 struct Target { TargetSnapshot snapshot; UObject* actor; double distance;std::size_t category;std::wstring type;std::optional<Vec3> position;bool story{};std::string story_detail; };
@@ -2466,6 +2480,7 @@ bool shrine_lower_ladder_top(UObject* target,Vec3 destination) {
     return is(target,L"/Script/mucha.CPP_MapGimmickLadder")&&read<int>(target,L"m_UniqueId")==1&&
         water_shrine_world(target)&&std::hypot(destination.x+475.,destination.y-31050.,destination.z+2600.)<=5.;
 }
+constexpr ActivationBox zoldaad_inn{{50,19800,10},{930,750,150},0};
 bool zoldaad_capital_street(UObject* actor) {
     return path(actor_world(actor))==L"/Game/Map/Town/06Zol/06Zol_01/Town_06Zol_01_PL.Town_06Zol_01_PL";
 }
@@ -2522,6 +2537,12 @@ std::optional<ActivationBox> story_walkway(UObject* target,Vec3 feet) {
         if(inside_box(stairs,feet))return stairs;
     }
     if(zoldaad_capital_street(target)) {
+        // The baked inn path clips the counter on the way to the
+        // rumor speaker. Validate the aisle in both directions.
+        if(inside_box(zoldaad_inn,feet)&&
+           ((is(target,L"/Script/mucha.CPP_MapUnit_NPC")&&read<int>(target,L"m_UniqueId")==5)||
+            (is(target,L"/Script/mucha.CPP_MapTransitionTrigger")&&read<int>(target,L"m_UniqueId")==2)))
+            return zoldaad_inn;
         // The only baked polygons in this map belong to the inn interior.
         const ActivationBox street{{1740,-1050,30},{2570,2150,240},0};
         if(inside_box(street,feet))return street;
@@ -2778,7 +2799,10 @@ bool renew_capsule_lane(UObject* pawn,std::wstring_view mesh_name,Vec3 feet,
         return end&&std::abs(end->z-b.z)<scale*.1;
     }
     if(left<=scale*.01)return true;
-    const auto part=std::min(left,scale*1.2)/left;
+    // The pedestrian in front of Zoldaad's inn can cross the lane
+    // between route updates. Detect it before the short braking sweep.
+    const auto lookahead=room&&zoldaad_capital_street(pawn)?4.:1.2;
+    const auto part=std::min(left,scale*lookahead)/left;
     const Vec3 ahead{feet.x+(b.x-feet.x)*part,feet.y+(b.y-feet.y)*part,feet.z+(b.z-feet.z)*part};
     if(room) {
         const auto sweep=capture_capsule_sweep(pawn);
@@ -2946,7 +2970,8 @@ std::optional<NativeWalkingPulse> prepare_walking_pulse(UObject* pawn,std::wstri
             if(lane<=short_lane||!clear(short_lane)) {
                 // Let a world pawn settle before the follower proves the
                 // turn again or replans from its new standing position.
-                if(world_lane||(room&&(mobliz_world(pawn)||waterfall_world(pawn))))return NativeWalkingPulse{};
+                if(world_lane||(room&&(mobliz_world(pawn)||waterfall_world(pawn)||zoldaad_capital_street(pawn))))
+                    return NativeWalkingPulse{};
                 if(room&&arcane_library_world(pawn)&&chapter_five::library::at_north_gallery_crest(feet)) {
                     // A full braking probe can span the crease at the ramp
                     // crest. Cap movement at a shorter, freshly swept run.
@@ -3674,13 +3699,20 @@ std::optional<NativeRoute> capsule_route(UObject* pawn,UObject* target,UObject* 
         for(const auto point:streets)graph.push_back({.position=point});
         if(start.x>250&&start.x<400&&start.y>-1000&&start.y<900&&std::abs(start.z)<10.)
             graph.push_back({.position={325,start.y,start.z}});
+    } else if(room&&!direct_only&&zoldaad_capital_street(pawn)&&inside_box(zoldaad_inn,start)) {
+        // Keep the approach clear of both the counter and its attendant.
+        constexpr Vec3 aisle[]{{-300,20180,2.15},{-140,20040,2.15},{-65,19980,2.15},
+            {-55,19920,2.15},{-53,19810,2.15},{-110,19720,2.15},{-80,19665,2.15},
+            {100,19620,2.15},{280,19600,2.15},{320,20090,2.15}};
+        for(const auto point:aisle)graph.push_back({.position=point});
     } else if(room&&!direct_only&&zoldaad_capital_street(pawn)) {
         // The street has no baked polygons. Use surveyed junctions around
         // the station clock and behind the hotel, with live capsule proof.
         constexpr Vec3 street[]{{-350,100,2.15},{70,-470,2.15},{496,774,2.15},
             {734,827,2.15},{946,-343,2.15},{2290,-333,2.15},{2333,-51,2.15},
             {2175,-1573,2.15},{2795,-1669,2.15},{3394,-1689,2.15},{3653,-1260,2.15},
-            {3039,-2436,2.15},{4121,-2574,2.15}};
+            {3039,-2436,2.15},{4121,-2574,2.15},{3400,-1260,2.15},{3740,-1370,2.15},
+            {3200,-520,2.15},{3600,-980,2.15},{3800,-1370,2.15}};
         for(const auto point:street)if(inside_box(*room,point))graph.push_back({.position=point});
     } else if(felicitas_lane) {
         // Include the lanes behind the inn and past the retaining walls so
@@ -8192,6 +8224,7 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
     return NativeRoute{std::move(snapshot),ground,std::move(ground_reason),arrival_metres,false,room_door_id,
         {},ground&&ground->swept_ground?path(mesh):std::wstring{},bypass_rejoin,{},false,chase_approach};
 }
+#include "LocalWalkMap.inl"
 std::optional<NativeRoute> route_snapshot(UObject* pawn,UObject* target,Vec3 destination,bool ground_check,
         std::string* reason=nullptr,std::uint64_t path_id=0,bool log_query=true,AreaRouteProbes* browse_probes=nullptr,
         bool quest_marker=false) {
@@ -8567,7 +8600,8 @@ std::string airship_landing_status(UObject* pawn) {
 }
 std::string flight_instruction(const NavigationFrame& frame,std::optional<bool> landing) {
     auto message=describe_route(frame.path).value_or("");
-    append_menu_text(message,landing_status(landing));
+    if(!frame.target.starts_with("treasure:")&&!(frame.target.starts_with("marker:")&&!frame.arrival_message.empty()))
+        append_menu_text(message,landing_status(landing));
     return message;
 }
 UObject* navigation_blocking_widget() {
@@ -8919,6 +8953,8 @@ std::vector<NativeMapMarker> UnrealReader::navigation_markers(UObject* pawn,std:
             if(label.ends_with('.'))label.pop_back();
             if(only_id.empty()||id==only_id)markers.push_back({std::move(id),std::move(label),nullptr,position});
         };
+        if(description_save_confirmed_)for(const auto& spot:encounters_.places)
+            site(spot.id,trf("Previous encounter. {0}",{spot.enemy}),spot.position);
         site("landing:dirnado",tr("Dirnado. Cactuars for MRP."),{13612,-3330,0});
         site("landing:mysidia",tr("Mysidia. Snow island for EXP."),{-19200,-12000,0});
     }
@@ -8950,11 +8986,15 @@ resonance::unreal::UObject* UnrealReader::refresh_navigation_target(resonance::u
     }
     const bool quest_exit=quest_trip&&!destination_leg_->quest_exit.empty()&&
         target_id_==destination_leg_->quest->journal_id();
-    if((navigation_category_==markers_category||navigation_category_==side_quests_category||navigation_category_==regions_category)&&!quest_exit) {
+    if((navigation_category_==markers_category||navigation_category_==side_quests_category||navigation_category_==regions_category||navigation_category_==quest_givers_category)&&!quest_exit) {
         const auto markers=navigation_markers(pawn,target_id_);
         for(const auto& marker:markers) {
-            if(marker.id!=target_id_||marker.side_quest!=(navigation_category_==side_quests_category))continue;
+            if(marker.id!=target_id_||!ground_marker_matches(marker,navigation_category_))continue;
             if(navigation_category_==regions_category&&(!marker.destination||!destination_region(marker.destination_map)))continue;
+            if(marker.flight_interaction) {
+                navigation_target_reason_="Use the Enterprise to reach Ifrit. Choose Map Markers in flight.";
+                return nullptr;
+            }
             if(!marker.side_quest&&thunderclap_esper_marker(marker.actor)) {
                 thunderclap_esper_id_=marker.id;
                 // The Esper pin represents the high trail region. Its centre
@@ -9302,9 +9342,24 @@ std::vector<NativeMapMarker> region_markers(const std::vector<NativeMapMarker>& 
     }
     return result;
 }
+std::string radar_status(RadarSearch::State state) {
+    if(state==RadarSearch::State::Upgrade)return tr("Upgrade the radar to continue the treasure hunt.");
+    if(state==RadarSearch::State::Complete)return tr("All 13 radar treasures found.");
+    return tr("No active radar search.");
+}
+NativeMapMarker radar_marker(const RadarSearch& search) {
+    const auto number=std::to_string(search.number);
+    auto where=tr(search.region);
+    if(search.offshore)where=trf("Off the coast of {0}",{where});
+    return {"treasure:"+number,trf("Radar search {0} of 13. {1}",{number,where}),nullptr,search.area};
+}
 bool flight_marker_matches(const NativeMapMarker& marker,std::size_t category) {
+    if(marker.id.starts_with("fight:"))return category==farming_category;
+    if(category==espers_category)return marker.esper;
+    if(marker.id.starts_with("treasure:"))return category==treasures_category;
     if(category==regions_category)return region_marker(marker);
     if(marker.id.starts_with("landing:"))return category==landing_category;
+    if(category==quest_givers_category)return marker.offer;
     if(category==side_quests_category)return marker.side_quest;
     if(category==destination_category)return !marker.side_quest&&marker.destination;
     return category==markers_category&&!marker.side_quest&&!marker.destination;
@@ -9316,7 +9371,11 @@ bool UnrealReader::flight_selection_commands(UObject* pawn,unsigned commands) {
     const bool next=(commands&(Next|NextPageTarget))!=0;
     if(!category_changed&&!previous&&!next&&!(commands&ReviewNavigation))return false;
 
-    auto markers=flight_category_||category_changed?navigation_markers(pawn):std::vector<NativeMapMarker>{};
+    static_assert(flight_categories.size()==std::tuple_size_v<decltype(flight_targets_)>);
+    const bool treasure=flight_categories[flight_category_]==treasures_category;
+    const auto radar=(category_changed||treasure)&&world_map(actor_world(pawn))?capture_treasure_radar():RadarSearch{};
+    auto markers=(flight_category_&&!treasure)||category_changed?navigation_markers(pawn):std::vector<NativeMapMarker>{};
+    if(radar.state==RadarSearch::State::Active)markers.push_back(radar_marker(radar));
     const auto quest=flight_category_||category_changed?capture_tracked_quest(pawn):std::nullopt;
     if(category_changed) {
         stop_navigation("");
@@ -9326,6 +9385,7 @@ bool UnrealReader::flight_selection_commands(UObject* pawn,unsigned commands) {
         // Keep Destinations next to Story even while the map is loading.
         while(flight_category_&&flight_categories[flight_category_]!=destination_category&&
             !(quest&&flight_categories[flight_category_]==side_quests_category)&&
+            !(radar.state!=RadarSearch::State::Unavailable&&flight_categories[flight_category_]==treasures_category)&&
             std::none_of(markers.begin(),markers.end(),[&](const auto& marker) {
             return flight_marker_matches(marker,flight_categories[flight_category_]);
         }));
@@ -9346,7 +9406,8 @@ bool UnrealReader::flight_selection_commands(UObject* pawn,unsigned commands) {
         stop_navigation("");
         flight_targets_[flight_category_].clear();
         const auto detail=quest&&category==side_quests_category?journal_label(*quest)+". ":std::string{};
-        const auto reason=category==destination_category?tr("No destinations could be verified on the world map."):
+        const auto reason=category==treasures_category?radar_status(radar.state):
+            category==destination_category?tr("No destinations could be verified on the world map.") :
             tr("No visible flight targets.");
         speech_.say(flight_category_label(category)+". "+detail+reason);
         return true;
@@ -9377,8 +9438,12 @@ bool UnrealReader::flight_selection_commands(UObject* pawn,unsigned commands) {
     auto message=(category_changed||(commands&ReviewNavigation)?flight_category_label(category)+". ":"")+marker.label;
     const Vec3 above{marker.position.x,marker.position.y,spatial->origin.z};
     append_menu_text(message,describe_field_position(above,*spatial));
-    append_menu_text(message,trf("{0} of {1}",{std::to_string(index+1),std::to_string(count)}));
-    if(commands&ReviewNavigation)append_menu_text(message,airship_landing_status(pawn));
+    if(category!=treasures_category)
+        append_menu_text(message,trf("{0} of {1}",{std::to_string(index+1),std::to_string(count)}));
+    if(commands&ReviewNavigation) {
+        if(category==treasures_category)append_menu_text(message,tr("Fly to the search area and scan with the radar."));
+        else if(!marker.flight_interaction)append_menu_text(message,airship_landing_status(pawn));
+    }
     speech_.say(SpeechEvent{std::move(message),true,SpeechDelivery::LatestSelection});
     return true;
 }
@@ -9392,6 +9457,28 @@ NavigationFrame UnrealReader::flight_frame(UObject* pawn,NavigationFrame frame,b
         if(story.ready&&story.field_control&&story.flight_destination&&story.world==frame.world&&story.player==frame.player)
             destination=&*story.flight_destination;
         else frame.target_unavailable_reason="The current Story flight destination could not be verified.";
+    } else if(category==treasures_category) {
+        auto& selected=flight_targets_[flight_category_];
+        frame.target=selected;
+        const auto now=GetTickCount64();
+        if(refresh||flight_marker_player_!=frame.player||now-flight_marker_sample_>=200) {
+            flight_marker_.reset();
+            flight_marker_player_=frame.player;
+            flight_marker_sample_=now;
+            const auto radar=world_map(actor_world(pawn))?capture_treasure_radar():RadarSearch{};
+            if(radar.state!=RadarSearch::State::Active) {
+                frame.target_unavailable_reason=radar_status(radar.state);
+                return frame;
+            }
+            const auto marker=radar_marker(radar);
+            // A fresh route request may follow a successful scan. Never
+            // redirect an already running beacon to the next search.
+            if(refresh&&navigation_.mode()==NavigationMode::Off)frame.target=selected=marker.id;
+            if(selected==marker.id)flight_marker_=StoryFlightDestination{marker.position,marker.id,marker.label,
+                tr("In the search area. Scan with the radar.")};
+        }
+        if(flight_marker_&&flight_marker_->id==selected)destination=&*flight_marker_;
+        else frame.target_unavailable_reason="No active radar search.";
     } else {
         frame.target=flight_targets_[flight_category_];
         const auto now=GetTickCount64();
@@ -9432,8 +9519,12 @@ NavigationFrame UnrealReader::flight_frame(UObject* pawn,NavigationFrame frame,b
     frame.path_id=1;
     frame.path_sample_seconds=frame.sample_seconds;
     frame.arrival_message=destination->arrival_message;
+    // Leave room to brake while the ship is still within the scan or
+    // interaction volume. Walking tolerances are unchanged.
+    const auto radius=category==treasures_category?1.4:
+        (category==markers_category||category==espers_category)&&!frame.arrival_message.empty()?2.:frame.arrival_metres;
     if(category!=story_category&&std::hypot(goal.x-frame.position.x,goal.y-frame.position.y)<=
-        frame.arrival_metres*spatial->world_to_metres) {
+        radius*spatial->world_to_metres) {
         frame.activation_reached=true;
         if(frame.arrival_message.empty()) {
             frame.arrival_message=trf("Above {0}.",{frame.target_label});
@@ -9510,6 +9601,15 @@ NavigationFrame UnrealReader::navigation_frame(resonance::unreal::UObject* pawn,
     }
     // The moogle can reverse before the next ordinary quarter-second query.
     // Refresh on significant motion, with a rate limit on game-thread sweeps.
+    const auto local_walk=[&] {
+        auto* world=actor_world(pawn);
+        return !frame.mog_tag&&foreground&&live_target&&actor_world(live_target)==world&&
+            (navigation_category_<story_category||navigation_category_==shards_category||
+             navigation_category_==quest_givers_category)&&!dragons_maw(world)&&!world_map(world)&&
+            ground_travel(pawn)==NativeGroundTravel::Walking;
+    };
+    if(!navigation_path_.valid&&navigation_path_sample_!=0&&local_walk())
+        walkmap::grow(pawn,live_target);
     double refresh_interval=navigation_path_.valid?.25:.5;
     if(frame.mog_tag) {
         const auto& goal=active_target_->position;
@@ -9627,6 +9727,10 @@ NavigationFrame UnrealReader::navigation_frame(resonance::unreal::UObject* pawn,
         else {
             current=route_snapshot(pawn,live_target,goal,automatic,&navigation_path_reason_,navigation_path_id_,true,nullptr,
                 navigation_category_==side_quests_category);
+            if(!current&&local_walk()) {
+                walkmap::grow(pawn,live_target);
+                current=walkmap::route(pawn,live_target,goal,automatic,navigation_path_id_,&navigation_path_reason_);
+            }
             if(!current&&navigation_path_reason_.empty())
                 navigation_path_reason_="A complete native walking route is unavailable.";
             navigation_route_goal_=goal;
@@ -9713,6 +9817,7 @@ NavigationFrame UnrealReader::navigation_frame(resonance::unreal::UObject* pawn,
     frame.path_id=navigation_path_id_;frame.ground=navigation_ground_;frame.walking_path=navigation_ground_.has_value();
     frame.bypass_rejoin=navigation_bypass_rejoin_;
     frame.check_route_turns=automatic&&((navigation_capsule_room_&&(world_map(actor_world(pawn))||
+        zoldaad_capital_street(pawn)||
         sanctissimus_pot_ladder(live_target,active_target_->position)||mobliz_world(pawn)||waterfall_world(pawn)||arcane_library_world(pawn)||
         shrine_bridge||shrine_crate||shrine_water_switch(live_target,54)||shrine_water_switch(live_target,53)||
         shrine_water_switch(live_target,52)||shrine_basin_boat(live_target)||
@@ -9744,7 +9849,11 @@ NavigationFrame UnrealReader::navigation_frame(resonance::unreal::UObject* pawn,
         } else {frame.walking_path=false;frame.ground_unavailable_reason="The character's walking and braking state could not be read.";}
     }
     frame.route_unavailable_reason=navigation_path_reason_;
-    if(!automatic&&!frame.path.valid&&frame.use_beacon&&tablet_shard_actor(live_target)) {
+    // A live, selected area object can still give a bearing across a
+    // broken path. Never substitute this for Story, a quest leg or a chase.
+    if(!frame.path.valid&&frame.use_beacon&&!frame.mog_tag&&
+       (navigation_category_<story_category||navigation_category_==shards_category||
+        navigation_category_==quest_givers_category||tablet_shard_actor(live_target))) {
         if(const auto ctx=story_spatial_context(pawn)) {
             const auto p=active_target_->position;
             frame.shard_bearing=NavigationFrame::ShardBearing{
@@ -10746,6 +10855,9 @@ UnrealReader::~UnrealReader()=default;
 
 void UnrealReader::refresh_description_save(bool title,bool force) {
     if(title) {
+        encounters_.select({});
+        last_fight_.clear();
+        flight_marker_sample_=0;
         description_history_.select_save({});
         description_save_confirmed_=false;
         description_save_manager_=description_save_data_=nullptr;
@@ -10776,6 +10888,9 @@ void UnrealReader::refresh_description_save(bool title,bool force) {
     if(!slot) {
         description_save_confirmed_=false;
         if(!same_save) {
+            encounters_.select({});
+            last_fight_.clear();
+            flight_marker_sample_=0;
             description_history_.select_save({});
             description_save_data_=data;
             description_save_stamp_=0;
@@ -10783,6 +10898,14 @@ void UnrealReader::refresh_description_save(bool title,bool force) {
         return;
     }
     const auto key="save-"+std::to_string(*slot)+"-"+std::to_string(stamp);
+    // Autosaves update the timestamp on the same live save object.
+    // A load replaces the object. Never take encounter markers across it.
+    if(!same_save||stamp<description_save_stamp_) {
+        encounters_.select({});
+        last_fight_.clear();
+        flight_marker_sample_=0;
+    }
+    encounters_.select(key,same_save&&stamp>=description_save_stamp_);
     if(!same_save||!description_history_.continue_save(key))
         description_history_.select_save(key);
     description_save_data_=data;
@@ -10831,6 +10954,18 @@ void UnrealReader::tick(unsigned commands) {
     const bool battle_status_changed=battle_status!=battle_status_;
     if(battle_status_changed){battle_status_=battle_status;log("BATTLE "+battle_status);}
     const bool continuing_battle=battle.active&&!battle.context.empty()&&battle_context_==battle.context;
+    if(!battle.active)last_fight_.clear();
+    if(battle.active&&battle.context!=last_fight_&&!active_save.empty()&&p&&world_map(actor_world(p))&&
+       !native_airship(p)&&std::any_of(battle.units.begin(),battle.units.end(),[](const auto& unit) {
+           return unit.side==BattleSide::Enemy&&!unit.name.empty();
+       })) {
+        if(const auto spatial=story_spatial_context(p)) {
+            for(const auto& unit:battle.units)if(unit.side==BattleSide::Enemy)
+                encounters_.observed(unit.name,spatial->origin,spatial->world_to_metres);
+            last_fight_=battle.context;
+            log("NAV recorded world encounter spots="+std::to_string(encounters_.places.size()));
+        }
+    }
     auto* review_layout=battle.active&&battle_layout(top)&&!battle.prompt&&
         std::any_of(battle.units.begin(),battle.units.end(),[](const auto& unit){return unit.side==BattleSide::Ally;})?top:nullptr;
     if(battle_review_layout_!=review_layout||(review_layout&&!continuing_battle)) {
@@ -10975,6 +11110,25 @@ void UnrealReader::tick(unsigned commands) {
         else if(beacon_.preview(*direction))speech_.say(accessibility_menu_.direction_name());
         else speech_.say(tr("Vibration unavailable. Connect one controller with vibration and try again."));
     }
+    if(!battle.active)turn_feedback_actor_=-1;
+    if(battle.active&&battle.command_visible&&turn_feedback_actor_!=battle.actor&&
+       std::any_of(battle.units.begin(),battle.units.end(),[&](const auto& unit) {
+           return unit.id==battle.actor&&unit.side==BattleSide::Ally;
+       })) {
+        turn_feedback_actor_=battle.actor;
+        if(in_foreground&&!description_busy_)beacon_.notify(Feedback::Turn);
+    }
+    if(feedback_enabled(audio_settings_,Feedback::Landing)&&in_foreground&&!description_busy_&&
+       p&&story_capture.field_control&&!battle.active&&native_airship(p)) {
+        const auto now=GetTickCount64();
+        if(now>=landing_check_) {
+            landing_check_=now+250;
+            if(const auto can=airship_can_land(p)) {
+                if(*can&&landing_feedback_!=true)beacon_.notify(Feedback::Landing);
+                landing_feedback_=can;
+            }
+        }
+    } else landing_feedback_.reset();
     const auto proximity_now=std::chrono::steady_clock::now();
     if(proximity_world_!=story_capture.world||proximity_player_!=story_capture.player) {
         proximity_sample_={};
@@ -10982,13 +11136,16 @@ void UnrealReader::tick(unsigned commands) {
         proximity_world_=story_capture.world;
         proximity_player_=story_capture.player;
     }
-    const bool entity_cues=(audio_settings_.npc_enabled&&audio_settings_.npc_volume>0)||
+    const bool tactile_entities=feedback_enabled(audio_settings_,Feedback::Person);
+    const bool tactile_walls=feedback_enabled(audio_settings_,Feedback::Wall);
+    const bool entity_cues=tactile_entities||(audio_settings_.npc_enabled&&audio_settings_.npc_volume>0)||
         (audio_settings_.object_enabled&&audio_settings_.object_volume>0);
-    const bool wall_cues=audio_settings_.wall_enabled&&audio_settings_.wall_volume>0;
+    const bool wall_cues=tactile_walls||(audio_settings_.wall_enabled&&audio_settings_.wall_volume>0);
     if((!entity_cues&&!wall_cues)||battle.active||battle_results||(top&&!navigation_field_surface(top))||
-       !story_announcement_allowed(frame,foreground==GetCurrentProcessId(),beacon_.proximity_ready(),
+       !story_announcement_allowed(frame,foreground==GetCurrentProcessId(),tactile_entities||tactile_walls||beacon_.proximity_ready(),
            story_capture.field_control,description_busy_)) {
         beacon_.cancel_proximity();
+        nearby_feedback_.clear();wall_feedback_={};
         proximity_sample_={};
     } else if(proximity_now>=proximity_sample_) {
         stage="capture nearby field cues";
@@ -11000,6 +11157,25 @@ void UnrealReader::tick(unsigned commands) {
             stage="capture nearby walls";
             FieldWallCues walls;
             if(wall_cues)walls=capture_field_walls(p,*spatial,passages);
+            const auto grip=[](double azimuth){return azimuth<-20.?-1:azimuth>20.?1:0;};
+            if(tactile_entities) {
+                const FieldProximityCue* closest=nullptr;
+                for(const auto& group:entities)for(const auto& cue:group)
+                    if(cue.distance_metres<2.&&(!closest||cue.distance_metres<closest->distance_metres))closest=&cue;
+                if(!closest)nearby_feedback_.clear();
+                else if(closest->id!=nearby_feedback_) {
+                    nearby_feedback_=closest->id;
+                    beacon_.notify(closest->kind==FieldCueKind::Npc?Feedback::Person:object_feedback(closest->id),
+                        grip(closest->azimuth_degrees));
+                }
+            }
+            if(tactile_walls)for(std::size_t i=0;i<walls.size();++i) {
+                if(!walls[i]||walls[i]->distance_metres>1.3)wall_feedback_[i]=false;
+                else if(!wall_feedback_[i]&&walls[i]->distance_metres<.85) {
+                    wall_feedback_[i]=true;
+                    beacon_.notify(Feedback::Wall,grip(walls[i]->azimuth_degrees));
+                }
+            }
             beacon_.publish_proximity({std::move(entities),std::move(walls)});
         } else beacon_.cancel_proximity();
     }
@@ -11134,15 +11310,25 @@ void UnrealReader::tick(unsigned commands) {
         if(p&&navigation_field_surface(top)&&!frame.dialogue&&world_map(actor_world(p))) {
             if(const auto island=current_world_region(p))append_menu_text(screen,trf("Region. {0}.",{tr(world_regions[island])}));
         }
+        const bool radar_review=native_airship(p)&&flight_categories[flight_category_]==treasures_category;
         if(native_airship(p)&&navigation_field_surface(top)&&!frame.dialogue) {
             const auto control=capture_navigation_guard(true);
-            if(control.eligible)append_menu_text(screen,airship_landing_status(p));
+            if(control.eligible) {
+                if(radar_review&&world_map(actor_world(p))) {
+                    const auto search=capture_treasure_radar();
+                    auto status=search.state==RadarSearch::State::Active?
+                        radar_marker(search).label:radar_status(search.state);
+                    append_menu_text(status,screen);
+                    screen=std::move(status);
+                }
+                append_menu_text(screen,airship_landing_status(p));
+            }
         }
         if(const auto timer=displayed_timer();!timer.empty())screen+=(screen.empty()?"":". ")+timer;
-        const bool gear_review=frame.menu&&frame.menu->equipment_review.has_value();
-        if(const auto& snapshot=story_.snapshot();!gear_review&&snapshot.field_control&&!snapshot.nearby_clue.empty())
+        const bool omit_story=radar_review||(frame.menu&&frame.menu->equipment_review.has_value());
+        if(const auto& snapshot=story_.snapshot();!omit_story&&snapshot.field_control&&!snapshot.nearby_clue.empty())
             screen+=(screen.empty()?"":". ")+snapshot.nearby_clue;
-        if(const auto& snapshot=story_.snapshot();!gear_review&&snapshot.field_control&&!snapshot.next_step.empty()&&
+        if(const auto& snapshot=story_.snapshot();!omit_story&&snapshot.field_control&&!snapshot.next_step.empty()&&
             (snapshot.crossing||navigation_category_==story_category)) {
             if(screen.empty())screen=story_status(snapshot);
             else screen+=". "+snapshot.next_step;
@@ -11255,7 +11441,8 @@ void UnrealReader::tick(unsigned commands) {
                     if(directions) {
                         message=flight_instruction(rowing,airship_can_land(guard.pawn));
                         append_menu_text(message,rowing.target_label);
-                    } else append_menu_text(message,airship_landing_status(guard.pawn));
+                    } else if(flight_categories[flight_category_]!=treasures_category)
+                        append_menu_text(message,airship_landing_status(guard.pawn));
                 }
                 speech_.say(message);
             }
@@ -11316,9 +11503,10 @@ void UnrealReader::tick(unsigned commands) {
     }
     if(target_id_.empty())target_id_=memory.targets[navigation_category_];
     const bool category_changed=(commands&(PreviousCategory|NextCategory))!=0;
+    static_assert(std::tuple_size_v<decltype(memory.targets)> ==target_categories.size());
     const bool entering_markers=(commands&PreviousCategory)?navigation_category_==0:
         ((commands&NextCategory)&&navigation_category_==destination_category);
-    const bool need_markers=entering_markers||navigation_category_==markers_category||
+    const bool need_markers=entering_markers||navigation_category_==quest_givers_category||navigation_category_==markers_category||
         navigation_category_==side_quests_category||navigation_category_==regions_category||
         (navigation_category_==shards_category&&category_changed);
     auto markers=need_markers?
@@ -11335,7 +11523,7 @@ void UnrealReader::tick(unsigned commands) {
         if(category<markers_category)return true;
         if(category==side_quests_category&&quest)return true;
         return std::any_of(markers.begin(),markers.end(),[category](const auto& marker) {
-            return marker.side_quest==(category==side_quests_category);
+            return ground_marker_matches(marker,category);
         });
     };
     if(commands==static_cast<unsigned>(ReviewNavigation|ControllerOrigin)&&navigation_category_!=story_category&&
@@ -11440,7 +11628,8 @@ void UnrealReader::tick(unsigned commands) {
                 log("NAV explicit route points="+std::to_string(path?path->snapshot.points.size():0)+" reason="+reason);
                 const bool doorway=path&&!path->room_door.empty();
                 auto unavailable=reason.empty()?tr("A complete native walking route is unavailable."):tr(reason);
-                if(!guidance&&tablet_shard_actor(live_target)) {
+                if(!guidance&&(navigation_category_<story_category||navigation_category_==shards_category||
+                   navigation_category_==quest_givers_category||tablet_shard_actor(live_target))) {
                     if(const auto context=story_spatial_context(guard.pawn)) {
                         const auto bearing=describe_field_position(active_target_->position,*context);
                         if(!bearing.empty())unavailable+=" "+bearing;
@@ -11514,11 +11703,11 @@ void UnrealReader::tick(unsigned commands) {
     std::vector<Target> current;
     if(navigation_category_==story_category) {
         current=collect_story_targets(guard.pawn,story_.snapshot());
-    } else if(navigation_category_==markers_category||navigation_category_==side_quests_category||navigation_category_==regions_category) {
+    } else if(navigation_category_==markers_category||navigation_category_==side_quests_category||navigation_category_==regions_category||navigation_category_==quest_givers_category) {
         if(navigation_category_==regions_category)markers=region_markers(markers);
         const auto origin=controlled_agent_position(guard.pawn);
         for(const auto& marker:markers) {
-            if(marker.side_quest!=(navigation_category_==side_quests_category))continue;
+            if(!ground_marker_matches(marker,navigation_category_))continue;
             const auto distance=origin?std::hypot(marker.position.x-origin->x,marker.position.y-origin->y):0.;
             current.push_back({{marker.id,marker.label,marker.interactable?tr("Interaction available"):std::string{},
                 true,marker.interactable},marker.actor,distance,navigation_category_,path(marker.actor->GetClassPrivate()),marker.position});
@@ -11555,6 +11744,16 @@ void UnrealReader::tick(unsigned commands) {
             report=area_capture_report();
             const auto radius=getter<float>(object(guard.pawn,L"CapsuleComponent"),L"GetScaledCapsuleRadius").value_or(0.f);
             std::vector<std::string> unchecked;
+            // Interiors may share the same persistent level as a town.
+            // Only relax path filtering inside a known room. In a town with
+            // no such proof retain the existing doorway/route checks.
+            const auto passage=passage_map(guard.pawn);
+            const bool town=town_world(actor_world(guard.pawn));
+            const bool inn_map=zoldaad_capital_street(guard.pawn);
+            const bool in_inn=inn_map&&inside_box(zoldaad_inn,*origin);
+            const bool open_streets=mobliz_world(guard.pawn)||sian_world(actor_world(guard.pawn));
+            const auto section=(town||passage==PassageMap::Shrine)?
+                capture_walking_section(guard.pawn,false,*origin):std::nullopt;
             bool pickup_in_reach=false;
             for(auto& entry:entries) {
                 if(navigation_category_==shards_category) {
@@ -11566,29 +11765,37 @@ void UnrealReader::tick(unsigned commands) {
                 const bool moving_prompt=entry.category==1&&entry.type==L"CPP_MapGimmick_InteractEventTrigger";
                 // A shard can be visible on another floor or behind a live gate.
                 // Keep the pickup selectable. Movement still requires a complete route.
-                if(!entry.snapshot.interactable&&!moving_prompt&&!entry.tablet_shard) {
+                // The twelve pedestal prompts share one open chamber. A
+                // fresh route pass must not reset a slow browse to item one.
+                // Directions and walking still validate the selected route.
+                if(!entry.snapshot.interactable&&!moving_prompt&&!entry.tablet_shard&&!entry.chamber_pedestal) {
                     const auto check=browse.routes.find(entry.snapshot.id);
                     const bool person=entry.type==L"CPP_MapUnit_NPC";
                     const bool origin_matches=check!=browse.routes.end()&&
                         (same_area_origin(check->second.origin,*origin)||
                          nearby_area_origin(check->second.origin,*origin,radius));
-                    if(!origin_matches) {
-                        unchecked.push_back(entry.snapshot.id);
-                        continue;
-                    }
-                    if(!same_area_position(check->second.position,entry.position)&&
-                       !(person&&check->second.reachable&&nearby_area_origin(check->second.position,entry.position,radius))) {
-                        unchecked.push_back(entry.snapshot.id);
-                        continue;
-                    }
-                    if(!check->second.reachable) {
-                        selected_unreachable|=entry.snapshot.id==target_id_;
-                        continue;
+                    if(inn_map&&in_inn!=inside_box(zoldaad_inn,entry.position))continue;
+                    const bool same_room=section&&inside_box(section->bounds,entry.position);
+                    const bool independent=!inn_map&&(!town||open_streets||same_room)&&
+                        (passage==PassageMap::Other||same_room);
+                    if(!independent) {
+                        if(!origin_matches||(!same_area_position(check->second.position,entry.position)&&
+                           !(person&&check->second.reachable&&nearby_area_origin(check->second.position,entry.position,radius)))) {
+                            unchecked.push_back(entry.snapshot.id);
+                            continue;
+                        }
+                        if(!check->second.reachable) {
+                            selected_unreachable|=entry.snapshot.id==target_id_;
+                            continue;
+                        }
                     }
                 } else if(entry.snapshot.interactable&&entry.type==L"CPP_MapGimmick_FieldItem")pickup_in_reach=true;
                 current.push_back({std::move(entry.snapshot),entry.actor,entry.distance,entry.category,
                     std::move(entry.type),entry.position});
             }
+            std::stable_sort(current.begin(),current.end(),[](const auto& a,const auto& b) {
+                return a.distance==b.distance?a.snapshot.id<b.snapshot.id:a.distance<b.distance;
+            });
             std::stable_partition(current.begin(),current.end(),[](const auto& target) {
                 return target.snapshot.interactable;
             });

@@ -54,6 +54,10 @@ int main() {
         settings.beacon_volume == 90, "vibration has its own slider");
     check(value(settings, practice_index, false, 7) == "up-left" &&
         !adjust(settings, practice_index, Action::Confirm), "practice never changes saved options");
+    check(value(settings,sample_index,false,7)=="Your turn"&&!adjust(settings,sample_index,Action::Confirm),
+        "event practice does not change settings");
+    check(std::count_if(rows.begin(),rows.end(),[](const auto& row){return std::string_view(row.label)=="Vibration strength";})==1,
+        "single strength control");
     const auto repeat_index = battle_reset_index - 1;
     check(value(settings, repeat_index) == "Off" &&
         adjust(settings, repeat_index, Action::Confirm) &&

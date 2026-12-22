@@ -15,6 +15,12 @@ struct AudioSettings {
     bool repeat_battle_skill_descriptions=false;
     BeaconOutput beacon_output=BeaconOutput::Audio;
     int vibration_strength=60;
+    // Optional cues share the existing output selector and strength.
+    bool haptic_fine=false;
+    bool haptic_nearby=false;
+    bool haptic_walls=false;
+    bool haptic_landing=false;
+    bool haptic_battle=false;
     bool operator==(const AudioSettings&) const=default;
 };
 

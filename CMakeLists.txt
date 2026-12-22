@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(ResonanceAccess VERSION 0.2.116 LANGUAGES CXX)
+project(ResonanceAccess VERSION 0.2.117 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_MSVC_RUNTIME_LIBRARY MultiThreadedDLL)
@@ -160,7 +160,7 @@ if(WIN32 AND BUILD_NATIVE_MOD)
   add_library(ResonanceAccess SHARED src/Mod.cpp src/UnrealReader.cpp src/Speech.cpp src/NarrationOutput.cpp src/NavigationInput.cpp src/NarrationInput.cpp src/StoryInput.cpp src/AreaInput.cpp src/TutorialInput.cpp src/ControllerInput.cpp src/Version.rc)
   target_sources(ResonanceAccess PRIVATE src/LanguageInput.cpp src/DialogueSource.cpp)
   target_sources(ResonanceAccess PRIVATE src/DirectNavigation.cpp src/BattleInput.cpp src/NativeWalking.cpp src/AccessibilityMenu.cpp
-    src/EquipmentInput.cpp src/UnrealApi.cpp src/EngineHooks.cpp src/RouteBeaconOutput.cpp "${beacon_resource}")
+    src/EquipmentInput.cpp src/UnrealApi.cpp src/EngineHooks.cpp src/RouteBeaconOutput.cpp src/DualSenseHaptics.cpp "${beacon_resource}")
   # The logged and file versions come from project(); "-dev" marks the reader build players report.
   file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/version/ResonanceVersion.h" @ONLY CONTENT [[#pragma once
 #define RESONANCE_VERSION_NUMBERS @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
@@ -170,7 +170,7 @@ if(WIN32 AND BUILD_NATIVE_MOD)
   target_include_directories(ResonanceAccess PRIVATE "${PRISM_SDK}/include" generated "${CMAKE_CURRENT_BINARY_DIR}/version")
   target_compile_definitions(ResonanceAccess PRIVATE NOMINMAX UNICODE _UNICODE)
   target_compile_options(ResonanceAccess PRIVATE /W4 /permissive- /utf-8 /wd4100 /wd4324)
-  target_link_libraries(ResonanceAccess PRIVATE resonance_core resonance_minhook bcrypt ole32 user32 winmm)
+  target_link_libraries(ResonanceAccess PRIVATE resonance_core resonance_minhook bcrypt ole32 user32 winmm setupapi)
   set_target_properties(ResonanceAccess PROPERTIES OUTPUT_NAME ResonanceAccess)
   add_library(ResonanceReloadedHost SHARED tools/reloaded/ReloadedHost.cpp)
   target_compile_definitions(ResonanceReloadedHost PRIVATE NOMINMAX UNICODE _UNICODE)

@@ -1536,3 +1536,55 @@ Monster at the upper passage	上の通路にいるモンスター
 A monster blocks the passage. Choose People to approach it.	モンスターが道をふさいでいます。人物を選んで近づいてください。
 Direction only. No walking route.	方向のみです。徒歩ルートはありません。
 Walking route available.	徒歩ルートがあります。
+Treasures	お宝
+Open sea	外海
+Radar search {0} of 13. {1}	レーダー探索、全13件のうち{0}件目。{1}
+Fly to the search area and scan with the radar.	探索範囲まで飛んでレーダーを使ってください。
+In the search area. Scan with the radar.	探索範囲内です。レーダーを使ってください。
+No active radar search.	現在、レーダーで探索できるお宝はありません。
+Upgrade the radar to continue the treasure hunt.	宝探しを続けるにはレーダーを強化してください。
+All 13 radar treasures found.	レーダーのお宝を全13個発見しました。
+Inn entrance	宿屋の入口
+Exit from the inn	宿屋の出口
+Inn entrance. Ifrit rumor inside	宿屋の入口。中でイフリートの噂が聞けます
+Male Researcher. Ifrit rumor	男性研究員。イフリートの噂
+Ifrit rumor. Fly the Enterprise to the volcano	イフリートの噂。エンタープライズで火山へ向かってください
+Ifrit rumor. Volcano	イフリートの噂。火山
+Use the Enterprise to reach Ifrit. Choose Map Markers in flight.	エンタープライズでイフリートのもとへ向かいます。飛行中にマップマーカーを選んでください。
+Whip pedestal	鞭の台座
+Katana pedestal	刀の台座
+Garment pedestal	服の台座
+Accessory pedestal	アクセサリーの台座
+Cloak pedestal	マントの台座
+Bow pedestal	弓の台座
+Cuirass pedestal	胸当ての台座
+Greatsword pedestal	大剣の台座
+Rod pedestal	ロッドの台座
+Tome pedestal	魔導書の台座
+Firearm pedestal	銃の台座
+Hammer pedestal	ハンマーの台座
+Map Markers	マップマーカー
+Dirnado	ディルナド
+Mysidia	ミシディア
+Zoldaad	ゾルダード
+Pharm	ファルム
+Grandshelt	グランシェルト
+Olderion	オルデリオン
+Off the coast of {0}	{0}沖
+Automatic walking unavailable. Direction only.	自動歩行は使用できません。方向のみ。
+Quest givers	クエスト依頼人
+Exit to the island	島への出口
+PS5 fine haptics over USB	PS5の精細な振動（USB接続）
+Vibrate for people and objects	人や物に近づくと振動
+Vibrate for walls	壁に近づくと振動
+Vibrate when the airship can land	飛空艇が着陸可能になると振動
+Vibrate on your battle turns	バトルで味方の行動時に振動
+Feel each vibration	振動を試す
+Farming spots	稼ぎ場所
+Espers	幻獣
+Previous encounter. {0}	以前遭遇した敵。{0}
+Nearby person	近くの人
+Nearby object	近くの物
+Wall	壁
+Landing available	着陸可能
+Your turn	味方の行動

@@ -30,7 +30,8 @@ private:
     std::string armed_reset_save_;
     accessibility_menu_detail::Action request_{};
     int request_index_{-1};
-    int direction_{};
+    int direction_{},sample_{};
+    bool sampling_{};
     std::optional<int> preview_;
     bool practicing_{};
     bool open_{};

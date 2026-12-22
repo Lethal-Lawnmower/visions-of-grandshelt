@@ -475,6 +475,12 @@ inline const char* marker_kind_label(std::wstring_view interact_tag) {
 inline bool flight_world_landmark(bool flying,int map,unsigned type,std::wstring_view tag,bool default_display) {
     return flying&&map==1000&&type==6&&default_display&&tag==L"Field.Object.Interact.Type.Landmark";
 }
+inline bool ifrit_speaker_available(std::optional<int> stage) {
+    return stage==0||stage==10;
+}
+inline bool revealed_ifrit_pin(int map,unsigned type,int key,std::wstring_view tag,std::optional<int> stage) {
+    return map==1000&&type==5&&key==2&&tag==L"Field.Object.Interact.Type.MythicalBeast"&&stage==10;
+}
 inline bool disclosed_flight_destination(int map,std::optional<bool> known,std::optional<bool> visited) {
     return map>0&&map!=1000&&(known==true||visited==true);
 }

@@ -28,6 +28,7 @@ constexpr auto system_manager = L"/Script/mucha.CPP_SystemWidgetManager";
 constexpr auto gameplay_tag = L"/Script/GameplayTags.GameplayTag";
 constexpr auto menu_title = "Accessibility Options";
 constexpr int maximum_entries = 12;
+constexpr int maximum_widgets = std::max(maximum_entries,static_cast<int>(rows.size()));
 
 template<class T> struct NativeArray { T* data{}; int num{}, max{}; };
 static_assert(sizeof(NativeArray<FName>) == 16);
@@ -213,7 +214,7 @@ std::vector<UObject*> items(UObject* menu) {
     NativeArray<UObject*> list{};
     reinterpret_cast<GetItems>(fn)(reinterpret_cast<std::byte*>(menu) + 1048, &list);
     std::vector<UObject*> result;
-    if (list.data && list.num > 0 && list.num <= maximum_entries && list.max >= list.num)
+    if (list.data && list.num > 0 && list.num <= maximum_widgets && list.max >= list.num)
         result.assign(list.data, list.data + list.num);
     if (list.data) FMemory::Free(list.data);
     if (!std::ranges::all_of(result, [](UObject* row) { return is(row, system_item); })) return {};
@@ -373,7 +374,7 @@ bool AccessibilityMenu::before_event(UObject* object, UFunction* fn, void* param
 }
 
 std::string AccessibilityMenu::direction_name() const {
-    return tr(directions.at(direction_));
+    return tr(sampling_?samples.at(sample_):directions.at(direction_));
 }
 
 void AccessibilityMenu::tick(UObject* active, AudioSettings& settings, std::string_view save,
@@ -470,7 +471,7 @@ void AccessibilityMenu::tick(UObject* active, AudioSettings& settings, std::stri
                 open_ = true;
                 title_changed_ = true;
                 for (int index = 0; index < static_cast<int>(list.size()); ++index) {
-                    if (!show_setting(list[index], settings, index, direction_)) {
+                    if (!show_setting(list[index], settings, index, index==sample_index?sample_:direction_)) {
                         open_ = false;
                         break;
                     }
@@ -513,12 +514,15 @@ void AccessibilityMenu::tick(UObject* active, AudioSettings& settings, std::stri
             show_setting(list[request_index_], changed, request_index_)) settings = changed;
     }
     const auto index = focus(menu_);
-    practicing_ = index == practice_index;
+    sampling_=index==sample_index;
+    practicing_=index==practice_index||sampling_;
+    auto& choice=sampling_?sample_:direction_;
+    static_assert(samples.size()==8 && directions.size()==8);
     if (practicing_ && request_index_ == index) {
-        if (request == Action::Confirm) preview_ = direction_;
+        if (request == Action::Confirm) preview_ = choice+(sampling_?8:0);
         if (request == Action::Increase || request == Action::Decrease) {
-            const int next = (direction_ + (request == Action::Increase ? 1 : 7)) % 8;
-            if (show_setting(list[index], settings, index, next)) direction_ = next;
+            const int next = (choice + (request == Action::Increase ? 1 : 7)) % 8;
+            if (show_setting(list[index], settings, index, next)) choice = next;
             practicing_ = false; // Cancel the preceding example on a direction change.
         }
     }
@@ -542,7 +546,7 @@ void AccessibilityMenu::tick(UObject* active, AudioSettings& settings, std::stri
 
     if (index < 0 || index >= static_cast<int>(rows.size())) return;
     snapshot_ = MenuSnapshot{"accessibility-options", tr(rows[index].label),
-        reset_selected ? reset_value : value(settings, index, true, direction_),
+        reset_selected ? reset_value : value(settings, index, true, choice),
         index, static_cast<int>(rows.size()), true, true, !reset_selected || !save.empty()};
 }
 }

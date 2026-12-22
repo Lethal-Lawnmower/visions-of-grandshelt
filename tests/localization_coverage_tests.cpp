@@ -213,6 +213,14 @@ int main(int argc,char** argv) {
         if (reference.contains(key)) fail("Key now has a catalog row; remove it from known_missing",key);
         else if (!source.tr_keys.contains(key)) fail("Key is no longer a tr key; remove it from known_missing",key);
     }
+    // These labels reach tr through data tables, so the literal-call scan
+    // alone does not guarantee that every supported language can speak them.
+    for(const auto* key:{"Quest givers","Farming spots","Espers","Exit to the island",
+            "PS5 fine haptics over USB","Vibrate for people and objects","Vibrate for walls",
+            "Vibrate when the airship can land","Vibrate on your battle turns","Feel each vibration",
+            "Nearby person","Nearby object","Tablet Shard","Treasure chest","Save point","Wall",
+            "Landing available","Your turn"})
+        if(!reference.contains(key))fail("Missing navigation or controller label",key);
     if (source.tr_keys.size()<100) fail("Found too few tr keys; the source scan is broken","");
     std::cout<<source.tr_keys.size()<<" tr keys, "<<reference.size()<<" catalog keys, "
         <<known_missing.size()<<" known missing.\n";

@@ -37,6 +37,8 @@ Use the game's interaction button when Story guides you to a door, switch or per
 
 The mod follows the game's Text Language setting. French, German, Spanish (Spain), Japanese, Korean, Simplified Chinese and Traditional Chinese use the screen reader for displayed subtitles and audio descriptions. English audio descriptions use recordings.
 
+Version 0.2.117 adds an optional guide to the Enterprise’s 13 radar treasures, directions to the Ifrit rumor in Zoldaad and its revealed volcano, and all 12 active Chamber of Arms pedestals under Objects. Thanks to TheBlindOni for the contributions to quest giver lists, manual direction fallback, walking routes, flight navigation and optional DualSense feedback. [Navigation controls](docs/controls.md)
+
 Version 0.2.116 adds Tablet Shards and world map Regions to the navigation list. It improves Dragon’s Maw, announces battle speed changes, shortens Vision narration and adds descriptions for Limit Bursts and story scenes in Chapters 3 through 8. [0.2.116 beta notes](docs/release-notes-0.2.116.md)
 
 Version 0.2.115 adds a chase to Mog Tag. The beacon and auto-walk follow your chosen moogle. Press the interaction button when you hear "Tag now". If you miss, guidance resumes. A catch ends the chase. [0.2.115 beta notes](docs/release-notes-0.2.115.md)

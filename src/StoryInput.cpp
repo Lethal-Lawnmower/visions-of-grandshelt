@@ -2849,12 +2849,15 @@ bool capture_chapter_eight_leg(StorySnapshot& story,UObject* pawn,UObject* world
 }
 
 
-std::optional<int> optional_quest_progress(std::size_t slot) {
+std::optional<std::vector<int>> quest_progress_list() {
     auto* library=UObjectGlobals::StaticFindObject(L"/Script/mucha.Default__CPP_BFL_DBG_FlagSaveData");
     Call read(library,L"GetProgressList",48,0,48,{},true);
     if(!read||!read.progress_list_return())return {};
     read.invoke(library);
-    const auto values=copy_array(read.get<NativeArray<int>>(0),4096);
+    return copy_array(read.get<NativeArray<int>>(0),4096);
+}
+std::optional<int> optional_quest_progress(std::size_t slot) {
+    const auto values=quest_progress_list();
     if(!values||values->size()<=slot)return {};
     return (*values)[slot];
 }
@@ -3416,6 +3419,16 @@ std::optional<StoryShrineBridgeRoute> capture_story_shrine_bridge(UObject* pawn,
         if(reported.accept(error.what()))log(std::string("STORY Water Shrine bridge unavailable: ")+error.what());
         return {};
     }
+}
+RadarSearch capture_treasure_radar() {
+    try {
+        const auto values=quest_progress_list();
+        if(values&&values->size()>51)return radar_search((*values)[49],(*values)[51],story_progress_flag);
+    } catch(...) {}
+    return {};
+}
+bool ifrit_rumor_available() {
+    return ifrit_speaker_available(optional_quest_progress(18));
 }
 std::string field_gimmick_event(UObject* actor) {
     try {
@@ -4068,7 +4081,12 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
             return point.role==0&&point.map_kind==0&&point.map_id==*map&&point.object_target;
         });
         const bool flight_places=flying&&*map==1000&&(only_id.empty()||only_id.starts_with("marker:"));
-        if(entries.empty()&&!local_goal&&!flight_places)return result;
+        // The Zoldaad rumor marks the world map until the trial is won.
+        // Its pin can be absent from the cropped or hidden minimap.
+        const auto ifrit_stage=*map==1000&&(only_id.empty()||only_id.starts_with("marker:"))?
+            optional_quest_progress(18):std::nullopt;
+        const bool seek_ifrit=ifrit_stage==10;
+        if(entries.empty()&&!local_goal&&!flight_places&&!seek_ifrit)return result;
         // Current-world subsystems and the live registry.
         const auto minimap=world_scoped(L"CPP_MiniMapSubsystem",world);
         if(minimap.ambiguous||!native_shape(minimap.object,L"/Script/mucha.CPP_MiniMapSubsystem",392)||
@@ -4088,7 +4106,7 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
         // world map entrance. Registry membership alone discloses neither.
         const auto displayed=entries.size();
         const bool journal_pins=local_goal&&!intermediate&&(only_id.empty()||only_id.starts_with("side-quest:"))&&!blueprints_approach;
-        if(flight_places||journal_pins) {
+        if(flight_places||journal_pins||seek_ifrit) {
             for(const int id:*registry) {
                 if(selected&&*selected!=id)continue;
                 if(std::find(entries.begin(),entries.end(),id)==entries.end())entries.push_back(id);
@@ -4096,6 +4114,7 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
         }
         const auto units=copied_array<UObject*>(pawn,L"m_InteractMapUnitList",2584,512);
         const auto gimmicks=copied_array<UObject*>(pawn,L"m_pInteractMapGimmickList",2600,512);
+        std::map<int,std::string> offer_cache;
         for(std::size_t index=0;index<entries.size();++index) {
             const int id=entries[index];
             if(selected&&*selected!=id)continue;
@@ -4110,6 +4129,7 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
             const int key=pod<int>(data,0x6c);
             // TransitionPoint objects never have entries; the entry must be valid and not faded out.
             if(type==3||type>6||pod<unsigned char>(data,0)!=1)continue;
+            if(index>=displayed&&!flight_places&&!journal_pins&&!(seek_ifrit&&type==5&&key==2))continue;
             const bool default_display=pod<unsigned char>(data,1)==1;
             const bool edge=pod<unsigned char>(data,0x58)==1;
             if(!(pod<float>(data,0xcc)>0.f))continue;
@@ -4122,15 +4142,35 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
                journal_object_goal(goals,*map,{1,25}))continue;
             const bool unlisted=index>=displayed;
             if(unlisted&&tracked_pin&&(!journal_pins||!journal_object_goal(goals,*map,{type,key})))continue;
-            if(unlisted&&!tracked_pin&&!flight_places)continue;
+            if(unlisted&&!tracked_pin&&!flight_places&&!(seek_ifrit&&type==5&&key==2))continue;
             const bool blueprint_pin=blueprints_tracked&&tracked_pin&&type==2&&key==53;
             if(selected_blueprints&&!blueprint_pin)continue;
             FName tag{};std::memcpy(&tag,data+0x70,sizeof tag);
             const auto tag_name=tag.ComparisonIndex?tag.ToString():std::wstring{};
-            const bool verify_place=unlisted&&!tracked_pin;
+            const bool ifrit=!tracked_pin&&revealed_ifrit_pin(*map,type,key,tag_name,ifrit_stage);
+            if(!tracked_pin&&*map==1000&&type==5&&key==2&&!ifrit)continue;
+            const bool verify_place=unlisted&&!tracked_pin&&!ifrit;
             if(verify_place&&!flight_world_landmark(flying,*map,type,tag_name,default_display))continue;
             const char* kind=marker_kind_label(tag_name);
-            if(!tracked_pin&&(!default_display||!kind))continue;
+            // TheBlindOni #10. Only ask about a displayed NPC pin, never an
+            // off-map registry entry. Reject ambiguous related quests.
+            int offer_id=-1;
+            std::string offer_name;
+            if(!tracked_pin&&!unlisted&&type==1&&quest.object&&related->size()<=16) {
+                for(const int candidate:*related) {
+                    if(candidate<0||candidate==offer_id)continue;
+                    auto [it,inserted]=offer_cache.try_emplace(candidate);
+                    if(inserted) {
+                        const auto row=marker_quest(quest.object,candidate);
+                        if(row&&row->progression==0)it->second=row->name;
+                    }
+                    if(it->second.empty())continue;
+                    if(offer_id>=0){offer_id=-1;offer_name.clear();break;}
+                    offer_id=candidate;
+                    offer_name=it->second;
+                }
+            }
+            if(!tracked_pin&&offer_name.empty()&&(!default_display||!kind))continue;
             Call actor_call(field.object,L"GetActorAtId",16,8,8);
             if(!actor_call)throw std::runtime_error("The marker's actor could not be read safely.");
             actor_call.put(0,id);actor_call.invoke(field.object);
@@ -4151,14 +4191,19 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
                 if(quest_offer&&quest_offer->progression==0&&!quest_offer->name.empty())
                     offer_title=trf("{0}. {1}",{quest_offer->name,tr("Chairman")});
             }
+            if(!offer_title.empty())offer_id=beyond_the_blue;
+            else if(!offer_name.empty()) {
+                const auto giver=field_npc_label(actor);
+                offer_title=giver.empty()?offer_name:trf("{0}. {1}",{offer_name,giver});
+            }
             const bool side_quest=tracked_pin||!offer_title.empty();
-            const int marker_quest_id=tracked_pin?*tracked:side_quest?beyond_the_blue:-1;
+            const int marker_quest_id=tracked_pin?*tracked:offer_id;
             auto marker_id=blueprints?blueprints_marker:marker_identity_text({side_quest,marker_quest_id,id,type,key});
             const bool titan_rumor=!side_quest&&*map==1000&&type==5&&key==1&&
                 path(actor)==L"/Game/Map/Wld/GD/Wld_GD.Wld_GD:PersistentLevel.BP_DestAreaBox_C_0";
             // Flight uses revealed world-map pins beyond the minimap crop.
             // On foot only keep the explicit rumor exceptions outside it.
-            const bool retained=titan_rumor||
+            const bool retained=titan_rumor||ifrit||
                 (marker_id==selected_esper&&thunderclap_esper_marker(actor));
             if(!flying&&!tracked_pin&&!edge&&!retained&&!marker_within_minimap_range(
                 std::hypot(position->x-origin->x,position->y-origin->y),projection,zoom,range_x,range_y))continue;
@@ -4212,7 +4257,10 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
                     target_position=prompt->center;
                 }
                 label=tr("Sealing Stone");
-            } else if(flying&&*map==1000&&type==5&&key==2&&tag_name==L"Field.Object.Interact.Type.MythicalBeast") {
+            } else if(ifrit&&!flying) {
+                label=tr("Ifrit rumor. Fly the Enterprise to the volcano");
+                flight_interaction=true;
+            } else if(ifrit) {
                 // The revealed volcano pin is offset from the authored flight prompt.
                 auto* gate=UObjectGlobals::StaticFindObject(
                     L"/Game/Map/Wld/GD/Wld_GD.Wld_GD:PersistentLevel.BP_MapTransitionTrigger_C_3");
@@ -4221,7 +4269,7 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
                 if(!approach||approach->actor!=gate||!approach->event_only)continue;
                 target=gate;
                 target_position=approach->position;
-                label=tr(kind);
+                label=tr("Ifrit rumor. Volcano");
                 flight_interaction=true;
             } else if(*map==1000&&is(actor,L"/Script/mucha.CPP_MapLandmarkPoint")&&!thunderclap_esper_marker(actor)) {
                 const auto passage=capture_story_exit_route(pawn,actor);
@@ -4260,6 +4308,8 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
             marker.actor=target;
             marker.position=target_position;
             marker.side_quest=side_quest;
+            marker.offer=side_quest&&!tracked_pin;
+            marker.esper=!side_quest&&(titan_rumor||ifrit||tag_name==L"Field.Object.Interact.Type.MythicalBeast");
             marker.destination=destination;
             marker.flight_interaction=flight_interaction;
             marker.destination_map=destination_map;

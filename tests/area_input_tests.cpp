@@ -29,12 +29,18 @@ void world_region_guidance() {
 }
 void town_interactions_match_placements() {
     int boards=0,streetcars=0,warps=0,house_prompts=0;
+    std::array<bool,13> pedestals{};
     for(const auto& item:town_interactions::placements) {
         require(town_interactions::find(item.actor_path,item.id)==&item,
             "each supported interaction resolves to its unique native placement");
         require(town_interactions::find(item.actor_path,item.id+1000)==nullptr,
             "the actor path alone does not prove identity");
-        if(item.map==2000) {
+        if(item.map==3290) {
+            require(item.id>0&&item.id<=12&&!pedestals[item.id]&&item.category==2&&item.interaction==4&&
+                item.event_id.starts_with(L"12Arms_")&&item.event_id.ends_with(L"_Check")&&
+                std::string_view(item.label).ends_with(" pedestal"),"one named Check interaction per pedestal");
+            pedestals[item.id]=true;
+        } else if(item.map==2000) {
             ++house_prompts;
             require((item.id==39||item.id==40)&&item.interaction==4&&item.category==2&&item.event_id.empty(),
                 "the house checks use Objects and require a currently offered native event");
@@ -50,6 +56,7 @@ void town_interactions_match_placements() {
             }
         }
     }
+    require(std::count(pedestals.begin(),pedestals.end(),true)==12,"all twelve pedestals have distinct IDs");
     require(boards==8&&streetcars==5&&warps==4&&house_prompts==2,"the verified town placements are covered");
 }
 struct Candidate { TargetSnapshot snapshot; double distance{}; Vec3 position; };

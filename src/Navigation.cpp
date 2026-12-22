@@ -585,9 +585,9 @@ NavigationUpdate NavigationFollower::start(NavigationMode requested,const Naviga
     if(out.mode!=NavigationMode::Off) {
         const bool guiding=f.use_beacon&&(out.beacon||chase_!=Chase::Off);
         auto message=f.target_label.empty()?
-            tr(requested==NavigationMode::Automatic?"Automatic walking on.":
+            tr(out.mode==NavigationMode::Automatic?"Automatic walking on.":
                 guiding?"Navigation beacon on.":"Spoken guidance on."):
-            trf(requested==NavigationMode::Automatic?"Automatic walking on. {0}.":
+            trf(out.mode==NavigationMode::Automatic?"Automatic walking on. {0}.":
                 guiding?"Navigation beacon on. {0}.":"Spoken guidance on. {0}.",{f.target_label});
         if(requested==NavigationMode::Manual&&guiding&&out.beacon&&f.path.valid&&!f.path.points.empty()) {
             const auto direct=distance(f.position,f.path.points.back())/f.path.world_to_metres;
@@ -733,17 +733,21 @@ NavigationUpdate NavigationFollower::observe(const NavigationFrame& f,bool expli
     if(f.interaction_available)
         return arrive(f.target_label.empty()?tr("At target. Interaction available."):
             trf("At {0}. Interaction available.",{f.target_label}));
-    if(!f.path.valid&&mode_==NavigationMode::Manual&&f.use_beacon&&f.shard_bearing&&chase_==Chase::Off&&
+    if(!f.path.valid&&f.use_beacon&&f.shard_bearing&&chase_==Chase::Off&&
        std::isfinite(f.sample_seconds)&&f.sample_seconds>=0&&f.sample_seconds>=last_sample_) {
         const auto& b=*f.shard_bearing;
         const auto metres=std::hypot(b.offset.x,b.offset.y,b.offset.z)/b.scale;
         if(std::isfinite(metres)&&metres>0&&std::isfinite(b.scale)&&b.scale>0) {
             const auto angle=bearing(b.offset,PathSnapshot{{},b.right,b.up,b.scale});
             if(angle&&std::isfinite(*angle)) {
-                NavigationUpdate out;out.mode=mode_;
+                // #10: demote only after the live bearing has passed validation.
+                // Never auto-resume movement when the walking path returns.
+                const bool handover=mode_==NavigationMode::Automatic;
+                mode_=NavigationMode::Manual;
+                NavigationUpdate out;out.mode=mode_;out.stopped_auto=handover;
                 out.beacon=RouteBeaconCue{std::remainder(90.-*angle,360.),metres};
                 if(!shard_direction_||explicit_status) {
-                    auto hint=tr("Direction only. No walking route.");
+                    auto hint=handover?tr("Automatic walking unavailable. Direction only."):tr("Direction only. No walking route.");
                     if(!f.route_unavailable_reason.empty())hint+=" "+tr(f.route_unavailable_reason);
                     out.speech.push_back({hint,true});
                 }

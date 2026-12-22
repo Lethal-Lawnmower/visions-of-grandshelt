@@ -1,6 +1,6 @@
 #pragma once
 #include "resonance/AudioSettings.hpp"
-#include "resonance/BeaconHaptics.hpp"
+#include "resonance/FeedbackPatterns.hpp"
 #include "resonance/FieldProximity.hpp"
 #include "resonance/Navigation.hpp"
 #include <memory>
@@ -13,6 +13,7 @@ public:
     BeaconChannels channels(const AudioSettings&) const;
     bool preview(int direction);
     void cancel_preview();
+    void notify(Feedback kind,int side=0);
     void set_settings(const AudioSettings&);
     void publish(NavigationMode mode,const std::optional<RouteBeaconCue>& cue);
     bool proximity_ready() const;

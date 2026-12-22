@@ -1,5 +1,6 @@
 #include "../src/QuestApproaches.hpp"
 #include "../src/StoryInputValidation.hpp"
+#include "resonance/TreasureRadar.hpp"
 #include "../src/OpeningStoryValidation.hpp"
 #include "../src/ChapterTwoStory.hpp"
 #include "../src/ChapterThreeStory.hpp"
@@ -795,7 +796,40 @@ void destination_identity_changes() {
     require(first!=filtered_destination_epoch({}),
         "an unavailable destination list must never reuse an authorized signature");
 }
+void enterprise_radar_searches() {
+    using State=RadarSearch::State;
+    constexpr std::array steps{0,10,11,12,13,14,20,21,22,23,24,30,31};
+    std::array<std::optional<bool>,717> flags{};
+    flags.fill(false);
+    const auto flag=[&](int i){return flags.at(i);};
+    require(radar_search(30,0,flag).state==State::Unavailable,"no tutorial or locked treasures");
+    flags[702]=true;
+    require(radar_search(20,0,flag).number==1,"initial radar before the first upgrade");
+    for(int i=0;i<13;++i) {
+        const int tier=i<5?30:i<9?40:50;
+        const auto search=radar_search(tier,steps[i],flag);
+        require(search.state==State::Active&&search.number==i+1&&search.region&&
+            search.area.x!=0&&search.area.y!=0,"exactly the current search has an area");
+        require(search.offshore==(i==0||i==1||i==5||i==7||i==8||i==10),
+            "the guide distinguishes coastal searches from land and open sea");
+        flags[704+i]=std::nullopt;
+        require(radar_search(tier,steps[i],flag).state==State::Unavailable,"missing collected flag");
+        flags[704+i]=true;
+        require(radar_search(tier,steps[i],flag).state==State::Unavailable,"old scan expires at pickup");
+        if(i==4||i==8)require(radar_search(tier,steps[i+1],flag).state==State::Upgrade,
+            "the next search waits for the upgrade");
+    }
+    require(radar_search(50,32,flag).state==State::Complete,"all 13 collected");
+    require(radar_search(40,32,flag).state==State::Unavailable,"mismatched radar tier");
+}
 void minimap_marker_gates() {
+    constexpr auto esper=L"Field.Object.Interact.Type.MythicalBeast";
+    require(ifrit_speaker_available(0)&&ifrit_speaker_available(10)&&
+        !ifrit_speaker_available({})&&!ifrit_speaker_available(20),"Ifrit speaker limited to the active rumor");
+    require(revealed_ifrit_pin(1000,5,2,esper,10)&&!revealed_ifrit_pin(1000,5,2,esper,0)&&
+        !revealed_ifrit_pin(1000,5,2,esper,20)&&!revealed_ifrit_pin(1000,5,2,esper,{})&&
+        !revealed_ifrit_pin(1000,5,3,esper,10)&&!revealed_ifrit_pin(1000,5,2,L"",10)&&
+        !revealed_ifrit_pin(2110,5,2,esper,10),"only the current world map volcano rumor pin");
     constexpr auto landmark=L"Field.Object.Interact.Type.Landmark";
     require(flight_world_landmark(true,1000,6,landmark,true),
         "a hidden minimap can still have world destinations in flight");
@@ -1308,7 +1342,7 @@ int main() {
             factory_warp({16619,-4900,782})==13,"closest lower terrace teleport");
 
     int failures=0;
-    const std::array<std::pair<const char*,void(*)()>,53> tests{{
+    const std::array<std::pair<const char*,void(*)()>,54> tests{{
         {"journal_goal_maps",journal_goal_maps},
         {"siren_story_follows_the_door_ascent_and_return",siren_story_follows_the_door_ascent_and_return},
         {"thunderclap_crossing_uses_the_current_mountain_objective",thunderclap_crossing_uses_the_current_mountain_objective},
@@ -1344,6 +1378,7 @@ int main() {
         {"native_array_bounds",native_array_bounds},{"active_key_validation",active_key_validation},
         {"current_world_scope",current_world_scope},{"destination_identity_changes",destination_identity_changes},
         {"filtered_quest_authority",filtered_quest_authority},{"filtered_point_epoch",filtered_point_epoch},
+        {"enterprise_radar_searches",enterprise_radar_searches},
         {"minimap_marker_gates",minimap_marker_gates},
         {"point_authorization",point_authorization},{"unique_point_selection",unique_point_selection},
         {"objective_survives_destination_failure",objective_survives_destination_failure},

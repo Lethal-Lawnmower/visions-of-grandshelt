@@ -53,7 +53,9 @@ Move the stick toward the grip that vibrates. The length and number of taps tell
 - One long pulse on the left or right grip means left or right.
 - Two short taps on both grips mean down. Two on one grip mean down-left or down-right.
 
-Patterns repeat faster as the remaining route gets shorter. In Both mode each sound starts with the first tap. Vibration works with beacon volume at zero. The game’s own rumble takes priority. Use one vibration-capable XInput controller. When vibration is unavailable or set to zero, Both keeps the sound if available. If neither selected output is available, the reader speaks turns. Your saved choice stays in place.
+Patterns repeat faster as the remaining route gets shorter. In Both mode each sound starts with the first tap. Vibration works with beacon volume at zero. The game’s own rumble takes priority. Use one vibration-capable XInput controller or enable **PS5 fine haptics over USB** with a single wired DualSense or DualSense Edge. The reader uses the controller’s four-channel audio device when available and falls back to standard controller vibration when possible. When vibration is unavailable or set to zero, Both keeps the sound if available. If neither selected output is available, the reader speaks turns. Your saved choice stays in place.
+
+**Feel each vibration** lets you practice eight cues. Use left or right to choose, then Confirm to feel the example. The samples cover a person, an object, a Tablet Shard, a chest, a save point, a wall, a possible airship landing and your battle turn. In play, switch on the cues you want in Accessibility Options. People and objects, walls, landing and battle turns have separate switches. They start off and use the same strength as the navigation beacon. Select **Both** or **Vibration** to receive them. In Audio mode only deliberate practice can vibrate. Setting strength to zero also silences practice.
 
 ## Dialogue, tutorials, and field controls
 
@@ -91,9 +93,13 @@ Release RB and the right-stick click to begin automatic walking. The mod waits f
 
 In the **Village of Sunioo**, you can browse targets, ask for directions and follow the beacon on the ice. Auto-walk waits through the initial slide before steering. Use a movement control to take over. You may glide a little farther before you stop.
 
-Categories include All, People, Objects, Exits/doors/ladders, Save points, Story, Destinations, Tablet Shards and Regions. The available categories depend on your location. Most field lists show active targets with a walking route from your current location, including offscreen targets on the same reachable ground. People, objects and exits in another interior stay out of your list until you enter it. Offscreen moving actors update their positions live. Visible inn and shop icons distinguish those attendants. Each selection is remembered for its category and area, and navigation checks the target again when you start.
+Categories include All, People, Objects, Exits/doors/ladders, Save points, Story, Destinations, Tablet Shards and Regions. The available categories depend on your location. Field lists keep active targets available while routes are checked. Interaction prompts come first, then other targets by distance. People, objects and exits in another interior stay out of your list until you enter it. Offscreen moving actors update their positions live. Visible inn and shop icons distinguish those attendants. Each selection is remembered for its category and area, and navigation checks the target again when you start.
 
 **Map Markers** appears when the game shows supported minimap icons, such as the Vision shop.
+
+**Quest givers** lists offers associated with displayed characters. Choose the quest and person, then use F8, the beacon or auto-walk. Starting an offer still takes a conversation. **Side Quests** keeps the Journal objective and nearby offers.
+
+If an area target has no verified walking path, F8 can still give its bearing. A request for auto-walk can start the manual beacon with “Direction only.” You may be on another floor or across a barrier. Follow any spoken instructions for the obstruction. Guidance can recover a path as you move. Start auto-walk again when you want the reader to take over walking.
 
 Choose **Tablet Shards** with Home or End, or RB and D-pad Left or Right. Page Up and Page Down, or RB and D-pad Up and Down, cycle through active shards in the loaded area. F8 reads the route or explains the obstruction and gives the direction, distance and height difference. Use Delete or RB and left-stick click for the beacon. If you hear “Direction only,” the beacon points straight at the shard and can point across a wall or another floor. It switches back to the walking route when one becomes available. Auto-walk needs a verified walking route. Pick up the shard with the game’s interaction button.
 
@@ -131,7 +137,9 @@ Use Page Up/Down or RB and D-pad Up/Down to choose a Story target. Start auto-wa
 
 In the Village of Kol, Story guides you to the inn door, the innkeeper, and the Chocobo Stablehand as the objective advances. While riding a chocobo on the world map, use the field controls for target browsing, F8 directions, the beacon, and auto-walk. The beacon recalculates from where you steer the chocobo, and manual movement cancels auto-walk.
 
-While flying the Enterprise, use Home and End or RB with D-pad Left and Right to browse Story, Destinations, Map Markers, Side Quests, Landing Spots and Regions. Choose a target with Page Up or Page Down, or RB with D-pad Up and Down. You can review a tracked objective even when it has no visible flight target.
+While flying the Enterprise, use Home and End or RB with D-pad Left and Right to browse Story, Destinations, Map Markers, Side Quests, Landing Spots, Regions, Treasures, Quest givers, Farming spots and Espers. Choose a target with Page Up or Page Down, or RB with D-pad Up and Down. You can review a tracked objective even when it has no visible flight target.
+
+**Farming spots** remembers world-map encounters in the current save session. An entry gives the enemy’s name and guides you back to where you encountered it. Encounters can vary. Check landing availability before descending. Loading a different save or returning to the title clears these entries. **Espers** groups revealed Esper markers. Both lists appear only when they have entries. Landing leaves the choice of a walking target to you.
 
 **Destinations** stays next to Story in flight. If you hide the minimap, the list can still guide you to active entrances for places the world map marks as known or visited. If no destination can be verified, the reader says so. This does not change where you can land or use Fast Travel.
 
@@ -140,6 +148,12 @@ Press F8 for the steering direction, horizontal distance and current landing sta
 On the world map, **Regions** groups the places already revealed by the game. Choose a region and listen for the landmark used as its destination. On foot or in the air, use F8 to check the route or heading. The reader names the region when you enter it. F9 repeats the current region when the game identifies one. You still steer and land the airship yourself.
 
 **Landing Spots** is an optional guide to two clearings. Choose Dirnado for Cactuars and MRP, or the snowy island in Mysidia for EXP. Encounters vary. Check the landing cue before trying to land.
+
+**Treasures** appears in flight after you unlock the treasure radar. It guides you to the current search area, one of 13. An offshore location names the coast to aim for. Press F8 for a heading or Delete for a beacon. When you hear “In the search area,” slow down and use the game’s radar while airborne. Follow the radar clues if you drift past the spot. F5 repeats the current clue while it’s on screen. After collecting a treasure, press F9 for the next search or an upgrade reminder. Story still handles the initial crater signal.
+
+To find the **Ifrit rumor**, choose the inn under **Exits, doors and ladders** in Zoldaad, then choose **Male Researcher. Ifrit rumor** under **People** inside. Speak to him yourself. Once the game marks the volcano, choose **Map Markers** in flight. Follow the beacon and use the game’s interaction control above the volcano. You can keep the minimap hidden.
+
+In the **Chamber of Arms**, choose **Objects** to browse the active pedestals by equipment type. Press F8 for directions, Delete for a beacon or Right Shift+Delete for auto-walk. Inspect the pedestal with the game’s interaction control.
 
 For **Errand’s End**, select Side Quests in Waterfall Way. Follow the passage behind the waterfall, climb the ladder with the game's controls and start guidance again on the upper path. For **Victoria Revivified**, listen for the destination to choose at the Mysidia warp. When the quest sends you to the island, select Side Quests in flight to find a clearing. Once on foot, start Side Quests guidance again to reach the lizards.
 

@@ -1536,3 +1536,55 @@ Monster at the upper passage	위쪽 통로의 몬스터
 A monster blocks the passage. Choose People to approach it.	몬스터가 길을 막고 있습니다. 사람을 선택해 접근하세요.
 Direction only. No walking route.	방향만 안내합니다. 도보 경로가 없습니다.
 Walking route available.	도보 경로가 있습니다.
+Treasures	보물
+Open sea	먼바다
+Radar search {0} of 13. {1}	레이더 탐색 13개 중 {0}번째. {1}
+Fly to the search area and scan with the radar.	탐색 구역으로 날아가 레이더를 사용하세요.
+In the search area. Scan with the radar.	탐색 구역입니다. 레이더를 사용하세요.
+No active radar search.	진행 중인 레이더 탐색이 없습니다.
+Upgrade the radar to continue the treasure hunt.	보물찾기를 계속하려면 레이더를 강화하세요.
+All 13 radar treasures found.	레이더로 보물 13개를 모두 찾았습니다.
+Inn entrance	여관 입구
+Exit from the inn	여관 출구
+Inn entrance. Ifrit rumor inside	여관 입구. 안에서 이프리트 소문을 들을 수 있습니다
+Male Researcher. Ifrit rumor	남성 연구원. 이프리트 소문
+Ifrit rumor. Fly the Enterprise to the volcano	이프리트 소문. 엔터프라이즈를 타고 화산으로 가세요
+Ifrit rumor. Volcano	이프리트 소문. 화산
+Use the Enterprise to reach Ifrit. Choose Map Markers in flight.	엔터프라이즈로 이프리트에게 가세요. 비행 중에 지도 마커를 선택하세요.
+Whip pedestal	채찍 받침대
+Katana pedestal	도 받침대
+Garment pedestal	옷 받침대
+Accessory pedestal	액세서리 받침대
+Cloak pedestal	망토 받침대
+Bow pedestal	활 받침대
+Cuirass pedestal	흉갑 받침대
+Greatsword pedestal	대검 받침대
+Rod pedestal	로드 받침대
+Tome pedestal	마도서 받침대
+Firearm pedestal	총 받침대
+Hammer pedestal	망치 받침대
+Map Markers	지도 마커
+Dirnado	딜나도
+Mysidia	미시디아
+Zoldaad	졸다드
+Pharm	파름
+Grandshelt	그랑셸트
+Olderion	올데리온
+Off the coast of {0}	{0} 앞바다
+Automatic walking unavailable. Direction only.	자동 걷기를 사용할 수 없습니다. 방향만 안내합니다.
+Quest givers	퀘스트 의뢰인
+Exit to the island	섬으로 가는 출구
+PS5 fine haptics over USB	USB 연결 PS5 정밀 진동
+Vibrate for people and objects	사람과 물체 근처에서 진동
+Vibrate for walls	벽 근처에서 진동
+Vibrate when the airship can land	비공정 착륙이 가능할 때 진동
+Vibrate on your battle turns	전투 중 아군 차례에 진동
+Feel each vibration	진동별로 체험하기
+Farming spots	파밍 장소
+Espers	환수
+Previous encounter. {0}	이전에 만난 적. {0}
+Nearby person	근처 사람
+Nearby object	근처 물체
+Wall	벽
+Landing available	착륙 가능
+Your turn	아군 차례

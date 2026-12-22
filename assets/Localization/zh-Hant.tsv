@@ -1536,3 +1536,55 @@ Monster at the upper passage	上層通道的怪物
 A monster blocks the passage. Choose People to approach it.	怪物擋住了去路。選擇人物以靠近牠。
 Direction only. No walking route.	僅提示方向。沒有步行路線。
 Walking route available.	已有步行路線。
+Treasures	寶藏
+Open sea	外海
+Radar search {0} of 13. {1}	雷達搜尋，第{0}處，共13處。{1}
+Fly to the search area and scan with the radar.	飛到搜尋區域並使用雷達。
+In the search area. Scan with the radar.	已進入搜尋區域。請使用雷達。
+No active radar search.	目前沒有雷達搜尋任務。
+Upgrade the radar to continue the treasure hunt.	請升級雷達以繼續尋寶。
+All 13 radar treasures found.	已找到全部13處雷達寶藏。
+Inn entrance	旅店入口
+Exit from the inn	旅店出口
+Inn entrance. Ifrit rumor inside	旅店入口。可在裡面打聽伊弗利特的傳聞
+Male Researcher. Ifrit rumor	男研究員。伊弗利特的傳聞
+Ifrit rumor. Fly the Enterprise to the volcano	伊弗利特的傳聞。駕駛企業號飛往火山
+Ifrit rumor. Volcano	伊弗利特的傳聞。火山
+Use the Enterprise to reach Ifrit. Choose Map Markers in flight.	搭乘企業號前往伊弗利特處。飛行時選擇地圖標記。
+Whip pedestal	鞭子底座
+Katana pedestal	武士刀底座
+Garment pedestal	衣服底座
+Accessory pedestal	飾品底座
+Cloak pedestal	披風底座
+Bow pedestal	弓底座
+Cuirass pedestal	胸甲底座
+Greatsword pedestal	大劍底座
+Rod pedestal	魔棒底座
+Tome pedestal	魔導書底座
+Firearm pedestal	槍械底座
+Hammer pedestal	錘子底座
+Map Markers	地圖標記
+Dirnado	迪爾納多
+Mysidia	米西迪亞
+Zoldaad	佐爾達多
+Pharm	法爾姆
+Grandshelt	格蘭謝爾特
+Olderion	奧爾德里昂
+Off the coast of {0}	{0}近海
+Automatic walking unavailable. Direction only.	自動行走無法使用。僅指示方向。
+Quest givers	任務委託人
+Exit to the island	通往島嶼的出口
+PS5 fine haptics over USB	PS5 USB 精細觸覺回饋
+Vibrate for people and objects	靠近人物和物件時震動
+Vibrate for walls	靠近牆壁時震動
+Vibrate when the airship can land	飛空艇可以降落時震動
+Vibrate on your battle turns	輪到我方行動時震動
+Feel each vibration	體驗各種震動
+Farming spots	刷怪地點
+Espers	幻獸
+Previous encounter. {0}	曾在這裡遇到的敵人。{0}
+Nearby person	附近的人物
+Nearby object	附近的物件
+Wall	牆壁
+Landing available	可以降落
+Your turn	我方回合

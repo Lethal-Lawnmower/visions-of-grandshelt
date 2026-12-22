@@ -552,6 +552,7 @@ struct RouteBeaconOutput::Impl {
     std::atomic<bool> audio_ready{};
     std::atomic<bool> running{true};
     ProximityOutput proximity;
+    DualSenseHaptics usb;
     std::thread worker{[this]{run();}};
 
     ~Impl() {
@@ -564,18 +565,30 @@ struct RouteBeaconOutput::Impl {
     }
     BeaconChannels channels(const AudioSettings& s,bool allow_retry=false) const {
         const bool pad=running&&s.beacon_output!=BeaconOutput::Audio&&s.vibration_strength>0&&
-            controller_beacon_pad(allow_retry).has_value();
+            ((s.haptic_fine&&usb.available())||controller_beacon_pad(allow_retry).has_value());
         return beacon_channels(s,audio_ready,pad);
     }
     void stop_pulse() {
         if(!pulse)return;
-        if(pulse->on)retry_stop=!stop_controller_tap();
+        if(pulse->slot==usb_slot)usb.cancel();
+        else if(pulse->on)retry_stop=!stop_controller_tap();
         pulse.reset();
     }
-    bool start_pulse(int direction,bool preview) {
+    static constexpr unsigned usb_slot=std::numeric_limits<unsigned>::max();
+    bool start_pulse(int direction,bool preview,int side=0) {
         stop_pulse();
+        if(!settings.vibration_strength)return false;
+        const auto cue=feedback_pattern(direction,settings.vibration_strength,side);
+        const auto pattern=cue.rumble;
+        if(settings.haptic_fine&&usb.play({cue.notes.data(),cue.count})) {
+            const auto& last=cue.notes[cue.count-1];
+            auto timed=pattern;
+            timed.duration_ms=static_cast<unsigned>(std::ceil((last.delay_seconds+last.seconds)*1000.))+25;
+            timed.pair=false;
+            pulse=Pulse{timed,usb_slot,direction,preview,Clock::now()};
+            return true;
+        }
         const auto pad=controller_beacon_pad(true);
-        const auto pattern=beacon_pattern(direction,settings.vibration_strength);
         if(!pad||!start_controller_tap(*pad,pattern.motors))return false;
         pulse=Pulse{pattern,*pad,direction,preview,Clock::now()};
         return true;
@@ -585,10 +598,11 @@ struct RouteBeaconOutput::Impl {
         auto& p=*pulse;
         const auto elapsed=std::chrono::duration_cast<std::chrono::milliseconds>(now-p.start).count();
         if(!game_focused()||elapsed>=(p.pattern.pair?270u:p.pattern.duration_ms)||
-           controller_beacon_pad()!=p.slot) {
+           (p.slot==usb_slot?!usb.available():controller_beacon_pad()!=p.slot)) {
             stop_pulse();
             return;
         }
+        if(p.slot==usb_slot)return;
         const bool on=p.pattern.on(elapsed);
         if(on==p.on)return;
         if(!on)retry_stop=!stop_controller_tap();
@@ -597,10 +611,17 @@ struct RouteBeaconOutput::Impl {
     }
     bool preview(int direction) {
         std::lock_guard lock(mutex);
-        if(!running||!game_focused()||direction<0||direction>=8)return false;
+        if(!running||!game_focused()||direction<0||direction>=16)return false;
         if(!start_pulse(direction,true))return false;
         wake.notify_one();
         return true;
+    }
+    void notify(Feedback kind,int side) {
+        std::lock_guard lock(mutex);
+        if(!running||!game_focused()||!feedback_enabled(settings,kind)||pulse)return;
+        // Navigation takes priority. Environmental cues never interrupt a pulse.
+        if(current&&kind!=Feedback::Landing)return;
+        if(start_pulse(static_cast<int>(kind),false,side))wake.notify_one();
     }
     void cancel_preview() {
         std::lock_guard lock(mutex);
@@ -612,10 +633,10 @@ struct RouteBeaconOutput::Impl {
             audio_gain(s.wall_volume,s.wall_enabled)});
         {
             std::lock_guard lock(mutex);
-            if(settings.beacon_volume==s.beacon_volume&&settings.beacon_output==s.beacon_output&&
-               settings.vibration_strength==s.vibration_strength)return;
-            settings=s;
+            if(settings==s)return;
             stop_pulse();
+            settings=s;
+            usb.configure(s.haptic_fine&&s.beacon_output!=BeaconOutput::Audio,s.vibration_strength);
             ++generation;
         }
         wake.notify_one();
@@ -630,7 +651,7 @@ struct RouteBeaconOutput::Impl {
             // A temporarily missing bearing holds the cadence, but must
             // never leave the motors running or finish a stale pair.
             if(active_mode!=mode)++generation;
-            if(pulse&&!pulse->preview&&(!valid||active_mode!=mode||
+            if(pulse&&!pulse->preview&&pulse->direction<8&&(!valid||active_mode!=mode||
                beacon_direction(cue->azimuth_degrees,pulse->direction)!=pulse->direction))stop_pulse();
             active_mode=mode;
             if(valid)current=Sample{mode,*cue,Clock::now()};
@@ -683,7 +704,7 @@ struct RouteBeaconOutput::Impl {
                 lock.lock();
                 continue;
             }
-            if(pulse&&pulse->preview){wake.wait_for(lock,6ms);continue;}
+            if(pulse&&(pulse->preview||pulse->direction>=8)){wake.wait_for(lock,6ms);continue;}
             if(!current){
                 if(retry_stop)wake.wait_for(lock,50ms);
                 else wake.wait(lock);
@@ -748,6 +769,7 @@ BeaconChannels RouteBeaconOutput::channels(const AudioSettings& s) const {
     return impl_?impl_->channels(s):BeaconChannels{};
 }
 bool RouteBeaconOutput::preview(int direction) {return impl_&&impl_->preview(direction);}
+void RouteBeaconOutput::notify(Feedback kind,int side) {if(impl_)impl_->notify(kind,side);}
 void RouteBeaconOutput::cancel_preview() {if(impl_)impl_->cancel_preview();}
 void RouteBeaconOutput::set_settings(const AudioSettings& settings) {
     if(impl_)impl_->set_settings(settings);

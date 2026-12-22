@@ -10,6 +10,7 @@
 #include "resonance/RouteBeaconOutput.hpp"
 #include "resonance/Story.hpp"
 #include "resonance/StoryInput.hpp"
+#include "resonance/EncounterSpots.hpp"
 #include "resonance/BattleInput.hpp"
 #include "resonance/ActivationGoal.hpp"
 #include "resonance/AccessibilityMenu.hpp"
@@ -109,7 +110,7 @@ private:
     std::string proximity_world_,proximity_player_;
     StoryTracker story_;
     std::atomic<bool> story_dirty_{true};
-    struct TargetSelection {std::array<std::string,11> targets;};
+    struct TargetSelection {std::array<std::string,12> targets;};
     std::unordered_map<std::string,TargetSelection> navigation_selections_;
     std::string navigation_selection_context_;
     std::size_t navigation_category_{};
@@ -206,7 +207,14 @@ private:
     bool vibration_fallback_announced_{};
     resonance::unreal::UObject* refresh_navigation_target(resonance::unreal::UObject*);
     std::size_t flight_category_{};
-    std::array<std::string,6> flight_targets_;
+    std::array<std::string,10> flight_targets_;
+    EncounterSpots encounters_;
+    std::string last_fight_;
+    int turn_feedback_actor_{-1};
+    std::optional<bool> landing_feedback_;
+    unsigned long long landing_check_{};
+    std::string nearby_feedback_;
+    std::array<bool,4> wall_feedback_{};
     RegionAnnouncements regions_;
     std::uint64_t next_region_sample_{};
     FlightProgress flight_progress_;

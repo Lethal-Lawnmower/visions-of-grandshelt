@@ -1,6 +1,7 @@
 #pragma once
 #include "resonance/ActivationGoal.hpp"
 #include "resonance/Story.hpp"
+#include "resonance/TreasureRadar.hpp"
 #include "resonance/UnrealApi.hpp"
 #include <string>
 #include <string_view>
@@ -27,6 +28,7 @@ struct NativeMapMarker {
     Vec3 position;
     bool side_quest{}, interactable{}, destination{}, flight_interaction{};
     int destination_map{};
+    bool offer{},esper{};
 };
 unsigned current_world_region(unreal::UObject* pawn);
 // minimap_vm is the caller's current, owned and displayed CPP_VM_MiniMap. only_id limits
@@ -39,6 +41,9 @@ std::optional<NativeMapMarker> capture_thunderclap_esper(unreal::UObject* pawn,s
 // quest actors and audited opening continuations. Never loads future assets.
 StorySnapshot capture_story_input(resonance::unreal::UObject* controlled_pawn,const StorySnapshot& previous);
 std::optional<ActivationBox> capture_antlion_sinkhole(resonance::unreal::UObject* pawn,Vec3 feet);
+// Zoldaad's local rumor is separate from the Journal's tracked objective.
+bool ifrit_rumor_available();
+RadarSearch capture_treasure_radar();
 // Resolve the currently active native interaction event without starting it.
 std::string field_gimmick_event(resonance::unreal::UObject* actor);
 bool field_gimmick_offers_event(resonance::unreal::UObject* actor,std::string_view expected);
