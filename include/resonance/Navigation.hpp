@@ -102,6 +102,7 @@ struct NavigationFrame {
     // this frame's checks. Blocked-progress and hold timers skip that time.
     double stall_seconds{};
     bool mog_tag{}; // This exact moving prompt is still a live participant.
+    bool mog_crossing{}; // At a crossing, stay ready for the next pass.
     // A live pickup bearing can guide a manual search across floors. It never
     // promotes a failed query to a walking path or supplies any movement.
     struct ShardBearing { Vec3 offset,right,up; double scale; };

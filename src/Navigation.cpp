@@ -643,7 +643,8 @@ NavigationUpdate NavigationFollower::hold_chase(const NavigationFrame& f) {
             out.speech.push_back({tr("Tag now."),true});
         else if(chase_==Chase::Following&&!chase_hint_given_) {
             chase_hint_given_=true;
-            out.speech.push_back({tr("Near the moogle. Tag it when the prompt appears."),false});
+            out.speech.push_back({tr(f.mog_crossing?"Wait here for the tag prompt.":
+                "Near the moogle. Tag it when the prompt appears."),false});
         }
     }
     chase_=next;
@@ -717,7 +718,7 @@ NavigationUpdate NavigationFollower::observe(const NavigationFrame& f,bool expli
     if(!std::isfinite(f.arrival_metres)||f.arrival_metres<.02||f.arrival_metres>arrival_radius)
         return stop(tr("Navigation stopped. The destination arrival distance could not be verified."));
     if(chase_!=Chase::Off&&(!f.target_available||!f.mog_tag))
-        return stop(tr("Navigation stopped. Target is no longer available."));
+        return stop(tr("Moogle chase ended."));
     if(!f.target_available)return stop(f.target_unavailable_reason.empty()?tr("Navigation stopped. Target is no longer available."):
         trf("Navigation stopped. {0}",{tr(f.target_unavailable_reason)}));
     if(mode_==NavigationMode::Automatic&&f.manual_input) return stop(tr("Automatic walking cancelled by movement."));

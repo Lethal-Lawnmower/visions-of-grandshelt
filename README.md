@@ -37,6 +37,8 @@ Use the game's interaction button when Story guides you to a door, switch or per
 
 The mod follows the game's Text Language setting. French, German, Spanish (Spain), Japanese, Korean, Simplified Chinese and Traditional Chinese use the screen reader for displayed subtitles and audio descriptions. English audio descriptions use recordings.
 
+Version 0.2.119 adds guidance for **More Mog Tag** and **Even More Mog Tag**. Follow the beacon to a tagging spot, then press the interaction button when you hear “Tag now.” In Duggle, **Objects** distinguishes the chest behind the rock from the one by the shops. [0.2.119 beta notes](docs/release-notes-0.2.119.md)
+
 Version 0.2.118 restores world map route checks and browsing order on foot and on a chocobo. Nearby exits and objects are easier to find. Airship navigation, quests, Regions and treasure guidance are unchanged. [0.2.118 beta notes](docs/release-notes-0.2.118.md)
 
 Version 0.2.117 adds an optional guide to the Enterprise’s 13 radar treasures, directions to the Ifrit rumor in Zoldaad and its revealed volcano, and all 12 active Chamber of Arms pedestals under Objects. Thanks to TheBlindOni for the contributions to quest giver lists, manual direction fallback, walking routes, flight navigation and optional DualSense feedback. [Navigation controls](docs/controls.md)

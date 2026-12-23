@@ -1323,6 +1323,23 @@ int main() {
     using namespace quest_approach;
     require(active_moogle(500,"SubEv_C05_MogChase_05_NPC01")&&active_moogle(501,"SubEv_C05_MogChase_05_NPC02")&&
             active_moogle(502,"SubEv_C05_MogChase_05_NPC03"),"all three live chase prompts");
+    for(int id=500;id<=508;++id) {
+        const int number=1+(id-500)%3;
+        require(mog_number(id)==number&&mog_quest(id)==34+(id-500)/3&&
+            active_moogle(id,"SubEv_C05_MogChase_05_NPC0"+std::to_string(number))&&
+            !active_moogle(id,"")&&!active_moogle(id,"SubEv_C05_MogChase_09_library"),
+            "each round reuses only its own three active NPC events");
+        const auto spot=mog_crossing(id);
+        require(spot.has_value()==(id>=503)&&(!spot||spot->area==((id==503||id==508)?0:3)),
+            "the first chase follows moving prompts, later crossings keep the correct terrace");
+    }
+    require(at_mog_crossing({0.,45.,42.},{})&&!at_mog_crossing({0.,46.,0.},{})&&
+        !at_mog_crossing({0.,0.,100.},{}),"wait at the crossing using foot height, never the actor centre");
+    require(duggle_chest(1,{500.,1500.,61.34})==1&&duggle_chest(2,{900.,-1400.,61.34})==2&&
+        !duggle_chest(1,{900.,-1400.,61.34})&&!duggle_chest(2,{900.,-1400.,450.})&&
+        !duggle_chest(3,{2099.,1408.,18.}),"match Duggle chests by placement and keep the shard separate");
+    require(!mog_quest(499)&&!mog_quest(509)&&!mog_crossing(509)&&
+            !active_moogle(509,"SubEv_C05_MogChase_05_NPC01"),"no targets outside the three rounds");
     require(!active_moogle(501,"")&&!active_moogle(502,"SubEv_C05_MogChase_05_NPC01")&&
             !active_moogle(503,"SubEv_C05_MogChase_05_NPC03")&&!active_moogle(31,"")&&
             !active_moogle(500,"SubEv_C05_MogChase_09_library"),"exclude caught, mismatched and out-of-play moogles");

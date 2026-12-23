@@ -113,9 +113,18 @@ For **Iron Splitter**, keep the quest tracked and follow **Side Quests** down to
 
 While walking aboard the Chapter 6 airship, select **Weapon shop** in **Map Markers** or **Weapon shop attendant** in **People** to follow the stairs to the counter.
 
-During **Mog Tag**, open **People**, or track Mog Tag in the Journal and open **Side Quests**. Choose a numbered moogle with Page Up or Page Down. Press Delete for the manual beacon or Right Shift+Delete for auto-walk. Both follow that same moogle as it moves, using your audio and vibration settings. F8 describes the current route to the nearest reachable approach.
+During **Mog Tag**, **More Mog Tag** or **Even More Mog Tag**, open **People**, or track the quest in the Journal and open **Side Quests**. Choose a numbered moogle with Page Up or Page Down. Press Delete for the manual beacon or Right Shift+Delete for auto-walk. F8 describes the route. Both modes use your audio and vibration settings.
 
-When you hear **Tag now**, press the game's interaction button. Auto-walk pauses while the prompt is available. If the moogle slips away, guidance resumes on its own. If it flies off a walkway, auto-walk waits for a safe approach. A catch ends the chase. Choose another moogle to start again, or press the same navigation shortcut to cancel an active chase. The game's timer keeps running.
+In the first round, guidance follows the moving moogle. In the two faster rounds, **Tagging spot** leads to a place where that moogle passes. Stay there when you hear **Wait here for the tag prompt**. If you hear **Portal to upper Mysidia** or **Portal to lower Mysidia**, follow the route, use the portal yourself, then select the moogle again and restart guidance.
+
+To use the portal just once, try these orders from the starting point.
+
+- **More Mog Tag** — Catch Moogle 1 downstairs, then use the portal for Moogle 2 and continue to Moogle 3.
+- **Even More Mog Tag** — Catch Moogle 3 downstairs, then use the portal for Moogle 1 and continue to Moogle 2.
+
+When you hear **Tag now**, press the game's interaction button. Auto-walk pauses while the prompt is available. If you miss it, guidance stays with that moogle and announces the next opportunity. A catch ends the chase. Choose another moogle to start again, or press the same navigation shortcut to cancel. The game's timer keeps running.
+
+In **Duggle**, **Objects** distinguishes the chest by the shops from the one behind the rock. The Tablet Shard is also available under **Tablet Shards**.
 
 In the **Forbidden Text Wing** of the Arcane Library, select **Save points**. From the upper ledge, follow the directions to the ladder and climb down. Ask for directions again at the bottom to reach the save point. Use the game's teleport option to return to the entrance.
 

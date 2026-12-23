@@ -4057,14 +4057,15 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
         const bool selected_blueprints=blueprints_tracked&&only_id==blueprints_marker;
         if(!flying&&objective&&(only_id.empty()||only_id.starts_with(objective->prefix()))) {
             if(tracked==5)grandshelt_passages(result,pawn,world,*map,*origin,*objective,goals,only_id);
-            if(*map==2130&&tracked==34&&journal_object_goal(goals,2130,{1,31})) {
+            if(*map==2130&&objective->id>=34&&objective->id<=36&&journal_object_goal(goals,2130,{1,31})) {
                 const auto registry=registered_story_gimmicks(world);
-                for(int id=500;id<=502;++id) {
+                for(int id=500;id<=508;++id) {
+                    if(quest_approach::mog_quest(id)!=objective->id)continue;
                     auto* actor=registered_gimmick(registry,world,id,L"/Script/mucha.CPP_MapGimmick_InteractEventTrigger");
                     if(auto target=capture_mog_tag(pawn,actor,*origin)) {
                         auto key=objective->prefix()+"tag:"+target->snapshot.id;
                         if(only_id.empty()||key==only_id)result.push_back({std::move(key),
-                            trf("{0}. {1}",{objective->title,target->snapshot.label}),actor,target->position,
+                            trf("{0}. {1}",{objective->title,target->snapshot.label}),target->actor,target->position,
                             true,target->snapshot.interactable});
                     }
                 }

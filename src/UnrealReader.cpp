@@ -1536,6 +1536,26 @@ std::optional<StorySpatialContext> story_spatial_context(UObject* pawn) {
     if(!scale)return {};
     return StorySpatialContext{*origin,axes->right,axes->up,*scale};
 }
+// Crossings describe where to stand, not the centre of an actor. Use
+// the same foot position as the route when announcing distance and height.
+std::optional<quest_approach::MogCrossing> selected_mog_crossing(UObject* actor,Vec3 point) {
+    if(!is(actor,L"/Script/mucha.CPP_MapGimmick_InteractEventTrigger"))return {};
+    const auto spot=quest_approach::mog_crossing(read<int>(actor,L"m_UniqueId").value_or(-1));
+    if(!spot||std::hypot(point.x-spot->feet.x,point.y-spot->feet.y,point.z-spot->feet.z)>.01)return {};
+    return spot;
+}
+std::string describe_navigation_point(UObject* pawn,UObject* target,Vec3 point,bool interactable) {
+    auto context=story_spatial_context(pawn);
+    if(!context)return {};
+    if(const auto spot=selected_mog_crossing(target,point)) {
+        const auto feet=controlled_agent_position(pawn);
+        if(!feet)return {};
+        if(quest_approach::at_mog_crossing(*feet,spot->feet))
+            return interactable?std::string{}:tr("Wait here for the tag prompt.");
+        context->origin=*feet;
+    }
+    return describe_field_position(point,*context);
+}
 std::string story_target_id(const StorySnapshot& snapshot,const StoryDestination& destination) {
     return "story:"+std::to_string(snapshot.objective_id.size())+":"+snapshot.objective_id+":"+destination.id;
 }
@@ -6738,6 +6758,45 @@ std::optional<NativeRoute> dragons_maw_walk(UObject* pawn,UObject* target,UObjec
     if(log_query)log("NAV Dragon's Maw approach from="+coordinates(start)+" to="+coordinates(snapshot.points.back()));
     return NativeRoute{std::move(snapshot),ground,std::move(reason),tail->arrival_metres,false,{},{},path(mesh),bypass};
 }
+constexpr std::wstring_view duggle_map=L"/Game/Map/Town/08Gro/08Gro_20/Town_08Gro_20_PL.Town_08Gro_20_PL";
+constexpr ActivationBox duggle_street{{1130.,250.,10.},{1610.,3000.,230.},0.};
+int duggle_outdoor_chest(UObject* target,Vec3 destination) {
+    if(!is(target,L"/Script/mucha.CPP_MapGimmick_TreasureBox"))return 0;
+    return quest_approach::duggle_chest(read<int>(target,L"m_UniqueId").value_or(-1),destination);
+}
+std::optional<NativeRoute> duggle_pickup_walk(UObject* pawn,UObject* target,int chest,bool shard,Vec3 start,
+        WalkingAxes axes,double scale,bool ground_check,std::uint64_t path_id,bool diagnostic) {
+    if(!inside_box(duggle_street,start)||actor_world(target)!=actor_world(pawn))return {};
+    // Cross the middle bridge, turn down the far bank and then back behind
+    // the rock. Keep the reverse path available from inside the alcove.
+    constexpr Vec3 near_bank{275.,180.,2.15},far_bank{2125.,180.,2.15};
+    constexpr Vec3 rock{2125.,-55.,2.15},bank{2080.,-305.,2.15},corner{2100.,-1400.,2.15};
+    constexpr Vec3 shop_turn{425.,860.,2.15},far_turn{2125.,445.,2.15},shard_turn{2045.,1060.,2.15};
+    const auto follow=[&](std::span<const Vec3> turns) {
+        return verified_interaction_turns(pawn,target,start,duggle_street,turns,axes,scale,ground_check,
+            path_id,diagnostic?"Duggle street":"",false,22.,3000);
+    };
+    if(chest==2) {
+        const auto entry=start.y<600.?Vec3{0.,-820.,2.15}:shop_turn;
+        if(start.x>1200.&&start.y>445.) {
+            constexpr std::array from_shard{shard_turn,far_turn,far_bank,rock,bank,corner,Vec3{1020.,-1400.,2.15}};
+            if(auto route=follow(from_shard))return route;
+        }
+        const std::array turns{entry,near_bank,far_bank,rock,bank,corner,Vec3{1020.,-1400.,2.15}};
+        return follow(turns);
+    }
+    if(start.x<720.||start.y>400.)return {};
+    if(chest==1) {
+        constexpr std::array turns{corner,bank,rock,far_bank,near_bank,shop_turn,Vec3{458.,1365.,2.15}};
+        return follow(turns);
+    }
+    if(shard&&read<int>(target,L"m_UniqueId")==3) {
+        constexpr std::array turns{corner,bank,rock,far_bank,far_turn,shard_turn,Vec3{2055.,1320.,2.15}};
+        return follow(turns);
+    }
+    return {};
+}
+
 std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destination,bool ground_check,
         std::string* reason,std::uint64_t path_id,UObject* alternate=nullptr,bool log_query=true,
         bool town_collision=false,AreaRouteProbes* browse_probes=nullptr,bool quest_marker=false) {
@@ -6783,6 +6842,30 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
         }
     }
     if(!scale)return fail("The area's distance scale is unavailable.");
+    // The lower Mysidia ramp has a cluster of tiny baked corners. Keep
+    // the party on its clear centre when approaching the bridge or portal.
+    if(start->z<500.&&start->x>=10300.&&start->x<17000.&&
+       path(world)==L"/Game/Map/Town/07Mys/07Mys_01/Town_07Mys_01_PL.Town_07Mys_01_PL") {
+        constexpr ActivationBox lower{{14400.,2270.,230.},{4200.,2700.,260.},0.};
+        constexpr Vec3 bend{10440.,1130.,402.15},crest{10440.,1310.,402.15},base{11660.,2110.,42.15};
+        constexpr Vec3 foot{12060.,2490.,42.15},junction{12060.,4200.,42.15};
+        const auto id=read<int>(target,L"m_UniqueId").value_or(-1);
+        if(id==503&&capture_mog_tag(p,target,*start)) {
+            constexpr std::array turns{foot,base,crest,bend,quest_approach::mog_crossing(503)->feet};
+            if(auto sweep=capture_capsule_sweep(p))
+                if(auto route=verified_walking_turns(*sweep,lower,*start,turns,*axes,*scale,ground_check,
+                    path_id,.32,1300,log_query&&!path_id?"Mog Tag ramp":"",false,22.))return route;
+        }
+        if(id==14&&capture_mysidia_warp(p,target,true)) {
+            constexpr std::array turns{bend,crest,base,foot,junction,Vec3{16500.,4200.,172.15},Vec3{17500.,2780.,172.15},
+                Vec3{17824.,1251.,172.15},Vec3{18300.,1230.,172.15}};
+            if(auto route=verified_interaction_turns(p,target,*start,lower,turns,*axes,*scale,ground_check,
+                path_id,log_query&&!path_id?"Mysidia bridge":"",false,45.,2700))return route;
+        }
+    }
+    if(path(world)==duggle_map&&(shard||is(target,L"/Script/mucha.CPP_MapGimmick_TreasureBox")))
+        if(auto route=duggle_pickup_walk(p,target,duggle_outdoor_chest(target,destination),shard,*start,
+            *axes,*scale,ground_check,path_id,log_query&&!path_id))return route;
     if(has_mesh&&dragons_maw(world)&&(swept_default||person)&&actor_world(target)==world)
         if(auto route=dragons_maw_walk(p,target,library,mesh,*start,*axes,*scale,ground_check,path_id,log_query))return route;
     if(first_memory_camp_event(target)&&actor_world(target)==world&&inside_box(first_memory_camp,*start))
@@ -7823,7 +7906,8 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
         capture_mog_tag(p,target,*start).has_value();
     const auto feet_z=chase?interaction->center.z-sweep->half_height:destination.z;
     if(chase)preferred_approach=Vec3{interaction->center.x,interaction->center.y,feet_z};
-    auto approach=!boarding&&interaction&&sweep&&actor_world(target)==world?
+    const auto chase_spot=chase?quest_approach::mog_crossing(read<int>(target,L"m_UniqueId").value_or(-1)):std::nullopt;
+    auto approach=!chase_spot&&!boarding&&interaction&&sweep&&actor_world(target)==world?
         interaction_route_on_mesh(*sweep,library,mesh,*start,*interaction,feet_z,*scale,
             chest||mailbox||interact_door||checked_prop||shard,elder_door?std::optional{elder_prompt}:preferred_approach,
             chase||lab_portal||mountain_approach.has_value()||chest_landing||victoria_resident||shard):std::nullopt;
@@ -7831,6 +7915,38 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
     // Follow it to the nearest supported path, never to a guessed landing
     // or a predicted position. Only the live interaction list authorizes a tag.
     bool chase_approach=false;
+    if(chase_spot) {
+        // The last stretch can be walkable beyond the mesh boundary. Verify
+        // the entire short leg against the live floor before following it.
+        const auto goal=chase_spot->feet;
+        constexpr double range=1200.;
+        const ActivationBox landing{goal,{range,range,100.},0.};
+        if(inside_box(landing,*start))
+            if(auto route=verified_walking_turns(*sweep,landing,*start,std::array{goal},*axes,*scale,
+                    ground_check,path_id,.32,430))return route;
+    }
+    if(chase_spot&&has_mesh&&current_walking_mesh(p,library,mesh)) {
+        // A faster moogle may cross just beyond the bake. Keep the same
+        // intercept, joining the last few steps with a live floor sweep.
+        const auto& goal=chase_spot->feet;
+        const auto floor=sweep->ground_probe().project(goal);
+        if(floor&&std::abs(floor->z-goal.z)<=sweep->step_height) {
+            auto lane=query(*floor,ActivationAnchor::Nearest);
+            if(lane.valid&&lane.points.size()>=2) {
+                const auto end=lane.points.back();
+                const auto gap=std::hypot(end.x-floor->x,end.y-floor->y);
+                const ActivationBox edge{goal,{350.,350.,95.},0.};
+                if(gap<=*scale*3.&&std::abs(end.z-floor->z)<=sweep->step_height&&
+                   (gap<*scale*.05||room_lane(*sweep,edge,end,*floor,*scale))) {
+                    if(gap>*scale*.55)lane.points.push_back(*floor);
+                    else lane.points.back()=*floor;
+                    lane.offset_points.clear();
+                    approach=InteractionRoute{std::move(lane),.32};
+                } else if(log_query&&!path_id)log("NAV Mog Tag crossing edge="+coordinates(end)+" floor="+coordinates(*floor));
+            }
+        }
+    }
+    if(chase_spot&&!approach)return fail("A clear walking approach for the player could not be verified.");
     if(chase&&!approach&&has_mesh&&current_walking_mesh(p,library,mesh)) {
         const auto& aim=*preferred_approach;
         const auto metre=*scale;
@@ -9579,9 +9695,16 @@ NavigationFrame UnrealReader::navigation_frame(resonance::unreal::UObject* pawn,
     if(is(live_target,L"/Script/mucha.CPP_MapGimmick_InteractEventTrigger")) {
         if(const auto moogle=capture_mog_tag(pawn,live_target,*position)) {
             frame.mog_tag=true;
+            frame.mog_crossing=quest_approach::mog_crossing(read<int>(live_target,L"m_UniqueId").value_or(-1)).has_value();
             frame.target_label=moogle->snapshot.label;
             frame.interaction_available=moogle->snapshot.interactable;
             active_target_->position=moogle->position;
+            if(frame.mog_crossing&&!frame.interaction_available&&
+               quest_approach::at_mog_crossing(*position,moogle->position)) {
+                frame.activation_reached=true;
+                navigation_path_sample_=0;
+                return frame;
+            }
             // A prompt is only a chance to tag. Discard the previous approach
             // so leaving reach always requires a new path and ground proof.
             if(frame.interaction_available) {
@@ -9611,7 +9734,7 @@ NavigationFrame UnrealReader::navigation_frame(resonance::unreal::UObject* pawn,
     if(!navigation_path_.valid&&navigation_path_sample_!=0&&local_walk())
         walkmap::grow(pawn,live_target);
     double refresh_interval=navigation_path_.valid?.25:.5;
-    if(frame.mog_tag) {
+    if(frame.mog_tag&&!frame.mog_crossing) {
         const auto& goal=active_target_->position;
         const auto moved=std::hypot(goal.x-navigation_route_goal_.x,goal.y-navigation_route_goal_.y,
                                     goal.z-navigation_route_goal_.z);
@@ -11618,9 +11741,13 @@ void UnrealReader::tick(unsigned commands) {
             speech_.say(tr("The selected target is no longer available in this area."));return true;
         }
         if(commands&Route) {
+            const auto spot=selected_mog_crossing(live_target,active_target_->position);
+            const auto feet=spot?controlled_agent_position(guard.pawn):std::nullopt;
             if(nearby_navigation_target(guard.pawn,live_target)&&!is_story_shrine_bridge_goal(live_target,active_target_->position)) {
                 speech_.say(trf("At {0}. Interaction available.",{active_target_->label}));
                 if(!(commands&(ToggleGuidance|ToggleAutomatic)))return true;
+            } else if(spot&&feet&&quest_approach::at_mog_crossing(*feet,spot->feet)) {
+                speech_.say(tr("Wait here for the tag prompt."));
             } else {
                 std::string reason;
                 const auto path=route_snapshot(guard.pawn,live_target,active_target_->position,false,&reason,0,true,nullptr,side_quest);
@@ -11630,10 +11757,8 @@ void UnrealReader::tick(unsigned commands) {
                 auto unavailable=reason.empty()?tr("A complete native walking route is unavailable."):tr(reason);
                 if(!guidance&&(navigation_category_<story_category||navigation_category_==shards_category||
                    navigation_category_==quest_givers_category||tablet_shard_actor(live_target))) {
-                    if(const auto context=story_spatial_context(guard.pawn)) {
-                        const auto bearing=describe_field_position(active_target_->position,*context);
-                        if(!bearing.empty())unavailable+=" "+bearing;
-                    }
+                    const auto bearing=describe_navigation_point(guard.pawn,live_target,active_target_->position,false);
+                    if(!bearing.empty())unavailable+=" "+bearing;
                 }
                 speech_.say(path&&path->activation_reached?tr(doorway?hall_door_arrival:"At the target's activation area."):
                     guidance?(doorway?trf("First, go to the door to the hall. {0}",{*guidance}):
@@ -11748,14 +11873,15 @@ void UnrealReader::tick(unsigned commands) {
             // Only relax path filtering inside a known room. In a town with
             // no such proof retain the existing doorway/route checks.
             const auto passage=passage_map(guard.pawn);
-            auto* world=actor_world(guard.pawn);
+            auto* area_world=actor_world(guard.pawn);
             // The world level holds every island at once. On foot and on a
             // chocobo, list ordinary targets only after a ground route checks out.
-            const bool on_world_map=world_map(world);
-            const bool town=town_world(world);
+            const bool on_world_map=world_map(area_world);
+            const bool town=town_world(area_world);
             const bool inn_map=zoldaad_capital_street(guard.pawn);
             const bool in_inn=inn_map&&inside_box(zoldaad_inn,*origin);
-            const bool open_streets=mobliz_world(guard.pawn)||sian_world(world);
+            const bool duggle_outside=town&&path(area_world)==duggle_map&&inside_box(duggle_street,*origin);
+            const bool open_streets=mobliz_world(guard.pawn)||sian_world(area_world);
             const auto section=(town||passage==PassageMap::Shrine)?
                 capture_walking_section(guard.pawn,false,*origin):std::nullopt;
             bool pickup_in_reach=false;
@@ -11772,7 +11898,8 @@ void UnrealReader::tick(unsigned commands) {
                 // The twelve pedestal prompts share one open chamber. A
                 // fresh route pass must not reset a slow browse to item one.
                 // Directions and walking still validate the selected route.
-                if(!entry.snapshot.interactable&&!moving_prompt&&!entry.tablet_shard&&!entry.chamber_pedestal) {
+                const bool duggle_box=duggle_outside&&duggle_outdoor_chest(entry.actor,entry.position);
+                if(!entry.snapshot.interactable&&!moving_prompt&&!entry.tablet_shard&&!entry.chamber_pedestal&&!duggle_box) {
                     const auto check=browse.routes.find(entry.snapshot.id);
                     const bool person=entry.type==L"CPP_MapUnit_NPC";
                     const bool origin_matches=check!=browse.routes.end()&&
@@ -11881,10 +12008,8 @@ void UnrealReader::tick(unsigned commands) {
             for(const auto& destination:story_destinations(snapshot))if(story_target_id(snapshot,destination)==target_id_&&!destination.position)
                 selected_text+=" "+tr(destination.unavailable_reason);
         } else if(target.position) {
-            if(const auto spatial=story_spatial_context(guard.pawn)) {
-                const auto detail=describe_field_position(*target.position,*spatial);
-                if(!detail.empty())selected_text+=". "+detail;
-            }
+            const auto detail=describe_navigation_point(guard.pawn,target.actor,*target.position,target.snapshot.interactable);
+            if(!detail.empty())selected_text+=". "+detail;
         }
         const auto position=unchecked_routes?std::string{}:". "+trf("{0} of {1}",{std::to_string(index+1),std::to_string(current.size())});
         speech_.say(SpeechEvent{stopped+((category_changed||(commands&ReviewNavigation))?

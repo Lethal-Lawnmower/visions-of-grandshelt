@@ -1037,6 +1037,10 @@ std::vector<AreaTarget> scan(UObject* pawn,const std::string* only,const StorySp
         }
         std::string label=tr(kind==AreaKind::Person?person_label(actor):
             object_appearance_label(kind,actor->GetClassPrivate()->GetNamePrivate().ToString(),object_state));
+        if(kind==AreaKind::TreasureChest&&map.current_map()==2160) {
+            const int site=quest_approach::duggle_chest(read<int>(actor,L"m_UniqueId",808).value_or(-1),*position);
+            if(site)label=trf("{0}. {1}",{label,tr(site==1?"By the shops":"Behind the rock")});
+        }
         if(town)label=tr(town->label);
         if(water_ladder)label=tr(water_ladder);
         if(tunnel_ladder)label=tr("Ladder to the castle passage");
@@ -1867,9 +1871,34 @@ std::optional<AreaTarget> capture_mog_tag(UObject* pawn,UObject* actor,Vec3 orig
     const auto box=capture_interaction_box(actor,pawn);
     if(!box)return {};
     auto id=utf8(path(actor));
-    const auto p=box->center;
+    auto p=box->center;
+    auto label=trf("{0} {1}",{tr("Moogle"),std::to_string(quest_approach::mog_number(trigger))});
+    if(const auto crossing=quest_approach::mog_crossing(trigger)) {
+        const auto here=capture_field_location(pawn);
+        if(!here||here->map!=2130||(here->area!=0&&here->area!=3))return {};
+        if(here->area!=crossing->area) {
+            // Keep the moogle's ID across the transfer. The player operates
+            // the portal, then the same selection resolves on the other side.
+            const auto native=registry(actor_world(pawn));
+            if(native.problem)return {};
+            const bool up=crossing->area==3;
+            UObject* portal=nullptr;
+            for(auto* candidate:native.gimmicks) {
+                if(!live(candidate)||!mysidia_warp(candidate)||read<int>(candidate,L"m_UniqueId",808)!=14)continue;
+                if(portal)return {};
+                portal=candidate;
+            }
+            const auto pad=portal?capture_mysidia_warp(pawn,portal,up):std::nullopt;
+            if(!pad)return {};
+            actor=portal;
+            p=pad->center;
+            label=trf("{0}. {1}",{label,tr(up?"Portal to upper Mysidia":"Portal to lower Mysidia")});
+        } else {
+            p=crossing->feet;
+            label=trf("{0}. {1}",{label,tr("Tagging spot")});
+        }
+    }
     const bool ready=interactions(pawn).actors.contains(actor);
-    const auto label=trf("{0} {1}",{tr("Moogle"),std::to_string(trigger-499)});
     return AreaTarget{{std::move(id),label,ready?tr("Interaction available"):std::string{},true,ready},
         actor,std::hypot(p.x-origin.x,p.y-origin.y,p.z-origin.z),area_kind_info(AreaKind::Person).category,
         L"CPP_MapGimmick_InteractEventTrigger",p};

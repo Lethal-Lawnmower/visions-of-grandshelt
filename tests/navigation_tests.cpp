@@ -780,6 +780,25 @@ void mog_tag_chase() {
     };
     for(auto mode:{Mode::Manual,Mode::Automatic}) {
         NavigationFollower nav;
+        {
+            NavigationFollower intercept;
+            auto f=moving(0.,500.);
+            f.mog_crossing=true;
+            auto start=intercept.start(mode,f);
+            require(start.beacon&&start.mode==mode,"later rounds guide to the selected crossing");
+            f.sample_seconds=.2;f.activation_reached=true;
+            const auto wait=intercept.observe(f);
+            require(wait.mode==mode&&!wait.movement&&!wait.beacon&&speech(wait)=="Wait here for the tag prompt."
+                &&intercept.observe(f).speech.empty(),"wait quietly at the crossing without a premature tag cue");
+            f.interaction_available=true;
+            require(speech(intercept.observe(f))=="Tag now.","only the native prompt authorizes tagging");
+            f.interaction_available=false;
+            require(intercept.observe(f).speech.empty(),"continue waiting after a missed pass");
+            f.interaction_available=true;
+            require(speech(intercept.observe(f))=="Tag now.","announce the next pass");
+            f.target_available=false;
+            require(intercept.observe(f).mode==Mode::Off,"catch or timeout ends the intercept");
+        }
         const auto first=nav.start(mode,moving(0,400));
         require(first.mode==mode&&first.beacon&&first.beacon->mog_tag&&
             near(first.beacon->azimuth_degrees,90)&&near(first.beacon->remaining_metres,4),
@@ -810,7 +829,7 @@ void mog_tag_chase() {
         require(nav.observe(prompt).speech.size()==1,"a second chance can be announced");
         prompt.target_available=false;
         auto done=nav.observe(prompt);
-        require(done.mode==Mode::Off&&!done.beacon&&!done.movement&&!done.reached_target&&
+        require(done.mode==Mode::Off&&speech(done)=="Moogle chase ended."&&!done.beacon&&!done.movement&&!done.reached_target&&
             nav.observe(moving(4,200)).mode==Mode::Off,"a retired moogle ends the chase and cannot rearm it");
         prompt.target_available=true;
         const auto in_reach=nav.start(mode,prompt);

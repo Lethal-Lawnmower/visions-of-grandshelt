@@ -6,18 +6,52 @@
 #include <string_view>
 
 namespace resonance::quest_approach {
-// Each live event disappears separately. IDs 503 and higher in the same
-// scene are different stages and must not be exposed as chase targets.
+// Both outdoor Duggle chests are on the same connected street, although
+// the local navigation mesh ends at the rock on the far side of the bridge.
+inline int duggle_chest(int id,Vec3 p) {
+    if(std::abs(p.z-61.)>25.)return 0;
+    if(id==1&&std::hypot(p.x-500.,p.y-1500.)<20.)return 1;
+    if(id==2&&std::hypot(p.x-900.,p.y+1400.)<20.)return 2;
+    return 0;
+}
+// Each round has three different triggers but reuses the same three events.
+// A caught moogle loses its event independently of the other two.
+constexpr int mog_quest(int id) {
+    return id>=500&&id<=508?34+(id-500)/3:0;
+}
+constexpr int mog_number(int id) {
+    return mog_quest(id)?1+(id-500)%3:0;
+}
 constexpr std::string_view mog_tag_event(int id) {
-    switch(id) {
-    case 500:return "SubEv_C05_MogChase_05_NPC01";
-    case 501:return "SubEv_C05_MogChase_05_NPC02";
-    case 502:return "SubEv_C05_MogChase_05_NPC03";
+    switch(mog_number(id)) {
+    case 1:return "SubEv_C05_MogChase_05_NPC01";
+    case 2:return "SubEv_C05_MogChase_05_NPC02";
+    case 3:return "SubEv_C05_MogChase_05_NPC03";
     default:return {};
     }
 }
 constexpr bool active_moogle(int id,std::string_view event) {
     return !event.empty()&&event==mog_tag_event(id);
+}
+
+// Feet at observed crossings of the faster patrols. The moogles fly above
+// barriers and even dive below the upper terrace. Their instantaneous Z
+// cannot tell us which portal the player needs. Only a live prompt can tag.
+struct MogCrossing { Vec3 feet; int area; };
+constexpr std::optional<MogCrossing> mog_crossing(int id) {
+    switch(id) {
+    case 503:return MogCrossing{{12380.,0.,402.15},0};
+    case 504:return MogCrossing{{20145.,925.,5312.15},3};
+    case 505:return MogCrossing{{26025.,5560.,4902.15},3};
+    case 506:return MogCrossing{{25128.,664.,4902.15},3};
+    case 507:return MogCrossing{{26618.,-1078.,4897.15},3};
+    case 508:return MogCrossing{{14655.,4200.,42.15},0};
+    default:return {};
+    }
+}
+
+inline bool at_mog_crossing(Vec3 feet,Vec3 goal) {
+    return std::hypot(feet.x-goal.x,feet.y-goal.y)<=45.&&std::abs(feet.z-goal.z)<=42.;
 }
 
 // Moogle 1 flies outside both rails, up to seven metres from the centre.
