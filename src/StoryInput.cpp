@@ -3795,9 +3795,13 @@ void grandshelt_passages(std::vector<NativeMapMarker>& result,UObject* pawn,UObj
     };
     const bool east=journal_object_goal(goals,2015,{1,9}),west=journal_object_goal(goals,2016,{2,1});
     const bool king=journal_object_goal(goals,2012,{1,1});
-    const bool castle=king||journal_object_goal(goals,2012,{2,0});
+    // After the first interview the Journal removes the town via marker.
+    // The remaining objectives still identify the castle unambiguously.
+    const bool investigation=quest.id==28&&(journal_object_goal(goals,2012,{1,16})||
+        journal_object_goal(goals,2012,{1,17})||journal_object_goal(goals,2012,{2,6}));
+    const bool castle=investigation||king||journal_object_goal(goals,2012,{2,0});
     if(map==2017) {
-        if(castle&&via(0))passage(14,2012,0);
+        if(investigation||(castle&&via(0)))passage(14,2012,0);
         if(east&&via(1))passage(13,2015,0);
         if(west&&via(2))passage(2,2016,4);
     } else if(map==2012&&king&&via(0)&&origin.x<-10000.&&origin.x>-17000.) {
@@ -3843,7 +3847,8 @@ std::optional<NativeMapMarker> quest_passage(UObject* pawn,UObject* world,int ma
     const bool shrine=quest.id==24&&map==2130&&journal_object_goal(goals,3213,{1,0});
     const bool powder=quest.id==24&&map==2130&&journal_object_goal(goals,2130,{2,12});
     const bool sword=quest.id==38&&map==3180&&journal_object_goal(goals,3180,{1,3});
-    if(!siren&&!shera&&!amelia&&!posters&&!factory&&!shrine&&!powder&&!sword)return {};
+    const bool knights=quest.id==28&&map==3040&&journal_object_goal(goals,3040,{1,0});
+    if(!siren&&!shera&&!amelia&&!posters&&!factory&&!shrine&&!powder&&!sword&&!knights)return {};
     const auto manager=world_scoped(L"CPP_MapManager",world);
     if(manager.ambiguous)return {};
     const auto area=getter<int>(manager.object,L"GetMapAreaId");
@@ -3859,6 +3864,8 @@ std::optional<NativeMapMarker> quest_passage(UObject* pawn,UObject* world,int ma
         if(!route)return {};
         return marker(route->actor,route->position,label);
     };
+    if(knights&&origin.y<5100.&&optional_quest_progress(40)==20)
+        return gate(1,3040,1,"Passage through Kolobos Ruins");
     if(sword) {
         // The journal's route icons float above the doors. Use each open
         // transition until the actual quest contact is in the current room.
@@ -3989,6 +3996,96 @@ std::optional<std::pair<UObject*,Vec3>> gaberada_marker_entrance(UObject* pawn,U
 }
 }
 
+
+std::optional<NativeMapMarker> resolve_pickup_step(UObject* pawn,UObject* pickup,const PickupStep& step) {
+    using enum PickupStep::Kind;
+    auto* world=actor_world(pawn);
+    if(!world||actor_world(pickup)!=world||step.kind==Direct)return {};
+    const auto map=current_map(world);
+    if(!map||*map!=step.map)return {};
+    const auto origin=tracked_actor_position(pawn);
+    if(!origin)return {};
+    const auto mark=[](UObject* actor,Vec3 location,std::string label) {
+        return NativeMapMarker{utf8(path(actor)),std::move(label),actor,location};
+    };
+    if(step.kind==Passage) {
+        if(step.other>=0) {
+            const auto reg=registered_story_gimmicks(world);
+            auto* door=registered_gimmick(reg,world,step.other,L"/Script/mucha.CPP_MapGimmick_Object_DoorBase");
+            const auto where=tracked_actor_position(door);
+            if(door&&where&&origin->x<=where->x+45.&&story_actor_available(pawn,door))
+                if(const auto prompt=capture_interaction_box(door,pawn))return mark(door,prompt->center,tr("Shrine door"));
+        }
+        const auto manager=world_scoped(L"CPP_MapManager",world);
+        if(manager.ambiguous)return {};
+        const auto gate=active_story_gate(pawn,world,manager.object,step.id,*map,step.point);
+        if(!gate) {
+            // Before the first tower visit this same trigger approaches the
+            // barrier event. Never claim the closed entrance is usable.
+            if(*map==3280&&step.id==2&&step.point==10001)
+                if(const auto portal=active_story_gate(pawn,world,manager.object,2,-1,-1,true))
+                    return mark(portal->actor,portal->position,tr("Portal at the end of the lower tower"));
+            if(*map==3280&&step.id==5&&step.point==9000)
+                if(const auto barrier=active_story_gate(pawn,world,manager.object,5,-1,0,true))
+                    return mark(barrier->actor,barrier->position,tr("Crystal Tower barrier"));
+            return {};
+        }
+        return mark(gate->actor,gate->position,*map==3190&&step.id==2?tr("Portal to the Forbidden Text Wing"):gate->label);
+    }
+    if(step.kind==Library) {
+        using namespace chapter_five::library;
+        const auto* link=connection(static_cast<Leg>(step.id));
+        if(!link)return {};
+        if(link->platform_id<0) {
+            const auto label=link->leg==Leg::FirstRamp?"First library ramp":
+                link->leg==Leg::EastStairs?"East stairs":"West library ramp";
+            return mark(pickup,step.point?link->first_walkway:link->second_walkway,tr(label));
+        }
+        const auto it=std::find_if(platforms.begin(),platforms.end(),[&](const auto& a){return a.id==link->platform_id;});
+        if(it==platforms.end())return {};
+        auto* deck=UObjectGlobals::StaticFindObject((std::wstring(platform_level)+std::wstring(it->actor)).c_str());
+        const auto state=capture_library_platform_state(pawn,deck);
+        if(!state||!story_actor_available(pawn,deck))return {};
+        if(state->dock<0&&(state->aboard||state->entry_engaged))return {};
+        if(state->dock!=step.point)
+            return mark(deck,step.point?link->second_walkway:link->first_walkway,trf("Landing for {0}",{tr(it->label)}));
+        const auto box=capture_library_platform(pawn,deck);
+        if(!box)return {};
+        return mark(deck,box->center,tr(it->label));
+    }
+    const auto reg=registered_story_gimmicks(world);
+    if(step.kind==Boat) {
+        auto* boat=registered_gimmick(reg,world,step.id,L"/Script/mucha.CPP_MapGimmick_Object_Raft");
+        if(boat&&story_actor_available(pawn,boat))
+            if(const auto boarding=capture_raft_boarding_point(boat,pawn))
+                return mark(boat,boarding->position,tr("Boat"));
+    }
+    if(step.kind==Door) {
+        auto* door=registered_gimmick(reg,world,step.id,L"/Script/mucha.CPP_MapGimmick_Object_DoorBase");
+        if(door&&story_actor_available(pawn,door))
+            if(const auto box=capture_interaction_box(door,pawn))return mark(door,box->center,tr("Sliding door"));
+    }
+    if(step.kind==Ladder) {
+        auto* ladder=registered_gimmick(reg,world,step.id,L"/Script/mucha.CPP_MapGimmickLadder");
+        if(const auto landing=story_ladder_approach(pawn,ladder,step.point!=0))
+            return mark(ladder,*landing,tr(step.point?"Ladder down":"Ladder up"));
+    }
+    if(step.kind==Lift) {
+        auto* lift=registered_gimmick(reg,world,step.id,L"/Script/mucha.CPP_MapGimmick_Elevator_Interact");
+        const auto where=tracked_actor_position(lift);
+        if(!where)return {};
+        if(std::abs(where->z-step.point)<=95.) {
+            if(getter<unsigned char>(lift,L"GetGimmickCondition")==0&&story_actor_available(pawn,lift))
+                if(const auto box=capture_interaction_box(lift,pawn))return mark(lift,box->center,tr("Elevator"));
+        } else if(step.other>=0) {
+            auto* call=registered_gimmick(reg,world,step.other,L"/Script/mucha.CPP_MapGimmick_CallSwitch");
+            if(call&&object_value(call,L"m_pElevator",1016)==lift&&story_actor_available(pawn,call))
+                if(const auto box=capture_interaction_box(call,pawn))return mark(call,box->center,tr("Elevator call button"));
+        }
+    }
+    return {};
+}
+
 unsigned current_world_region(UObject* pawn) {
     auto* world=actor_world(pawn);
     if(!world||current_map(world)!=1000)return 0;
@@ -4056,7 +4153,7 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
         const bool blueprints_tracked=tracked==beyond_the_blue&&journal_object_goal(goals,*map,{2,53})&&*map==3060;
         const bool selected_blueprints=blueprints_tracked&&only_id==blueprints_marker;
         if(!flying&&objective&&(only_id.empty()||only_id.starts_with(objective->prefix()))) {
-            if(tracked==5)grandshelt_passages(result,pawn,world,*map,*origin,*objective,goals,only_id);
+            if(tracked==5||tracked==28)grandshelt_passages(result,pawn,world,*map,*origin,*objective,goals,only_id);
             if(*map==2130&&objective->id>=34&&objective->id<=36&&journal_object_goal(goals,2130,{1,31})) {
                 const auto registry=registered_story_gimmicks(world);
                 for(int id=500;id<=508;++id) {
@@ -4217,6 +4314,12 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
             if(!offer_title.empty())label=std::move(offer_title);
             else if(tracked_pin) {
                 label=tracked_title;
+                if(tracked==28&&*map==2012) {
+                    const char* clue=type==1&&key==16?"Soldier in the upper guardroom":
+                        type==1&&key==17?"Soldier in the lower hall":
+                        type==2&&key==6?"Clue on the upper floor":nullptr;
+                    if(clue)label=trf("{0}. {1}",{label,tr(clue)});
+                }
                 // The lizards occupy forbidden landing terrain. Follow the
                 // live quest pin on foot and a nearby clearing in flight.
                 if(flying&&tracked==24&&*map==1000&&type==1&&key==9&&
@@ -4292,6 +4395,18 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
                 if(label.empty())label=tr("Local resident");
             }
             if(label.empty())continue;
+            // The hotel pin sits behind the building. Use the same live
+            // threshold as Exits, including when the street has no navmesh.
+            if(*map==2110&&!side_quest&&tag_name==L"Field.Object.Interact.Type.Shop.Inn"&&
+               origin->y<2000.&&path(actor)==L"/Game/Map/Town/06Zol/06Zol_01/GD/Town_06Zol_01_01_GD."
+                L"Town_06Zol_01_01_GD:PersistentLevel.BP_MapIconPoint_C_1") {
+                const auto manager=world_scoped(L"CPP_MapManager",world);
+                if(!manager.ambiguous)if(const auto door=active_story_gate(pawn,world,manager.object,1,2110,10)) {
+                    target=door->actor;
+                    target_position=door->position;
+                    label=tr(ifrit_rumor_available()?"Inn entrance. Ifrit rumor inside":"Inn entrance");
+                }
+            }
             if(*map==2150&&!side_quest) {
                 if(const auto door=gaberada_marker_entrance(pawn,world,actor,tag_name)) {
                     target=door->first;

@@ -37,6 +37,8 @@ Use the game's interaction button when Story guides you to a door, switch or per
 
 The mod follows the game's Text Language setting. French, German, Spanish (Spain), Japanese, Korean, Simplified Chinese and Traditional Chinese use the screen reader for displayed subtitles and audio descriptions. English audio descriptions use recordings.
 
+Version 0.2.120 routes the Zoldaad Inn marker to the entrance, identifies the castle clues in **The Shield of the Weak**, and adds intermediate stops for missed Tablet Shards and Arcane Library chests. See the [navigation changes](docs/release-notes-0.2.120.md).
+
 Version 0.2.119 adds guidance for **More Mog Tag** and **Even More Mog Tag**. Follow the beacon to a tagging spot, then press the interaction button when you hear “Tag now.” In Duggle, **Objects** distinguishes the chest behind the rock from the one by the shops. [0.2.119 beta notes](docs/release-notes-0.2.119.md)
 
 Version 0.2.118 restores world map route checks and browsing order on foot and on a chocobo. Nearby exits and objects are easier to find. Airship navigation, quests, Regions and treasure guidance are unchanged. [0.2.118 beta notes](docs/release-notes-0.2.118.md)

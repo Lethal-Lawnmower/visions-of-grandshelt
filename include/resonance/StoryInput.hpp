@@ -1,6 +1,7 @@
 #pragma once
 #include "resonance/ActivationGoal.hpp"
 #include "resonance/Story.hpp"
+#include "resonance/PickupStep.hpp"
 #include "resonance/TreasureRadar.hpp"
 #include "resonance/UnrealApi.hpp"
 #include <string>
@@ -30,6 +31,7 @@ struct NativeMapMarker {
     int destination_map{};
     bool offer{},esper{};
 };
+std::optional<NativeMapMarker> resolve_pickup_step(unreal::UObject* pawn,unreal::UObject* pickup,const PickupStep&);
 unsigned current_world_region(unreal::UObject* pawn);
 // minimap_vm is the caller's current, owned and displayed CPP_VM_MiniMap. only_id limits
 // the result to the requested marker or its currently usable approach.

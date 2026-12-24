@@ -6,6 +6,7 @@
 #include "resonance/AreaInput.hpp"
 #include "TravelCatalog.hpp"
 #include "QuestApproaches.hpp"
+#include "PickupRoutes.hpp"
 #include "resonance/ActivationGoal.hpp"
 #include "CrystalTowerSpiral.hpp"
 #include "resonance/NarrationInput.hpp"
@@ -6797,6 +6798,7 @@ std::optional<NativeRoute> duggle_pickup_walk(UObject* pawn,UObject* target,int 
     return {};
 }
 
+#include "PickupWalks.inl"
 std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destination,bool ground_check,
         std::string* reason,std::uint64_t path_id,UObject* alternate=nullptr,bool log_query=true,
         bool town_collision=false,AreaRouteProbes* browse_probes=nullptr,bool quest_marker=false) {
@@ -6842,6 +6844,15 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
         }
     }
     if(!scale)return fail("The area's distance scale is unavailable.");
+    // Only the selected target can request the longer collision-checked approaches.
+    if(log_query&&!browse_probes&&!town_collision&&!alternate) {
+        // A library ramp uses the selected item as a lifetime check only.
+        // The physical item may be several landings above or below it.
+        const auto direct=arcane_library_world(p)?tracked_actor_position(target):std::nullopt;
+        if(!direct||std::hypot(direct->x-destination.x,direct->y-destination.y,direct->z-destination.z)<200.)
+            if(auto walk=pickup_walk(p,target,*start,*axes,*scale,ground_check,path_id,quest_marker,log_query))
+                return walk;
+    }
     // The lower Mysidia ramp has a cluster of tiny baked corners. Keep
     // the party on its clear centre when approaching the bridge or portal.
     if(start->z<500.&&start->x>=10300.&&start->x<17000.&&
@@ -9086,7 +9097,45 @@ std::vector<NativeMapMarker> UnrealReader::navigation_markers(UObject* pawn,std:
     if(encounter)markers.push_back(std::move(*encounter));
     return markers;
 }
-resonance::unreal::UObject* UnrealReader::refresh_navigation_target(resonance::unreal::UObject* pawn) {
+namespace {
+std::optional<NativeMapMarker> next_pickup_stop(UObject* pawn,UObject* actor,const PickupStep& step) {
+    if(step.kind!=PickupStep::Kind::Monster)return resolve_pickup_step(pawn,actor,step);
+    auto* world=actor_world(pawn);
+    if(!dragons_maw(world)||actor_world(actor)!=world||!maw_gate(world,step.id))return {};
+    // Approach only an encounter that People can actually list. The player
+    // chooses whether to fight and can request the shard again afterwards.
+    for(const auto& target:capture_area_targets(pawn)) {
+        if(is(target.actor,L"/Script/mucha.CPP_MapUnit_NPC")&&
+           read<int>(target.actor,L"m_MapUnitId")==10085+step.id)
+            return NativeMapMarker{target.snapshot.id,target.snapshot.label,target.actor,target.position};
+    }
+    return {};
+}
+PickupStep pickup_step_for(UObject* pawn,UObject* actor,bool shard) {
+    const auto feet=controlled_agent_position(pawn);
+    const auto here=capture_field_location(pawn);
+    const auto id=read<int>(actor,L"m_UniqueId");
+    if(!feet||!here||!id)return {};
+    auto step=pickups::toward(here->map,*id,shard,*feet);
+    step.map=here->map;
+    if(here->map==3070&&*id==59&&wind_entrance_pickup_ready(pawn,actor))return {};
+    if(here->map==3080&&*id==39&&step.kind==PickupStep::Kind::Ladder&&!resolve_pickup_step(pawn,actor,step)) {
+        step=pickups::gate(0,1);
+        step.map=here->map;
+    }
+    if(here->map==3010&&shard&&*id==4) {
+        const auto goal=tracked_actor_position(actor);
+        for(int index:{0,1}) {
+            const auto gate=maw_gate(actor_world(pawn),index);
+            if(goal&&gate&&(feet->y-gate->center.y)*(goal->y-gate->center.y)<0.)
+                return {PickupStep::Kind::Monster,index,0,-1,3010};
+        }
+    }
+    return step;
+}
+}
+resonance::unreal::UObject* UnrealReader::refresh_navigation_target(resonance::unreal::UObject* pawn,bool begin) {
+    if(begin||target_id_!=pickup_selection_){pickup_step_={};pickup_selection_.clear();}
     active_target_.reset();
     navigation_target_reason_.clear();
     if(!valid(pawn)||target_id_.empty())return nullptr;
@@ -9216,6 +9265,23 @@ resonance::unreal::UObject* UnrealReader::refresh_navigation_target(resonance::u
         report.unreadable[0]?report.first_issue[0]:std::string{};
     if(!current)return nullptr;
     target_type_=current->type;
+    if(!quest_exit&&!current->snapshot.interactable&&
+       (current->tablet_shard||(arcane_library_world(pawn)&&is(current->actor,L"/Script/mucha.CPP_MapGimmick_TreasureBox")))) {
+        if(begin) {
+            pickup_step_=pickup_step_for(pawn,current->actor,current->tablet_shard);
+            if(pickup_step_.kind!=PickupStep::Kind::Direct)pickup_selection_=target_id_;
+        }
+        if(pickup_selection_==target_id_) {
+            if(const auto leg=next_pickup_stop(pawn,current->actor,pickup_step_)) {
+                const auto& label=current->snapshot.label;
+                active_target_=KnownTarget{target_id_,world,owner,label.ends_with(leg->label)?label:trf("{0}. {1}",{label,leg->label}),
+                    path(leg->actor->GetClassPrivate()),leg->position};
+                return leg->actor;
+            }
+            navigation_target_reason_="The next passage or landing is unavailable.";
+            return nullptr;
+        }
+    }
     active_target_=KnownTarget{quest_exit?target_id_:current->snapshot.id,world,owner,current->snapshot.label,current->type,current->position};
     return current->actor;
 }
@@ -9669,6 +9735,20 @@ NavigationFrame UnrealReader::navigation_frame(resonance::unreal::UObject* pawn,
     const auto position=controlled_agent_position(pawn);
     if(!position||!finite(*position)){frame.target_unavailable_reason="The player position could not be read.";return frame;}
     frame.position=*position;
+    // The automatic Inn threshold retires its street icon immediately.
+    // Recognize arrival only on the matching interior side of that door.
+    if(navigation_category_==markers_category&&active_target_&&active_target_->id==target_id_&&
+       active_target_->world==frame.world&&active_target_->player==frame.player&&
+       std::hypot(position->x+490.,position->y-20200.)<350.&&
+       travel_catalog::matches_world(2110,path(actor_world(pawn)))&&
+       (active_target_->label==tr("Inn entrance. Ifrit rumor inside")||active_target_->label==tr("Inn entrance"))) {
+        frame.target_available=true;
+        frame.activation_reached=true;
+        frame.target_label=active_target_->label;
+        if(frame.target_label==tr("Inn entrance. Ifrit rumor inside"))
+            frame.arrival_message=tr("At the inn. Check People for the researcher.");
+        return frame;
+    }
     auto* live_target=refresh_navigation_target(pawn);
     frame.target_unavailable_reason=navigation_target_reason_;
     if(!active_target_||active_target_->id!=target_id_||active_target_->world!=frame.world||
@@ -9901,7 +9981,7 @@ NavigationFrame UnrealReader::navigation_frame(resonance::unreal::UObject* pawn,
         }
     }
     if(!navigation_door_approach_&&is(live_target,L"/Script/mucha.CPP_MapGimmickLadder")&&
-       (story_target(target_id_)||waterfall_ladder_id(live_target)||is_town_ladder(live_target)||is_thunderclap_ladder(live_target)||is_mobliz_ladder(live_target)||
+       (story_target(target_id_)||pickup_selection_==target_id_||waterfall_ladder_id(live_target)||is_town_ladder(live_target)||is_thunderclap_ladder(live_target)||is_mobliz_ladder(live_target)||
         is_wind_shrine_ladder(live_target)||is_water_dungeon_ladder(live_target)||is_zoldaad_tunnel_ladder(live_target)||
         sanctissimus_pot_ladder(live_target,active_target_->position))) {
         const auto axes=navigation_path_.valid?std::optional<WalkingAxes>{{navigation_path_.right,navigation_path_.up}}:
@@ -9934,6 +10014,9 @@ NavigationFrame UnrealReader::navigation_frame(resonance::unreal::UObject* pawn,
        is(live_target,L"/Script/mucha.CPP_MapTransitionTrigger")&&
        read<unsigned char>(live_target,L"m_IsAutoTransition")==0)
         frame.arrival_message=trf("At {0}. Use the game's interaction control to continue.",{frame.target_label});
+    if(pickup_selection_==target_id_&&pickup_step_.kind==PickupStep::Kind::Library&&
+       !is(live_target,L"/Script/mucha.CPP_MapGimmick_Floor_Elevator"))
+        frame.arrival_message=tr("At the landing. Start guidance again for the next section.");
     if(frame.activation_reached)return frame;
     frame.path=navigation_path_;frame.path_sample_seconds=navigation_path_sample_;
     frame.arrival_metres=navigation_activation_arrival_metres_.value_or(.5);
@@ -11619,8 +11702,18 @@ void UnrealReader::tick(unsigned commands) {
     const bool active_story=current_story.ready&&!current_story.objective.empty()&&
         current_story.world==utf8(path(actor_world(guard.pawn)))&&current_story.player==utf8(path(guard.pawn));
     if(navigation_selection_context_!=area) {
+        // A staircase can change the native area halfway to an interview.
+        // Carry only the key within the same map and possession. The Journal
+        // or pickup scan below still has to find the exact current actor.
+        const auto split=area.rfind(':');
+        const bool same_map=split!=std::string::npos&&
+            navigation_selection_context_.starts_with(area.substr(0,split+1));
+        const bool carry=same_map&&(!target_id_.empty()&&
+            (navigation_category_==shards_category||target_id_==pickup_selection_||
+             (navigation_category_==side_quests_category&&target_id_.starts_with("side-quest:28:"))));
         navigation_selection_context_=area;
-        if(navigation_.mode()==NavigationMode::Off) {
+        if(carry)memory.targets[navigation_category_]=target_id_;
+        else if(navigation_.mode()==NavigationMode::Off) {
             target_id_=memory.targets[navigation_category_];target_type_.clear();
         }
     }
@@ -11731,7 +11824,7 @@ void UnrealReader::tick(unsigned commands) {
             }
         }
         if(target_id_.empty())return false;
-        auto* live_target=refresh_navigation_target(guard.pawn);
+        auto* live_target=refresh_navigation_target(guard.pawn,true);
         if(!active_target_||active_target_->id!=target_id_||
            active_target_->world!=utf8(path(actor_world(guard.pawn)))||
            active_target_->player!=utf8(path(guard.pawn))) {
@@ -11751,7 +11844,8 @@ void UnrealReader::tick(unsigned commands) {
             } else {
                 std::string reason;
                 const auto path=route_snapshot(guard.pawn,live_target,active_target_->position,false,&reason,0,true,nullptr,side_quest);
-                const auto guidance=path?describe_route(path->snapshot):std::optional<std::string>{};
+                auto guidance=path?describe_route(path->snapshot):std::optional<std::string>{};
+                if(guidance&&target_id_==pickup_selection_)*guidance=trf("{0}. {1}",{active_target_->label,*guidance});
                 log("NAV explicit route points="+std::to_string(path?path->snapshot.points.size():0)+" reason="+reason);
                 const bool doorway=path&&!path->room_door.empty();
                 auto unavailable=reason.empty()?tr("A complete native walking route is unavailable."):tr(reason);
@@ -11899,7 +11993,8 @@ void UnrealReader::tick(unsigned commands) {
                 // fresh route pass must not reset a slow browse to item one.
                 // Directions and walking still validate the selected route.
                 const bool duggle_box=duggle_outside&&duggle_outdoor_chest(entry.actor,entry.position);
-                if(!entry.snapshot.interactable&&!moving_prompt&&!entry.tablet_shard&&!entry.chamber_pedestal&&!duggle_box) {
+                const bool library_chest=arcane_library_world(guard.pawn)&&is(entry.actor,L"/Script/mucha.CPP_MapGimmick_TreasureBox");
+                if(!entry.snapshot.interactable&&!moving_prompt&&!entry.tablet_shard&&!entry.chamber_pedestal&&!duggle_box&&!library_chest) {
                     const auto check=browse.routes.find(entry.snapshot.id);
                     const bool person=entry.type==L"CPP_MapUnit_NPC";
                     const bool origin_matches=check!=browse.routes.end()&&
@@ -12008,8 +12103,29 @@ void UnrealReader::tick(unsigned commands) {
             for(const auto& destination:story_destinations(snapshot))if(story_target_id(snapshot,destination)==target_id_&&!destination.position)
                 selected_text+=" "+tr(destination.unavailable_reason);
         } else if(target.position) {
-            const auto detail=describe_navigation_point(guard.pawn,target.actor,*target.position,target.snapshot.interactable);
-            if(!detail.empty())selected_text+=". "+detail;
+            // Distant rooms may be stacked directly above the player.
+            // Announce the reachable link instead of a bearing through a wall.
+            auto* actor=target.actor;
+            auto point=*target.position;
+            bool describe=true;
+            if(!target.snapshot.interactable&&actor&&(tablet_shard_actor(actor)||
+                    (arcane_library_world(guard.pawn)&&is(actor,L"/Script/mucha.CPP_MapGimmick_TreasureBox")))) {
+                const auto step=pickup_step_for(guard.pawn,actor,tablet_shard_actor(actor));
+                if(step.kind!=PickupStep::Kind::Direct) {
+                    if(const auto next=next_pickup_stop(guard.pawn,actor,step)) {
+                        if(!selected_text.ends_with(next->label))selected_text+=". "+trf("Next stop. {0}",{next->label});
+                        actor=next->actor;
+                        point=next->position;
+                    } else {
+                        selected_text+=". "+tr("The next passage or landing is unavailable.");
+                        describe=false;
+                    }
+                }
+            }
+            if(describe) {
+                const auto detail=describe_navigation_point(guard.pawn,actor,point,target.snapshot.interactable);
+                if(!detail.empty())selected_text+=". "+detail;
+            }
         }
         const auto position=unchecked_routes?std::string{}:". "+trf("{0} of {1}",{std::to_string(index+1),std::to_string(current.size())});
         speech_.say(SpeechEvent{stopped+((category_changed||(commands&ReviewNavigation))?

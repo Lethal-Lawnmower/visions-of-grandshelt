@@ -176,6 +176,9 @@ private:
         Vec3 position;
     };
     std::optional<KnownTarget> active_target_;
+    // Keep the user's pickup ID while walking to one live intermediate stop.
+    PickupStep pickup_step_;
+    std::string pickup_selection_;
     NavigationFollower navigation_;
     struct FieldExit { TravelLocation departure; TravelPassage passage; };
     std::optional<FieldExit> navigation_field_exit_;
@@ -205,7 +208,7 @@ private:
     std::uint64_t controller_epoch_{1};
     std::string navigation_speech_stop_pending_;
     bool vibration_fallback_announced_{};
-    resonance::unreal::UObject* refresh_navigation_target(resonance::unreal::UObject*);
+    resonance::unreal::UObject* refresh_navigation_target(resonance::unreal::UObject*,bool begin=false);
     std::size_t flight_category_{};
     std::array<std::string,10> flight_targets_;
     EncounterSpots encounters_;

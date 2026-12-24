@@ -1,0 +1,591 @@
+// Selected approach lanes measured in the copied game. These turns are
+// candidates only. The actor, live prompt and every link must still check out.
+std::optional<NativeRoute> pickup_walk(UObject* pawn,UObject* target,Vec3 feet,WalkingAxes axes,double scale,
+        bool check,std::uint64_t path_id,bool quest,bool diagnostic) {
+    auto* world=actor_world(pawn);
+    if(!world||actor_world(target)!=world)return {};
+    const auto level=path(world);
+    const auto id=read<int>(target,L"m_UniqueId").value_or(-1);
+    if(id<0)return {};
+    const auto map=[&](int m){return travel_catalog::matches_world(m,level);};
+    const auto gate=[&](int n){return n==id&&is(target,L"/Script/mucha.CPP_MapTransitionTrigger");};
+    const auto npc=[&](int n){return quest&&n==id&&is(target,L"/Script/mucha.CPP_MapUnit_NPC");};
+    const auto chest=[&](int n){return id==n&&is(target,L"/Script/mucha.CPP_MapGimmick_TreasureBox");};
+    const auto shard=[&](int n){return id==n&&tablet_shard_actor(target);};
+    const auto ladder=[&](int n){return id==n&&is(target,L"/Script/mucha.CPP_MapGimmickLadder");};
+    const auto prompt=[&](int n){return id==n&&(is(target,L"/Script/mucha.CPP_MapGimmick_Object_DoorBase")||
+        is(target,L"/Script/mucha.CPP_MapGimmick_CallSwitch")||is(target,L"/Script/mucha.CPP_MapGimmick_Elevator_Interact"));};
+    const auto walk=[&](std::span<const Vec3> turns,int door=0)->std::optional<NativeRoute> {
+        if(turns.empty())return {};
+        const auto name=diagnostic?"selected approach":"";
+        const auto end=turns.back();
+        Vec3 lo=end,hi=end;
+        for(const auto p:turns) {
+            lo={std::min(lo.x,p.x),std::min(lo.y,p.y),std::min(lo.z,p.z)};
+            hi={std::max(hi.x,p.x),std::max(hi.y,p.y),std::max(hi.z,p.z)};
+        }
+        const ActivationBox bounds{{(lo.x+hi.x)/2,(lo.y+hi.y)/2,(lo.z+hi.z)/2},
+            {(hi.x-lo.x)/2+1000.,(hi.y-lo.y)/2+1000.,(hi.z-lo.z)/2+180.},0.};
+        if(!inside_box(bounds,feet))return {};
+        if(door) {
+            const auto base=L"/Game/Map/Town/01Gra/01Gra_21/GD/Town_01Gra_21_01_GD.Town_01Gra_21_01_GD:"
+                L"PersistentLevel.BP_MapGimmick_TriggerDoor_C_";
+            auto* swing=UObjectGlobals::StaticFindObject((std::wstring(base)+std::to_wstring(door)).c_str());
+            const auto trigger=capture_swing_door_trigger(pawn,swing);
+            const auto sweep=trigger?capture_capsule_sweep(pawn):std::nullopt;
+            if(!sweep)return {};
+            const auto reach=activation_approach(*trigger,{sweep->radius,sweep->half_height},end,scale);
+            if(!reach)return {};
+            auto route=verified_walking_turns(*sweep,bounds,feet,turns,axes,scale,check,path_id,
+                reach->arrival_metres,3100,name,true,13.);
+            if(route)route->door_approach=true;
+            return route;
+        }
+        if(gate(id))return verified_trigger_turns(pawn,target,feet,bounds,turns,axes,scale,check,path_id,3800,name,true,12.);
+        if(auto result=verified_interaction_turns(pawn,target,feet,bounds,turns,axes,scale,check,path_id,name,true,12.,3600))
+            return result;
+        return verified_talk_walk(pawn,target,feet,bounds,turns,axes,scale,check,path_id,name);
+    };
+    if(map(2110)&&gate(1)) {
+        constexpr std::array lane{
+            Vec3{-350.,100.,2.},Vec3{495.,100.,2.},Vec3{1275.,100.,2.},Vec3{1860.,-485.,2.},
+            Vec3{2380.,-1005.,2.},Vec3{2965.,-1005.,2.},Vec3{3550.,-1005.,2.},Vec3{3875.,-1330.,2.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(2017)&&npc(1)) {
+        constexpr std::array lane{
+            Vec3{775.,0.,2.},Vec3{1580.,0.,2.},Vec3{2385.,0.,2.},Vec3{2960.,575.,2.},
+            Vec3{3190.,575.,2.},Vec3{3305.,690.,2.},Vec3{4110.,690.,2.},Vec3{4915.,690.,2.},
+            Vec3{5030.,805.,2.},Vec3{5490.,345.,2.},Vec3{6180.,345.,2.},Vec3{6870.,345.,2.},
+            Vec3{6985.,230.,2.},Vec3{7675.,230.,2.},Vec3{8365.,230.,2.},Vec3{9055.,230.,2.},
+            Vec3{9745.,230.,2.},Vec3{9860.,115.,2.},Vec3{10665.,115.,282.},Vec3{10895.,-115.,282.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(2017)&&gate(14)) {
+        constexpr std::array lane{
+            Vec3{775.,0.,2.},Vec3{1580.,0.,2.},Vec3{2385.,0.,2.},Vec3{2960.,575.,2.},
+            Vec3{3190.,575.,2.},Vec3{3305.,690.,2.},Vec3{4110.,690.,2.},Vec3{4915.,690.,2.},
+            Vec3{5030.,805.,2.},Vec3{5490.,345.,2.},Vec3{6180.,345.,2.},Vec3{6870.,345.,2.},
+            Vec3{6985.,230.,2.},Vec3{7675.,230.,2.},Vec3{8365.,230.,2.},Vec3{9055.,230.,2.},
+            Vec3{9745.,230.,2.},Vec3{9860.,115.,2.},Vec3{9975.,115.,10.},Vec3{10550.,115.,278.},
+            Vec3{11240.,115.,282.},Vec3{11815.,115.,282.},Vec3{12275.,115.,450.},Vec3{12390.,0.,450.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(2012)&&npc(17)) {
+        constexpr std::array lane{
+            Vec3{-14700.,0.,402.},Vec3{-14700.,-510.,402.},Vec3{-14530.,-680.,402.},Vec3{-14530.,-1275.,402.},
+            Vec3{-14530.,-1870.,402.},Vec3{-14530.,-2975.,402.},Vec3{-14530.,-4080.,402.},Vec3{-14530.,-5185.,402.},
+            Vec3{-13850.,-5865.,402.},Vec3{-13850.,-6035.,402.},Vec3{-13595.,-6290.,402.},Vec3{-13510.,-6460.,402.},
+            Vec3{-13510.,-6715.,402.},Vec3{-13425.,-6800.,402.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(2012)&&npc(16)&&feet.z>1050.&&feet.y<-2450.) {
+        constexpr std::array lane{
+            Vec3{-12478.,-3200.,1182.},Vec3{-12000.,-3200.,1182.},Vec3{-11440.,-3200.,1182.},Vec3{-11440.,-3020.,1182.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    const bool upper_clue=map(2012)&&quest&&id==6&&field_gimmick_event(target)=="ChrEv_0470_002_03";
+    // A moving NPC can block either aisle. Try the far side of the tables
+    // before returning to the door and keep the capsule sweeps on every turn.
+    if(upper_clue&&feet.z>1050.&&feet.y>5150.) {
+        constexpr std::array lane{
+            Vec3{-13283.,5600.,1182.},Vec3{-12908.,5600.,1182.},Vec3{-12833.,5730.,1182.},Vec3{-12833.,6180.,1182.},
+            Vec3{-12160.,6180.,1182.},Vec3{-11675.,6275.,1182.},Vec3{-11033.,6275.,1182.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(upper_clue&&feet.z>1050.&&feet.y>5150.) {
+        constexpr std::array lane{
+            Vec3{-13283.,5600.,1182.},Vec3{-12908.,5600.,1182.},Vec3{-12833.,5750.,1182.},Vec3{-12833.,6130.,1182.},
+            Vec3{-12158.,6130.,1182.},Vec3{-11700.,5900.,1182.},Vec3{-10958.,5900.,1182.},Vec3{-10958.,6250.,1182.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(upper_clue&&feet.z>1050.&&feet.y>5150.) {
+        constexpr std::array lane{
+            Vec3{-13283.,5600.,1182.},Vec3{-12608.,5600.,1182.},Vec3{-12008.,5600.,1182.},Vec3{-11033.,5600.,1182.},
+            Vec3{-11033.,5960.,1182.},Vec3{-11033.,6250.,1182.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(upper_clue&&feet.z>1050.&&feet.y>5150.) {
+        constexpr std::array lane{
+            Vec3{-13283.,5600.,1182.},Vec3{-12908.,5600.,1182.},Vec3{-12608.,5600.,1182.},Vec3{-12308.,5600.,1182.},
+            Vec3{-12008.,5600.,1182.},Vec3{-11633.,5975.,1182.},Vec3{-11333.,6275.,1182.},Vec3{-11033.,6275.,1182.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(upper_clue&&feet.z>1050.&&feet.y>4600.&&feet.y<5480.) {
+        constexpr std::array lane{
+            Vec3{-13325.,5240.,1182.},Vec3{-13325.,5500.,1182.},Vec3{-13280.,5600.,1182.}
+        };
+        if(auto route=walk(lane,3))return route;
+    }
+    if(map(2012)&&npc(16)) {
+        constexpr std::array lane{
+            Vec3{-14420.,336.,402.},Vec3{-13901.,336.,433.},Vec3{-13142.,336.,792.},Vec3{-12610.,336.,792.},
+            Vec3{-12610.,-484.,814.},Vec3{-12610.,-947.,1080.},Vec3{-12610.,-1276.,1182.},Vec3{-12800.,-2100.,1182.},
+            Vec3{-12800.,-3200.,1182.},Vec3{-12478.,-3200.,1182.}
+        };
+        if(auto route=walk(lane,5))return route;
+    }
+    if(upper_clue) {
+        constexpr std::array lane{
+            Vec3{-14700.,0.,402.},Vec3{-13985.,0.,402.},Vec3{-13490.,0.,669.},Vec3{-13270.,220.,791.},
+            Vec3{-13105.,385.,792.},Vec3{-13105.,1155.,1182.},Vec3{-13105.,1870.,1182.},Vec3{-13105.,2585.,1182.},
+            Vec3{-12940.,2750.,1182.},Vec3{-12940.,3355.,1182.},Vec3{-12940.,3960.,1182.},Vec3{-13325.,4345.,1182.},
+            Vec3{-13325.,5005.,1182.},Vec3{-13280.,5600.,1182.}
+        };
+        if(auto route=walk(lane,3))return route;
+    }
+    if(map(2012)&&npc(16)&&feet.z<615.&&feet.y<-830.) {
+        constexpr std::array lane{
+            Vec3{-13425.,-6800.,402.},Vec3{-13510.,-6715.,402.},Vec3{-13510.,-6460.,402.},Vec3{-13595.,-6290.,402.},
+            Vec3{-13850.,-6035.,402.},Vec3{-13850.,-5865.,402.},Vec3{-14530.,-5185.,402.},Vec3{-14530.,-4080.,402.},
+            Vec3{-14530.,-2975.,402.},Vec3{-14530.,-1870.,402.},Vec3{-14530.,-1275.,402.},Vec3{-14530.,-680.,402.},
+            Vec3{-14700.,-510.,402.},Vec3{-14700.,0.,402.},Vec3{-14420.,336.,402.},Vec3{-13901.,336.,433.},
+            Vec3{-13142.,336.,792.},Vec3{-12610.,336.,792.},Vec3{-12610.,-484.,814.},Vec3{-12610.,-947.,1080.},
+            Vec3{-12610.,-1276.,1182.},Vec3{-12800.,-2100.,1182.},Vec3{-12800.,-3200.,1182.},Vec3{-12478.,-3200.,1182.}
+        };
+        if(auto route=walk(lane,5))return route;
+    }
+    if(upper_clue&&feet.z<615.&&feet.y<-830.) {
+        constexpr std::array lane{
+            Vec3{-13425.,-6800.,402.},Vec3{-13510.,-6715.,402.},Vec3{-13510.,-6460.,402.},Vec3{-13595.,-6290.,402.},
+            Vec3{-13850.,-6035.,402.},Vec3{-13850.,-5865.,402.},Vec3{-14530.,-5185.,402.},Vec3{-14530.,-4080.,402.},
+            Vec3{-14530.,-2975.,402.},Vec3{-14530.,-1870.,402.},Vec3{-14530.,-1275.,402.},Vec3{-14530.,-680.,402.},
+            Vec3{-14700.,-510.,402.},Vec3{-14700.,0.,402.},Vec3{-13985.,0.,402.},Vec3{-13490.,0.,669.},
+            Vec3{-13270.,220.,791.},Vec3{-13105.,385.,792.},Vec3{-13105.,1155.,1182.},Vec3{-13105.,1870.,1182.},
+            Vec3{-13105.,2585.,1182.},Vec3{-12940.,2750.,1182.},Vec3{-12940.,3355.,1182.},Vec3{-12940.,3960.,1182.},
+            Vec3{-13325.,4345.,1182.},Vec3{-13325.,5005.,1182.},Vec3{-13280.,5600.,1182.}
+        };
+        if(auto route=walk(lane,3))return route;
+    }
+    if(map(2012)&&npc(17)&&feet.z>600.&&feet.y<=0.) {
+        constexpr std::array lane{
+            Vec3{-12478.,-3200.,1182.},Vec3{-12800.,-3200.,1182.},Vec3{-12800.,-2100.,1182.},Vec3{-12610.,-1276.,1182.},
+            Vec3{-12610.,-947.,1080.},Vec3{-12610.,-484.,814.},Vec3{-12610.,336.,792.},Vec3{-13142.,336.,792.},
+            Vec3{-13901.,336.,433.},Vec3{-14420.,336.,402.},Vec3{-14700.,0.,402.},Vec3{-14700.,-510.,402.},
+            Vec3{-14530.,-680.,402.},Vec3{-14530.,-1275.,402.},Vec3{-14530.,-1870.,402.},Vec3{-14530.,-2975.,402.},
+            Vec3{-14530.,-4080.,402.},Vec3{-14530.,-5185.,402.},Vec3{-13850.,-5865.,402.},Vec3{-13850.,-6035.,402.},
+            Vec3{-13595.,-6290.,402.},Vec3{-13510.,-6460.,402.},Vec3{-13510.,-6715.,402.},Vec3{-13425.,-6800.,402.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(2012)&&npc(17)&&feet.z>600.&&feet.y>0.) {
+        constexpr std::array lane{
+            Vec3{-13280.,5600.,1182.},Vec3{-13325.,5005.,1182.},Vec3{-13325.,4345.,1182.},Vec3{-12940.,3960.,1182.},
+            Vec3{-12940.,3355.,1182.},Vec3{-12940.,2750.,1182.},Vec3{-13105.,2585.,1182.},Vec3{-13105.,1870.,1182.},
+            Vec3{-13105.,1155.,1182.},Vec3{-13105.,385.,792.},Vec3{-13270.,220.,791.},Vec3{-13490.,0.,669.},
+            Vec3{-13985.,0.,402.},Vec3{-14700.,0.,402.},Vec3{-14700.,0.,402.},Vec3{-14700.,-510.,402.},
+            Vec3{-14530.,-680.,402.},Vec3{-14530.,-1275.,402.},Vec3{-14530.,-1870.,402.},Vec3{-14530.,-2975.,402.},
+            Vec3{-14530.,-4080.,402.},Vec3{-14530.,-5185.,402.},Vec3{-13850.,-5865.,402.},Vec3{-13850.,-6035.,402.},
+            Vec3{-13595.,-6290.,402.},Vec3{-13510.,-6460.,402.},Vec3{-13510.,-6715.,402.},Vec3{-13425.,-6800.,402.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(2012)&&npc(16)&&feet.y>700.) {
+        constexpr std::array lane{
+            Vec3{-13280.,5600.,1182.},Vec3{-13325.,5005.,1182.},Vec3{-13325.,4345.,1182.},Vec3{-12940.,3960.,1182.},
+            Vec3{-12940.,3355.,1182.},Vec3{-12940.,2750.,1182.},Vec3{-13105.,2585.,1182.},Vec3{-13105.,1870.,1182.},
+            Vec3{-13105.,1155.,1182.},Vec3{-13105.,385.,792.},Vec3{-13270.,220.,791.},Vec3{-12610.,336.,792.},
+            Vec3{-12610.,-484.,814.},Vec3{-12610.,-947.,1080.},Vec3{-12610.,-1276.,1182.},Vec3{-12800.,-2100.,1182.},
+            Vec3{-12800.,-3200.,1182.},Vec3{-12478.,-3200.,1182.}
+        };
+        if(auto route=walk(lane,5))return route;
+    }
+    if(upper_clue&&feet.y<-400.) {
+        constexpr std::array lane{
+            Vec3{-12478.,-3200.,1182.},Vec3{-12800.,-3200.,1182.},Vec3{-12800.,-2100.,1182.},Vec3{-12610.,-1276.,1182.},
+            Vec3{-12610.,-947.,1080.},Vec3{-12610.,-484.,814.},Vec3{-12610.,336.,792.},Vec3{-13270.,220.,791.},
+            Vec3{-13105.,385.,792.},Vec3{-13105.,1155.,1182.},Vec3{-13105.,1870.,1182.},Vec3{-13105.,2585.,1182.},
+            Vec3{-12940.,2750.,1182.},Vec3{-12940.,3355.,1182.},Vec3{-12940.,3960.,1182.},Vec3{-13325.,4345.,1182.},
+            Vec3{-13325.,5005.,1182.},Vec3{-13280.,5600.,1182.}
+        };
+        if(auto route=walk(lane,3))return route;
+    }
+    if(map(3040)&&gate(1)) {
+        constexpr std::array lane{
+            Vec3{0.,0.,2.},Vec3{810.,0.,2.},Vec3{1530.,0.,2.},Vec3{2340.,0.,2.},
+            Vec3{3060.,0.,2.},Vec3{4050.,0.,-325.},Vec3{4320.,-270.,-398.},Vec3{4320.,-900.,-398.},
+            Vec3{4320.,-1710.,-138.},Vec3{4950.,-2340.,9.},Vec3{5580.,-2340.,219.},Vec3{6120.,-2340.,399.},
+            Vec3{6210.,-2250.,402.},Vec3{6210.,-1980.,402.},Vec3{5670.,-1440.,402.},Vec3{5670.,-630.,402.},
+            Vec3{5670.,180.,402.},Vec3{5670.,990.,402.},Vec3{5670.,1710.,402.},Vec3{5040.,2340.,402.},
+            Vec3{4140.,2340.,402.},Vec3{3510.,2340.,195.},Vec3{3240.,2610.,105.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3040)&&npc(0)) {
+        constexpr std::array lane{
+            Vec3{5300.,8700.,-398.},Vec3{5300.,8970.,-398.},Vec3{5210.,9060.,-398.},Vec3{5210.,9690.,-398.},
+            Vec3{5210.,10320.,-398.},Vec3{5210.,10950.,-399.},Vec3{5210.,11490.,-398.},Vec3{5660.,11940.,-398.},
+            Vec3{6110.,12390.,-398.},Vec3{6830.,12390.,-398.},Vec3{7460.,12390.,-398.},Vec3{7820.,12750.,-398.},
+            Vec3{8000.,12660.,-398.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3031)&&npc(0)) {
+        constexpr std::array lane{
+            Vec3{750.,0.,2.},Vec3{1730.,0.,2.},Vec3{2710.,0.,2.},Vec3{3690.,0.,2.},
+            Vec3{4530.,0.,2.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3190)&&shard(25)) {
+        constexpr std::array lane{
+            Vec3{30205.,46800.,502.},Vec3{29840.,46800.,536.},Vec3{29650.,46610.,536.},Vec3{29600.,46406.,502.},
+            Vec3{29602.,46050.,502.},Vec3{29602.,45954.,502.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3190)&&shard(25)) {
+        constexpr std::array lane{
+            Vec3{30205.,46800.,502.},Vec3{29737.,46406.,502.},Vec3{29602.,46406.,502.},Vec3{29602.,45954.,502.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3190)&&shard(26)) {
+        constexpr std::array lane{
+            Vec3{31622.,47176.,12202.},Vec3{31698.,47100.,12202.},Vec3{31698.,46492.,12202.},Vec3{31698.,45960.,12202.},
+            Vec3{31242.,45504.,12202.},Vec3{30786.,45048.,12202.},Vec3{30254.,44820.,12202.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3190)&&chest(7)) {
+        constexpr std::array lane{
+            Vec3{31290.,46490.,5902.},Vec3{31290.,45730.,5902.},Vec3{30910.,45350.,5902.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3190)&&chest(27)) {
+        constexpr std::array lane{
+            Vec3{31622.,47176.,12202.},Vec3{31622.,47708.,12202.},Vec3{30938.,48392.,12202.},Vec3{30330.,48924.,12202.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3190)&&chest(28)) {
+        constexpr std::array lane{
+            Vec3{30682.,48124.,5902.},Vec3{30910.,48124.,5902.},Vec3{30986.,48048.,5902.},Vec3{31138.,48200.,5902.},
+            Vec3{30606.,48656.,6241.},Vec3{30226.,48808.,6465.},Vec3{29998.,48808.,6585.},Vec3{29922.,48884.,6634.},
+            Vec3{29314.,48884.,6967.},Vec3{28706.,48884.,7272.},Vec3{28098.,48276.,7702.},Vec3{28098.,48124.,7702.},
+            Vec3{28174.,48048.,7702.},Vec3{28402.,48048.,7702.},Vec3{28858.,48352.,7702.},Vec3{29314.,48428.,7702.},
+            Vec3{29390.,48504.,7702.},Vec3{30226.,48504.,7702.},Vec3{30986.,48504.,7702.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3190)&&chest(29)) {
+        constexpr std::array lane{
+            Vec3{30449.,48287.,2302.},Vec3{30677.,48135.,2302.},Vec3{31057.,47679.,2302.},Vec3{31513.,47223.,2302.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3190)&&chest(30)) {
+        constexpr std::array lane{
+            Vec3{29005.,45191.,2302.},Vec3{28625.,45191.,2302.},Vec3{28169.,45647.,2302.},Vec3{27789.,46027.,2302.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3190)&&ladder(6)) {
+        constexpr std::array lane{
+            Vec3{31025.,46715.,11302.},Vec3{31025.,46791.,11302.},Vec3{31405.,47171.,11302.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(2170)&&shard(4)) {
+        constexpr std::array lane{
+            Vec3{-2300.,0.,2.},Vec3{-2110.,0.,2.},Vec3{-2015.,95.,2.},Vec3{-2015.,1140.,2.},
+            Vec3{-1445.,1710.,2.},Vec3{-970.,2185.,2.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(2102)&&shard(1)) {
+        constexpr std::array lane{
+            Vec3{-250.,-1850.,3.},Vec3{-250.,-900.,3.},Vec3{-250.,-45.,3.},Vec3{-250.,810.,3.},
+            Vec3{-250.,1665.,3.},Vec3{-155.,1760.,3.},Vec3{320.,1760.,3.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(2120)&&ladder(7)) {
+        constexpr std::array lane{
+            Vec3{2800.,1600.,202.},Vec3{2325.,1600.,202.},Vec3{2040.,1315.,187.},Vec3{2040.,935.,2.},
+            Vec3{1945.,840.,2.},Vec3{1660.,840.,2.},Vec3{1280.,460.,2.},Vec3{1280.,365.,2.},
+            Vec3{1660.,-15.,202.},Vec3{2610.,-110.,202.},Vec3{2895.,-395.,202.},Vec3{2895.,-1060.,202.},
+            Vec3{2895.,-1630.,202.},Vec3{2515.,-1630.,202.},Vec3{2515.,-1725.,202.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(2120)&&shard(11)) {
+        constexpr std::array lane{
+            Vec3{2640.,-1720.,807.},Vec3{2735.,-1815.,807.},Vec3{2640.,-1910.,807.},Vec3{2355.,-1910.,807.},
+            Vec3{2260.,-2005.,807.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(2040)&&ladder(2)) {
+        constexpr std::array lane{
+            Vec3{-4800.,-600.,2.},Vec3{-4800.,-795.,2.},Vec3{-4475.,-1120.,2.},Vec3{-4475.,-1315.,2.},
+            Vec3{-3955.,-1835.,2.},Vec3{-3175.,-1835.,2.},Vec3{-2395.,-1835.,5.},Vec3{-2330.,-1770.,5.},
+            Vec3{-1875.,-1770.,5.},Vec3{-1615.,-2030.,2.},Vec3{-1615.,-2680.,2.},Vec3{-1615.,-3330.,2.},
+            Vec3{-1680.,-3395.,2.},Vec3{-2330.,-3395.,2.},Vec3{-2915.,-3395.,2.},Vec3{-3045.,-3525.,2.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(2040)&&shard(8)) {
+        constexpr std::array lane{
+            Vec3{-2770.,-3500.,902.},Vec3{-2770.,-3825.,902.},Vec3{-2705.,-3890.,902.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(2040)&&shard(9)) {
+        constexpr std::array lane{
+            Vec3{-4800.,-600.,2.},Vec3{-4345.,-600.,2.},Vec3{-3695.,50.,2.},Vec3{-2980.,50.,10.},
+            Vec3{-2265.,50.,10.},Vec3{-1875.,505.,2.},Vec3{-1745.,505.,2.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3060)&&gate(0)) {
+        constexpr std::array lane{
+            Vec3{0.,0.,2.},Vec3{980.,0.,2.},Vec3{1540.,-560.,2.},Vec3{1540.,-1260.,2.},
+            Vec3{1540.,-1960.,2.},Vec3{1540.,-2660.,2.},Vec3{1540.,-3220.,2.},Vec3{2240.,-3920.,2.},
+            Vec3{2800.,-4480.,2.},Vec3{3640.,-4480.,2.},Vec3{3920.,-4760.,2.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3060)&&prompt(11)) {
+        constexpr std::array lane{
+            Vec3{-2000.,12000.,2.},Vec3{-1440.,12000.,2.},Vec3{-880.,12000.,2.},Vec3{-320.,12000.,2.},
+            Vec3{240.,12000.,2.},Vec3{660.,12420.,2.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3070)&&prompt(55)) {
+        constexpr std::array lane{
+            Vec3{0.,37000.,2.},Vec3{780.,37000.,2.},Vec3{1495.,37000.,2.},Vec3{2210.,37000.,2.},
+            Vec3{2925.,37000.,2.},Vec3{3575.,37000.,212.},Vec3{4160.,37000.,404.},Vec3{4810.,37000.,617.},
+            Vec3{5395.,37000.,804.},Vec3{6175.,37000.,804.},Vec3{6695.,37520.,806.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3080)&&ladder(0)) {
+        constexpr std::array lane{
+            Vec3{-410.,0.,2.},Vec3{290.,0.,2.},Vec3{990.,0.,2.},Vec3{1550.,560.,2.},
+            Vec3{2110.,560.,2.},Vec3{2250.,700.,2.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3080)&&gate(16)) {
+        constexpr std::array lane{
+            Vec3{-410.,0.,2.},Vec3{290.,0.,2.},Vec3{850.,0.,2.},Vec3{1130.,-280.,2.},
+            Vec3{1130.,-980.,2.},Vec3{1270.,-1120.,2.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3080)&&gate(0)) {
+        constexpr std::array lane{
+            Vec3{-410.,0.,2.},Vec3{290.,0.,2.},Vec3{850.,0.,2.},Vec3{1410.,560.,2.},
+            Vec3{1970.,1120.,2.},Vec3{1970.,1820.,2.},Vec3{2110.,1960.,2.},Vec3{2670.,1960.,2.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3080)&&gate(1)) {
+        constexpr std::array lane{
+            Vec3{-100.,-4200.,2.},Vec3{40.,-4340.,2.},Vec3{320.,-4340.,2.},Vec3{880.,-4900.,2.},
+            Vec3{1580.,-4900.,-259.},Vec3{2280.,-4900.,-536.},Vec3{2980.,-4900.,-699.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3080)&&ladder(1)) {
+        constexpr std::array lane{
+            Vec3{850.,-9750.,102.},Vec3{990.,-9750.,102.},Vec3{990.,-8910.,102.},Vec3{1130.,-8770.,102.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3100)&&gate(12)) {
+        constexpr std::array lane{
+            Vec3{15.,5480.,2.},Vec3{925.,5480.,2.},Vec3{1510.,6065.,2.},Vec3{2030.,6585.,2.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3100)&&shard(11)) {
+        constexpr std::array lane{
+            Vec3{-830.,11010.,2.},Vec3{-230.,11010.,182.},Vec3{-230.,12100.,502.},Vec3{-215.,12505.,502.},
+            Vec3{-750.,12505.,402.},Vec3{-750.,13295.,402.},Vec3{-380.,13295.,502.},Vec3{-380.,13525.,502.},
+            Vec3{-615.,13525.,502.},Vec3{-615.,13720.,502.},Vec3{-460.,13915.,502.},Vec3{-200.,13915.,502.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3100)&&shard(12)) {
+        constexpr std::array lane{
+            Vec3{-795.,-3425.,2.},Vec3{-795.,-4010.,2.},Vec3{-795.,-4595.,2.},Vec3{-730.,-4790.,2.},
+            Vec3{-730.,-5700.,2.},Vec3{-860.,-5830.,2.},Vec3{-860.,-6285.,2.},Vec3{-730.,-6415.,2.},
+            Vec3{-730.,-7065.,2.},Vec3{-1185.,-7520.,2.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3110)&&gate(9)) {
+        constexpr std::array lane{
+            Vec3{0.,22700.,2.},Vec3{700.,22700.,9.},Vec3{980.,22700.,102.},Vec3{1680.,22700.,102.},
+            Vec3{2240.,22700.,102.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3140)&&prompt(18)) {
+        constexpr std::array lane{
+            Vec3{-10600.,14392.,-1382.},Vec3{-10600.,13547.,-1398.},Vec3{-10665.,13352.,-1398.},Vec3{-10665.,12767.,-1398.},
+            Vec3{-10470.,12572.,-1398.},Vec3{-9495.,12572.,-1398.},Vec3{-8585.,12572.,-1398.},Vec3{-7675.,12572.,-1398.},
+            Vec3{-6765.,12572.,-1398.},Vec3{-6440.,12897.,-1398.},Vec3{-5595.,12897.,-1398.},Vec3{-4750.,12897.,-1398.},
+            Vec3{-4295.,13352.,-1398.},Vec3{-3450.,13352.,-996.},Vec3{-2670.,13352.,-998.},Vec3{-1955.,13352.,-998.},
+            Vec3{-1825.,13222.,-998.},Vec3{-1825.,12377.,-998.},Vec3{-1825.,11597.,-998.},Vec3{-1825.,10752.,-998.},
+            Vec3{-1825.,9972.,-998.},Vec3{-2020.,9777.,-998.},Vec3{-2150.,8867.,-968.},Vec3{-2150.,8347.,-1198.},
+            Vec3{-2215.,8282.,-1198.},Vec3{-2800.,8282.,-1198.},Vec3{-3190.,7892.,-1198.},Vec3{-3905.,7892.,-1198.},
+            Vec3{-3970.,7827.,-1198.},Vec3{-4425.,7827.,-1198.},Vec3{-4490.,7762.,-1198.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3140)&&shard(11)) {
+        constexpr std::array lane{
+            Vec3{-4695.,7745.,-1168.},Vec3{-4760.,7810.,-1172.},Vec3{-5215.,7810.,-1398.},Vec3{-5410.,7940.,-1398.},
+            Vec3{-6515.,7940.,-1398.},Vec3{-6775.,8200.,-1398.},Vec3{-7100.,8200.,-1398.},Vec3{-7100.,8590.,-1398.},
+            Vec3{-7165.,8655.,-1398.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3180)&&shard(13)) {
+        constexpr std::array lane{
+            Vec3{439.,185.,102.},Vec3{439.,-790.,102.},Vec3{439.,-1700.,102.},Vec3{439.,-2610.,102.},
+            Vec3{439.,-3520.,102.},Vec3{179.,-3845.,102.},Vec3{179.,-4170.,102.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3180)&&gate(8)) {
+        constexpr std::array lane{
+            Vec3{439.,185.,102.},Vec3{1154.,-465.,102.},Vec3{1414.,-465.,237.},Vec3{1544.,-595.,314.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3250)&&prompt(87)) {
+        constexpr std::array lane{
+            Vec3{-360.,16060.,2.},Vec3{355.,16060.,2.},Vec3{1070.,16060.,2.},Vec3{1460.,16450.,2.},
+            Vec3{1460.,16645.,2.},Vec3{1785.,16970.,2.},Vec3{2695.,16970.,402.},Vec3{2760.,16905.,402.},
+            Vec3{2760.,16710.,492.},Vec3{3020.,16450.,602.},Vec3{3150.,16320.,602.},Vec3{3280.,16320.,602.},
+            Vec3{3540.,16060.,602.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3271)&&shard(2)) {
+        constexpr std::array lane{
+            Vec3{-2898.,-37529.,2.},Vec3{-2898.,-37109.,2.},Vec3{-2478.,-36689.,2.},Vec3{-2338.,-36689.,2.},
+            Vec3{-2198.,-36549.,2.},Vec3{-1498.,-36549.,2.},Vec3{-938.,-36549.,2.},Vec3{-238.,-36549.,2.},
+            Vec3{322.,-36549.,2.},Vec3{1022.,-36549.,2.},Vec3{1582.,-36549.,2.},Vec3{2142.,-36549.,2.},
+            Vec3{2702.,-36549.,2.},Vec3{3122.,-36129.,2.},Vec3{3122.,-35849.,2.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3271)&&gate(0)) {
+        constexpr std::array lane{
+            Vec3{-2898.,-37529.,2.},Vec3{-2898.,-37109.,2.},Vec3{-2478.,-36689.,2.},Vec3{-2338.,-36689.,2.},
+            Vec3{-2198.,-36549.,2.},Vec3{-1498.,-36549.,2.},Vec3{-938.,-36549.,2.},Vec3{-238.,-36549.,2.},
+            Vec3{322.,-36549.,2.},Vec3{1022.,-36549.,2.},Vec3{1582.,-36549.,2.},Vec3{2142.,-36549.,2.},
+            Vec3{2702.,-36549.,2.},Vec3{3122.,-36129.,2.},Vec3{3122.,-35569.,2.},Vec3{3262.,-35429.,2.},
+            Vec3{3262.,-34729.,2.},Vec3{3262.,-34169.,2.},Vec3{3262.,-33469.,2.},Vec3{3262.,-32909.,2.},
+            Vec3{3262.,-32209.,2.},Vec3{3262.,-31649.,2.},Vec3{3262.,-31089.,2.},Vec3{3262.,-30529.,2.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3271)&&shard(1)) {
+        constexpr std::array lane{
+            Vec3{-5597.,43164.,102.},Vec3{-5597.,44144.,102.},Vec3{-5177.,44564.,102.},Vec3{-4337.,44564.,102.},
+            Vec3{-3497.,44564.,102.},Vec3{-2657.,44564.,102.},Vec3{-1817.,44564.,102.},Vec3{-1397.,44144.,102.},
+            Vec3{-1397.,43164.,102.},Vec3{-1397.,42184.,102.},Vec3{-1397.,41204.,102.},Vec3{-1397.,40224.,102.},
+            Vec3{-1677.,39944.,102.},Vec3{-1817.,39944.,102.},Vec3{-1957.,39804.,102.},Vec3{-2657.,39804.,102.},
+            Vec3{-3217.,39804.,102.},Vec3{-3777.,39244.,102.},Vec3{-3777.,39104.,102.},Vec3{-4057.,38684.,102.},
+            Vec3{-4057.,38124.,102.},Vec3{-4057.,37564.,102.},Vec3{-4197.,37424.,102.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3280)&&gate(5)) {
+        constexpr std::array lane{
+            Vec3{-3199.,-171172.,2902.},Vec3{-2549.,-171172.,2902.},Vec3{-1899.,-171172.,2902.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3060)&&shard(79)) {
+        constexpr std::array lane{
+            Vec3{1200.,12000.,1603.},Vec3{1060.,12140.,1603.},Vec3{780.,12140.,1611.},Vec3{500.,12420.,1602.},
+            Vec3{500.,13260.,1602.},Vec3{640.,13400.,1602.},Vec3{640.,13680.,1602.},Vec3{1060.,14100.,1602.},
+            Vec3{1060.,14520.,1602.},Vec3{1480.,14940.,1602.},Vec3{1480.,15640.,1602.},Vec3{1620.,15780.,1602.},
+            Vec3{2460.,15780.,1602.},Vec3{3160.,15780.,1602.},Vec3{3860.,15080.,1602.},Vec3{3860.,14800.,1602.},
+            Vec3{4000.,14940.,1602.},Vec3{4280.,14660.,1602.},Vec3{4280.,14380.,1602.},Vec3{4560.,14100.,1602.},
+            Vec3{4560.,13260.,1602.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3060)&&shard(78)) {
+        constexpr std::array lane{
+            Vec3{2326.,10700.,802.},Vec3{2326.,10000.,802.},Vec3{2326.,9440.,802.},Vec3{2186.,9300.,802.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3060)&&gate(4)) {
+        constexpr std::array lane{
+            Vec3{-2000.,12000.,2.},Vec3{-2700.,12000.,2.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3080)&&shard(39)) {
+        constexpr std::array lane{
+            Vec3{2550.,1480.,802.},Vec3{2550.,1340.,802.},Vec3{2690.,1200.,802.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3080)&&shard(40)) {
+        constexpr std::array lane{
+            Vec3{1685.,-8800.,1107.},Vec3{1685.,-9360.,1107.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3100)&&shard(13)) {
+        constexpr std::array lane{
+            Vec3{1695.,-8405.,1217.},Vec3{1565.,-8405.,1217.},Vec3{1435.,-8275.,1217.},Vec3{1435.,-8080.,1217.},
+            Vec3{1240.,-7885.,1217.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3180)&&shard(14)) {
+        constexpr std::array lane{
+            Vec3{3335.,-25500.,682.},Vec3{3335.,-25890.,682.},Vec3{2555.,-26670.,678.},Vec3{2295.,-26930.,510.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3240)&&shard(10)) {
+        constexpr std::array lane{
+            Vec3{-1610.,-1900.,-1538.},Vec3{-1480.,-1835.,-1545.},Vec3{-1480.,-1575.,-1529.},Vec3{-1610.,-1445.,-1538.},
+            Vec3{-2260.,-1445.,-1548.},Vec3{-2910.,-1445.,-1534.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3280)&&shard(126)) {
+        constexpr std::array lane{
+            Vec3{15651.,-55310.,2482.},Vec3{14741.,-55310.,2482.},Vec3{13896.,-55310.,2482.},Vec3{13311.,-55310.,2104.},
+            Vec3{12726.,-55310.,1717.},Vec3{11881.,-55310.,1689.},Vec3{11296.,-55310.,1299.},Vec3{10776.,-55310.,951.},
+            Vec3{10646.,-55440.,903.},Vec3{10646.,-56155.,902.},Vec3{10646.,-56805.,932.},Vec3{10646.,-57455.,922.},
+            Vec3{10646.,-58105.,932.},Vec3{10126.,-58625.,922.},Vec3{9606.,-59145.,902.},Vec3{9086.,-59665.,902.},
+            Vec3{8631.,-60120.,902.},Vec3{8306.,-60315.,904.},Vec3{7266.,-60315.,904.},Vec3{7006.,-60575.,904.},
+            Vec3{7006.,-61225.,904.},Vec3{7006.,-61875.,904.},Vec3{7006.,-62525.,904.},Vec3{7006.,-63110.,904.},
+            Vec3{7006.,-63760.,904.},Vec3{7006.,-64410.,904.},Vec3{7006.,-65060.,904.},Vec3{7006.,-65645.,904.},
+            Vec3{6746.,-65905.,904.},Vec3{6096.,-65905.,904.},Vec3{5511.,-65905.,904.},Vec3{5381.,-65775.,904.},
+            Vec3{5381.,-64995.,904.},Vec3{5381.,-64215.,904.},Vec3{5381.,-63435.,904.},Vec3{5381.,-62655.,904.},
+            Vec3{5381.,-61875.,904.},Vec3{5381.,-61095.,904.},Vec3{5381.,-60315.,904.},Vec3{5381.,-59600.,904.},
+            Vec3{5121.,-59340.,904.},Vec3{4081.,-59340.,904.},Vec3{3041.,-59340.,904.},Vec3{3041.,-60120.,904.},
+            Vec3{3041.,-60835.,904.},Vec3{3041.,-61550.,904.},Vec3{3041.,-62265.,904.},Vec3{3106.,-62330.,904.},
+            Vec3{3756.,-62330.,904.},Vec3{4341.,-62330.,904.},Vec3{4471.,-62460.,904.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    return {};
+}

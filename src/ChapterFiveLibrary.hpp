@@ -143,16 +143,41 @@ inline bool at_ramp_step(Vec3 a,Vec3 b) {
     }
     return false;
 }
-inline std::optional<Leg> next_leg(Floor start,std::span<const int> unfinished,bool portal_open) {
-    const auto visible=[&](const Tome& tome){return std::find(unfinished.begin(),unfinished.end(),tome.id)!=unfinished.end();};
-    for(const auto& tome:tomes)if(tome.floor==start&&visible(tome))return tome.leg;
-    if(portal_open&&start==Floor::ForbiddenWing)return Leg::BossTome;
-    if(portal_open&&start==Floor::NorthGallery)return Leg::Portal;
-    const auto tome=std::find_if(tomes.begin(),tomes.end(),visible);
-    if(!portal_open&&tome==tomes.end())return {};
-    const auto goal=portal_open?Floor::NorthGallery:tome->floor;
+
+// Pickups stay selected across each walk. Only an active, resolved landing
+// can become a walking goal. No elevator, portal or ladder is operated here.
+inline std::optional<Floor> pickup_floor(int id,bool shard) {
+    if(shard) {
+        if(id==25)return Floor::Entrance;
+        if(id==26)return Floor::ForbiddenWing;
+    } else {
+        if(id==7)return Floor::ChestBalcony;
+        if(id==27)return Floor::ForbiddenWing;
+        if(id==28)return Floor::NorthGallery;
+        if(id==29)return Floor::EastBalcony;
+        if(id==30)return Floor::WestBalcony;
+    }
+    return {};
+}
+inline const char* pickup_location(Floor floor) {
+    switch(floor) {
+    case Floor::Entrance:return "Entrance desks";
+    case Floor::ForbiddenWing:return "Forbidden Text Wing balcony";
+    case Floor::ChestBalcony:return "Library platform 2";
+    case Floor::NorthGallery:return "North gallery";
+    case Floor::EastBalcony:return "East balcony";
+    case Floor::WestBalcony:return "West balcony";
+    default:return nullptr;
+    }
+}
+inline std::optional<Leg> landing_toward(Floor start,Floor goal) {
+    if(start==goal)return {};
+    if(goal==Floor::ForbiddenWing) {
+        if(start==Floor::NorthGallery)return Leg::Portal;
+        goal=Floor::NorthGallery;
+    }
+    if(start==Floor::ForbiddenWing)return Leg::Portal;
     // Follow the tree of authored landings to the first visible objective.
-    // Prefer a tome on the player's current floor before crossing a platform.
     const auto find=[&](auto&& self,Floor from,std::optional<Floor> previous)->std::optional<Leg> {
         for(const auto& link:connections) {
             if(link.first!=from&&link.second!=from)continue;
@@ -163,5 +188,17 @@ inline std::optional<Leg> next_leg(Floor start,std::span<const int> unfinished,b
         return {};
     };
     return find(find,start,{});
+}
+
+inline std::optional<Leg> next_leg(Floor start,std::span<const int> unfinished,bool portal_open) {
+    const auto visible=[&](const Tome& tome){return std::find(unfinished.begin(),unfinished.end(),tome.id)!=unfinished.end();};
+    for(const auto& tome:tomes)if(tome.floor==start&&visible(tome))return tome.leg;
+    if(portal_open&&start==Floor::ForbiddenWing)return Leg::BossTome;
+    if(portal_open&&start==Floor::NorthGallery)return Leg::Portal;
+    const auto tome=std::find_if(tomes.begin(),tomes.end(),visible);
+    if(!portal_open&&tome==tomes.end())return {};
+    const auto goal=portal_open?Floor::NorthGallery:tome->floor;
+    if(start==Floor::ForbiddenWing)return {};
+    return landing_toward(start,goal);
 }
 }

@@ -8,6 +8,7 @@
 #include "../src/ChapterThreeShrineBridges.hpp"
 #include "../src/ChapterFourStory.hpp"
 #include "../src/ChapterFiveLibrary.hpp"
+#include "../src/PickupRoutes.hpp"
 #include "../src/ChapterFiveStory.hpp"
 #include "../src/ChapterSixLab.hpp"
 #include <array>
@@ -90,6 +91,52 @@ void mysidia_story_requires_the_current_phase_and_goal() {
     require(inside_tower_entrance({-1200.,0.,146.768})&&!inside_tower_entrance(tower_entrance_landing)&&
             !inside_tower_entrance({-1200.,0.,4586.367}),
         "the tower doorway is used only until the player reaches the bottom of the ramp");
+}
+void pickup_routes_use_the_current_floor_and_live_next_stop() {
+    using namespace chapter_five::library;
+    using K=PickupStep::Kind;
+    using pickups::toward;
+    const Vec3 entrance{30205,46800,502},wing{31025,46715,11302},ledge{31622,47176,12202};
+    const auto link=[&](int id,bool shard,Vec3 p,Leg leg) {
+        const auto step=toward(3190,id,shard,p);
+        return step.kind==K::Library&&step.id==static_cast<int>(leg);
+    };
+    for(int chest:{7,27,28,29,30})
+        require(link(chest,false,entrance,Leg::FirstRamp),"each closed chest starts at the entrance ramp");
+    require(link(26,true,entrance,Leg::FirstRamp)&&toward(3190,25,true,entrance).kind==K::Direct&&
+        link(7,false,{29595,45090,4110},Leg::Platform2)&&link(30,false,{29600,45090,5910},Leg::Platform3)&&
+        link(29,false,{29055,45390,2320},Leg::Platform3),"balcony connections work in both directions");
+    require(toward(3190,26,true,wing).kind==K::Ladder&&toward(3190,27,false,wing).id==6&&
+        toward(3190,27,false,ledge).kind==K::Direct&&toward(3190,26,true,ledge).kind==K::Direct&&
+        toward(3190,25,true,ledge).point==1&&toward(3190,25,true,wing).point==2,
+        "the upper chest and shard share the ladder while the entrance shard returns through the portal");
+    require(toward(3190,26,true,{28100,48300,7710}).point==4000&&
+        toward(3190,26,false,entrance).kind==K::Direct&&toward(3190,25,true,{}).kind==K::Direct&&
+        toward(3190,27,false,{NAN,0,0}).kind==K::Direct,"never invent links for the wrong type or unrecognized floor");
+    require(toward(3100,11,true,{-830,10265,2}).kind==K::Direct&&
+        toward(3100,13,true,{-830,10265,2}).kind==K::Ladder&&
+        toward(3100,12,true,{10,10265,1802}).id==1&&
+        toward(3100,13,true,{2905,7125,813}).id==15&&
+        toward(3100,13,true,{-795,-3425,2}).id==2,"follow the two waterfall ladders and the upper passage in order");
+    require(toward(3280,124,true,{-8235,12500,102}).kind==K::Direct&&
+        toward(3060,79,true,{-2000,12000,2}).kind==K::Lift&&
+        toward(3271,1,true,{-5597,43164,102}).kind==K::Direct&&
+        toward(3180,14,true,{-500,-11720,102}).id==9,
+        "re-evaluate the same pickup on the far side rather than sending the player back");
+    struct Sample {int map,id;Vec3 start;K kind;int next;};
+    for(const Sample& s:std::array{
+        Sample{2040,8,{-4800,-600,2},K::Ladder,2},Sample{2120,11,{2800,1600,202},K::Ladder,7},
+        Sample{3060,79,{0,0,2},K::Passage,0},Sample{3070,59,{0,37000,2},K::Lift,71},
+        Sample{3080,38,{-410,0,2},K::Passage,0},Sample{3080,39,{-410,0,2},K::Ladder,0},
+        Sample{3080,40,{-410,0,2},K::Passage,16},Sample{3100,11,{15,5480,2},K::Passage,12},
+        Sample{3110,59,{0,22700,2},K::Passage,9},Sample{3140,11,{-10600,14392,-1382},K::Door,18},
+        Sample{3180,14,{439,185,102},K::Passage,8},Sample{3240,10,{-1600,14150,102},K::Passage,3},
+        Sample{3250,82,{-360,16060,2},K::Passage,11},Sample{3250,84,{-360,16060,2},K::Passage,11},
+        Sample{3271,1,{-2898,-37529,2},K::Passage,0},Sample{3280,124,{-3199,-171172,2902},K::Passage,5}}) {
+        const auto step=toward(s.map,s.id,true,s.start);
+        require(step.kind==s.kind&&step.id==s.next&&toward(s.map,s.id,false,s.start).kind==K::Direct,
+            "a missed shard selects the correct local link without redirecting another object");
+    }
 }
 void library_story_routes_from_the_current_floor_to_an_unfinished_tome() {
     using namespace chapter_five::library;
@@ -1359,7 +1406,7 @@ int main() {
             factory_warp({16619,-4900,782})==13,"closest lower terrace teleport");
 
     int failures=0;
-    const std::array<std::pair<const char*,void(*)()>,54> tests{{
+    const std::array<std::pair<const char*,void(*)()>,55> tests{{
         {"journal_goal_maps",journal_goal_maps},
         {"siren_story_follows_the_door_ascent_and_return",siren_story_follows_the_door_ascent_and_return},
         {"thunderclap_crossing_uses_the_current_mountain_objective",thunderclap_crossing_uses_the_current_mountain_objective},
@@ -1367,6 +1414,7 @@ int main() {
         {"kolobos_handoff_uses_the_next_displayed_goal",kolobos_handoff_uses_the_next_displayed_goal},
         {"kol_uses_the_current_objective_and_room",kol_uses_the_current_objective_and_room},
         {"burning_castle_uses_the_current_floor_and_rescue_objective",burning_castle_uses_the_current_floor_and_rescue_objective},
+        {"pickup_routes_use_the_current_floor_and_live_next_stop",pickup_routes_use_the_current_floor_and_live_next_stop},
         {"library_story_routes_from_the_current_floor_to_an_unfinished_tome",library_story_routes_from_the_current_floor_to_an_unfinished_tome},
         {"mysidia_story_requires_the_current_phase_and_goal",mysidia_story_requires_the_current_phase_and_goal},
         {"ultima_story_uses_unlocked_clear_save_and_current_movement",ultima_story_uses_unlocked_clear_save_and_current_movement},

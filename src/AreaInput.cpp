@@ -1079,6 +1079,11 @@ std::vector<AreaTarget> scan(UObject* pawn,const std::string* only,const StorySp
             if(!named.empty())label=std::move(named);
             id+=exit_route_key(*transition);
         }
+        if((kind==AreaKind::FieldItem||kind==AreaKind::TreasureChest)&&map.current_map()==3190) {
+            using namespace chapter_five::library;
+            if(const auto floor=pickup_floor(read<int>(actor,L"m_UniqueId",808).value_or(-1),kind==AreaKind::FieldItem))
+                if(const auto* location=pickup_location(*floor))label=trf("{0}. {1}",{label,tr(location)});
+        }
         const auto distance=std::hypot(position->x-origin->x,position->y-origin->y,position->z-origin->z);
         result.push_back({{std::move(id),std::move(label),interactable?tr("Interaction available"):std::string{},true,interactable},
             actor,distance,category,info.type,*position,
