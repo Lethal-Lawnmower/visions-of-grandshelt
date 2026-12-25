@@ -1962,6 +1962,56 @@ const char* mitra_passage_door(UObject* actor) {
     const auto* door=mitra_door(actor);
     return door&&door->requires_route?door->label:nullptr;
 }
+// Short-lived candidates, only for the current field and current call.
+// Resolve the chosen step again on every guidance sample.
+FieldConnections capture_field_connections(UObject* pawn) {
+    FieldConnections result;
+    auto* world=actor_world(pawn);
+    if(!world)return {};
+    const auto current=registry(world);
+    if(current.problem)return {};
+    MapContext context(world,current.manager);
+    const auto map=context.current_map();
+    if(!map||*map<=0||*map==1000)return {};
+    for(auto* item:current.gimmicks) {
+        if(!live(item)||!native_kind(item,AreaKind::Ladder)||actor_world(item)!=world||
+           byte_call(item,L"GetGimmickCondition")!=0||!story_actor_available(pawn,item))continue;
+        result.ladders.push_back(item);
+    }
+    for(auto* gate:current.exits) {
+        if(!live(gate)||!native_kind(gate,AreaKind::Exit)||actor_world(gate)!=world)continue;
+        const auto facts=exit_facts(gate,context,pawn);
+        const auto& dest=facts.transition.transition;
+        if(dest.event_only||dest.map_id!=map||!dest.point_id||*dest.point_id<0||
+           exit_verdict(facts,true).state!=Availability::Available)continue;
+        const auto id=read<int>(gate,L"m_UniqueId",1040);
+        const auto box=capture_activation_box(gate);
+        if(id&&*id>=0&&box)result.gates.push_back({*id,*dest.point_id,box->center});
+    }
+    if(result.gates.empty()&&result.ladders.empty())return result;
+    // Read all section bounds once per selected destination. These are hints
+    // for joining landings only. The chosen leg still requires a full walk.
+    std::vector<UObject*> volumes;
+    UObjectGlobals::FindAllOf(L"CPP_Map_NavMeshBoundsVolume",volumes);
+    for(auto* volume:volumes) {
+        if(!native_shape(volume,L"/Script/mucha.CPP_Map_NavMeshBoundsVolume",800)||actor_world(volume)!=world)continue;
+        const auto bounds=owned_navigation_box(volume,object_value(volume,L"m_pBoxComponent",744));
+        const auto id=read<int>(volume,L"m_AreaId",752);
+        if(!id||*id<0||!bounds){result.rooms.clear();break;}
+        result.rooms.push_back(*bounds);
+    }
+    if(!result.gates.empty()&&current.manager) {
+        auto* list=current.manager->GetPropertyByNameInChain(L"m_MapTransitionPointList");
+        if(!list||!list->field_class()||list->field_class()->GetName()!=L"ArrayProperty")return result;
+        auto* inner=static_cast<FArrayProperty*>(list)->GetInner();
+        if(!inner||!inner->field_class()||inner->field_class()->GetName()!=L"ObjectProperty"||inner->GetSize()!=8)
+            return result;
+        const auto points=object_array(current.manager,L"m_MapTransitionPointList",504);
+        if(points)for(auto* point:*points)
+            if(live(point)&&actor_world(point)==world)result.points.push_back(point);
+    }
+    return result;
+}
 std::optional<WalkingSection> capture_walking_section(UObject* actor,bool include_links,std::optional<Vec3> feet) {
     auto* world=actor_world(actor);
     const auto position=world?(feet?feet:navigation_position(actor)):std::nullopt;

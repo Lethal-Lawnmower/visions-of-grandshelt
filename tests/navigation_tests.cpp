@@ -1,4 +1,5 @@
 #include "resonance/FlightGuidance.hpp"
+#include "resonance/MerchantShips.hpp"
 #include "resonance/Navigation.hpp"
 #include "resonance/BeaconHaptics.hpp"
 #include "../src/ChapterThreeBoats.hpp"
@@ -1224,6 +1225,60 @@ void directional_beacon() {
     require(!vertical.beacon&&vertical.speech.empty(),"a brief loss of bearing must not repeat the same directions");
 }
 }
+void merchant_ship_rules() {
+    using namespace merchant_ships;
+    const auto* first=ship(206);
+    const auto* third=ship(199);
+    const auto* fifth=ship(207);
+    require(ships.size()==5&&first&&third&&fifth&&!ship(999),"the five authored Merchant Ships");
+    require(third->retired_flag==947&&third->main_progress==7000&&!third->radar&&
+        std::string_view(third->event)=="GimEv_MerchantShip_03","ship 199 keeps its authored flag, progress and event");
+    require(!shown(*first,false,6000,{})&&shown(*first,false,6010,{})&&shown(*first,false,0,{}),
+        "main progress and the post-game state gate each ship");
+    require(!shown(*first,true,8000,{})&&!shown(*first,std::nullopt,8000,{})&&!shown(*first,false,std::nullopt,{}),
+        "a retired ship or an unread value stays hidden");
+    require(!shown(*fifth,false,9000,22)&&!shown(*fifth,false,9000,std::nullopt)&&!shown(*fifth,false,0,5)&&
+        shown(*fifth,false,8000,23)&&shown(*fifth,false,0,23),"the fifth ship also needs radar progress 23");
+    require(marker_ship(marker_id(205))==205&&!marker_ship("merchant:999")&&!marker_ship("merchant:0205")&&
+        !marker_ship("merchant:")&&!marker_ship("merchant:205x")&&!marker_ship("merchant:+205")&&
+        !marker_ship("merchant:-206")&&!marker_ship("marker:205")&&!marker_ship(""),
+        "only an exact ship marker selects a ship");
+}
+NavigationFrame sailing(double now,Vec3 airship,Vec3 ship) {
+    NavigationFrame f;
+    f.world="field-1";f.player="airship-1";f.target="merchant:206";f.target_label="Merchant ship";
+    f.position=airship;f.sample_seconds=f.path_sample_seconds=now;
+    f.field_eligible=f.target_available=f.use_beacon=true;
+    f.path={{airship,{ship.x,ship.y,airship.z}},{1,0,0},{0,1,0},100,true,false};
+    f.path_id=1;
+    f.arrival_message="At the merchant ship. Use the game's interaction control to continue.";
+    return f;
+}
+void manual_beacon_follows_a_sailing_merchant_ship() {
+    NavigationFollower nav;
+    const auto start=nav.start(Mode::Manual,sailing(0,{0,0,500},{0,3000,0}));
+    require(start.mode==Mode::Manual&&start.beacon&&near(start.beacon->azimuth_degrees,0)&&
+        near(start.beacon->remaining_metres,30),"the beacon starts on the ship's live position");
+    // The same ship sails east while the airship closes in.
+    const auto moved=nav.observe(sailing(.2,{0,500,500},{1000,3000,0}));
+    require(moved.mode==Mode::Manual&&moved.replan==NavigationReplan::None&&moved.beacon&&
+        moved.beacon->azimuth_degrees>15&&moved.beacon->azimuth_degrees<30&&
+        near(moved.beacon->remaining_metres,std::hypot(10.,25.)),"the beacon follows the moving ship");
+    auto reached=sailing(.4,{990,2990,500},{1000,3000,0});
+    reached.activation_reached=true;
+    const auto arrived=nav.observe(reached);
+    require(arrived.mode==Mode::Off&&speech(arrived).find("At the merchant ship")!=std::string::npos,
+        "the interaction prompt ends guidance at the ship");
+
+    NavigationFollower gone;
+    gone.start(Mode::Manual,sailing(0,{0,0,500},{0,3000,0}));
+    auto vanished=sailing(.2,{0,100,500},{0,3000,0});
+    vanished.target_available=false;
+    vanished.target_unavailable_reason="The merchant ship is no longer visible.";
+    const auto stopped=gone.observe(vanished);
+    require(stopped.mode==Mode::Off&&speech(stopped).find("no longer visible")!=std::string::npos,
+        "a ship that leaves the world stops its beacon");
+}
 int main() {
     FlightProgress flight;
     require(!flight.observe(0,0,120,false),"start is spoken separately");
@@ -1248,6 +1303,7 @@ int main() {
         chatter_and_turns();manual_without_ground_proof();active_target_following();mog_tag_chase();native_route_failure_feedback();target_read_failure_feedback();speech_output_priority();grazing_obstruction_holds_before_stopping();own_ground_check_is_not_lost_progress();stall_credit_edges();real_block_under_repeated_checks();surface_following_corridor_and_progress();
         verified_capsule_routes();walking_path_around_a_town_building();nearby_target_does_not_require_a_route();capsule_route_renewal_keeps_the_turn();
         slow_progress_into_a_narrow_interaction();reroute_from_live_position();directional_beacon();manual_beacon_tracks_live_position();rowing_around_obstacles();
+        merchant_ship_rules();manual_beacon_follows_a_sailing_merchant_ship();
         std::cout<<"Navigation follower checks passed\n";return 0;
     } catch(const std::exception& e) {std::cerr<<e.what()<<'\n';return 1;}
 }

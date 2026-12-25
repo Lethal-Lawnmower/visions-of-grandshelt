@@ -2,7 +2,7 @@
 #include "ChapterFiveLibrary.hpp"
 #include "resonance/PickupStep.hpp"
 
-// Only called for a current uncollected pickup. These are same-map links,
+// These directions describe same-map links to an active field target,
 // never world destinations. A link still has to pass live actor, condition,
 // destination and walking checks before it can drive movement.
 namespace resonance::pickups {
@@ -10,14 +10,13 @@ using enum PickupStep::Kind;
 inline PickupStep gate(int id,int point,int door=-1) {return {Passage,id,point,door};}
 inline PickupStep ladder(int id,bool down=false) {return {Ladder,id,down?1:0};}
 inline PickupStep lift(int id,int height,int call=-1) {return {Lift,id,height,call};}
-inline PickupStep library_step(int id,bool shard,Vec3 p) {
+inline PickupStep library_route(Vec3 p,std::optional<chapter_five::library::Floor> goal,bool upper=true) {
     using namespace chapter_five::library;
-    const auto goal=pickup_floor(id,shard);
     const auto floor=floor_at(p);
     if(!floor||!goal)return {};
     if(*floor==Floor::ForbiddenWing) {
         const bool above=ledge_above_save(p);
-        if(*goal==*floor)return above?PickupStep{}:ladder(6);
+        if(*goal==*floor)return above==upper?PickupStep{}:ladder(6,above);
         return above?ladder(6,true):gate(0,2);
     }
     const auto leg=landing_toward(*floor,*goal);
@@ -27,9 +26,50 @@ inline PickupStep library_step(int id,bool shard,Vec3 p) {
     if(!link)return {};
     return {Library,static_cast<int>(*leg),*floor==link->first?0:1};
 }
+// Some disconnected ledges share one navigation volume and some lifts
+// must be called to this side. The return leg depends on the player's feet
+// and the selected destination, never on an item still being present.
+inline PickupStep between(int map,Vec3 p,Vec3 goal) {
+    const auto [x,y,z]=p;
+    if(map==2040&&y<2000.&&goal.y<2000.&&z>750.&&goal.z<650.)
+        return ladder(y<-1500.?2:3,true);
+    if(map==2120&&x>1600.&&y<-1200.&&y>-3200.&&z>675.&&goal.z<675.)return ladder(7,true);
+    if(map==3060&&goal.y<2500.&&y>6000.) {
+        if(z<500.&&z>-500.)return gate(4,100);
+        if(z>1400.&&z<1900.)return y<11100.?lift(72,1630,12):lift(73,1630,14);
+        if(z>650.&&z<950.&&x>1600.&&x<2500.&&y>8600.&&y<11000.)return ladder(59);
+    }
+    if(map==3100&&goal.y>4350.&&goal.y<6900.&&goal.z<700.) {
+        if(y>9000.&&y<15000.) {
+            if(z<800.)return gate(13,13);
+            if(z>1550.)return ladder(0,true);
+        }
+        if(y<0.&&y>-11000.) {
+            if(z<680.)return gate(16,17);
+            if(z>950.)return ladder(2,true);
+        }
+        if(y>1800.&&y<8500.&&z>700.&&z<1600.)return gate(14,15);
+    }
+    if(map==3180&&goal.y>-7100.) {
+        if(y<-22500.&&y>-29000.)return gate(2,6001);
+        if(y<-10000.&&y>-19000.)return gate(goal.y<-3900.?7:0,goal.y<-3900.?3182:3191);
+    }
+    if(map==3240&&goal.y>10000.&&y<5000.&&y>-5000.) {
+        // The south alcove is cut off from the ramp even at the same
+        // height. Cross beneath it and come up on the north side.
+        if(y<-1050.&&x>-3250.&&x<-1200.&&z>-1800.&&z<-1300.)return ladder(1,true);
+        if(z>-2000.)return gate(4,4);
+        if(z>-4500.&&z<-2550.)return ladder(0);
+    }
+    if(map==3271) {
+        if(y<-27000.&&goal.y>35000.)return gate(0,2);
+        if(y>35000.&&goal.y<-27000.)return gate(3,1);
+    }
+    return {};
+}
 inline PickupStep toward(int map,int id,bool shard,Vec3 p) {
     if(!std::isfinite(p.x)||!std::isfinite(p.y)||!std::isfinite(p.z))return {};
-    if(map==3190)return library_step(id,shard,p);
+    if(map==3190)return library_route(p,chapter_five::library::pickup_floor(id,shard));
     if(!shard)return {};
     const auto [x,y,z]=p;
     if(map==2040&&y<2000.) {

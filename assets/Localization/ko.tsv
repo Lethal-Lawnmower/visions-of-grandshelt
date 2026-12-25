@@ -1608,3 +1608,8 @@ The next passage or landing is unavailable.	다음 통로나 층계참을 이용
 At the landing. Start guidance again for the next section.	층계참에 도착했습니다. 다음 구간 안내를 다시 시작하세요.
 Next stop. {0}	다음 지점. {0}
 At the inn. Check People for the researcher.	여관에 도착했습니다. 인물 목록에서 연구원을 찾으세요.
+Merchant Ships	상선 목록
+Merchant ship	상선
+No merchant ships are visible.	보이는 상선이 없습니다.
+The merchant ship is no longer visible.	상선이 더 이상 보이지 않습니다.
+At the merchant ship. Use the game's interaction control to continue.	상선 도착. 게임의 상호작용 조작으로 계속 진행하세요.

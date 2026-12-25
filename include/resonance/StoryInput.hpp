@@ -46,6 +46,16 @@ std::optional<ActivationBox> capture_antlion_sinkhole(resonance::unreal::UObject
 // Zoldaad's local rumor is separate from the Journal's tracked objective.
 bool ifrit_rumor_available();
 RadarSearch capture_treasure_radar();
+// A Merchant Ship the world map currently shows: registered, visible, enabled,
+// offering its event, and corroborated by its authored save condition.
+// actor is valid only during the calling game-thread frame.
+struct MerchantShipSighting {
+    int id{};
+    unreal::UObject* actor{};
+    Vec3 position;
+    bool interactable{};
+};
+std::vector<MerchantShipSighting> capture_merchant_ships(unreal::UObject* pawn,std::optional<int> only_id={});
 // Resolve the currently active native interaction event without starting it.
 std::string field_gimmick_event(resonance::unreal::UObject* actor);
 bool field_gimmick_offers_event(resonance::unreal::UObject* actor,std::string_view expected);

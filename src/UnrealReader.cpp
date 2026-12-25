@@ -7,6 +7,8 @@
 #include "TravelCatalog.hpp"
 #include "QuestApproaches.hpp"
 #include "PickupRoutes.hpp"
+#include "FieldLinks.hpp"
+#include "LocalWalk.hpp"
 #include "resonance/ActivationGoal.hpp"
 #include "CrystalTowerSpiral.hpp"
 #include "resonance/NarrationInput.hpp"
@@ -23,6 +25,7 @@
 #include "resonance/Localization.hpp"
 #include "resonance/DialogueSource.hpp"
 #include "resonance/WorldPlaceNames.hpp"
+#include "resonance/MerchantShips.hpp"
 #include "NativeUiPresentation.hpp"
 #include "BuildProfile.hpp"
 #include "ChapterThreeBoats.hpp"
@@ -1514,9 +1517,11 @@ constexpr auto landing_category=target_categories.size();
 constexpr auto treasures_category=landing_category+1;
 constexpr auto farming_category=landing_category+2;
 constexpr auto espers_category=landing_category+3;
+constexpr auto merchant_ships_category=landing_category+4;
 constexpr std::array flight_categories{story_category,destination_category,markers_category,side_quests_category,
-    landing_category,regions_category,treasures_category,quest_givers_category,farming_category,espers_category};
+    landing_category,regions_category,treasures_category,merchant_ships_category,quest_givers_category,farming_category,espers_category};
 std::string flight_category_label(std::size_t category) {
+    if(category==merchant_ships_category)return tr("Merchant Ships");
     if(category==farming_category)return tr("Farming spots");
     if(category==espers_category)return tr("Espers");
     if(category==treasures_category)return tr("Treasures");
@@ -8352,6 +8357,54 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
         {},ground&&ground->swept_ground?path(mesh):std::wstring{},bypass_rejoin,{},false,chase_approach};
 }
 #include "LocalWalkMap.inl"
+// Use collision only for a selected, live field interaction or transition.
+// A partial mesh lane is never a usable prefix. Search from the actual feet,
+// require overlap with the native prompt and check the complete walk again.
+std::optional<NativeRoute> local_field_walk(UObject* pawn,UObject* target,Vec3 start,Vec3 destination,
+        bool ground_check,std::uint64_t path_id) {
+    auto* world=actor_world(pawn);
+    if(!world||actor_world(target)!=world||world_map(world)||dragons_maw(world)||
+       ground_travel(pawn)!=NativeGroundTravel::Walking||!wind_entrance_pickup_ready(pawn,target))return {};
+    const bool gate=is(target,L"/Script/mucha.CPP_MapTransitionTrigger");
+    const bool ladder=is(target,L"/Script/mucha.CPP_MapGimmickLadder");
+    const auto top=ladder?ladder_component_position(target,L"m_TopLandingPoint"):std::nullopt;
+    const bool down=top&&std::hypot(top->x-destination.x,top->y-destination.y,top->z-destination.z)<25.;
+    auto box=gate?capture_activation_box(target):ladder?capture_ladder_bottom_box(target):capture_interaction_box(target,pawn);
+    if(!down&&!box)return {};
+    const Vec3 goal=down?*top:box->center;
+    if(!finite(goal)||!finite(start)||!finite(destination)||(!gate&&!ladder&&
+       std::hypot(goal.x-destination.x,goal.y-destination.y,goal.z-destination.z)>350.))return {};
+    const auto context=story_spatial_context(pawn);
+    if(!context)return {};
+    const double scale=context->world_to_metres;
+    const double length=std::hypot(goal.x-start.x,goal.y-start.y);
+    if(length>80.*scale||std::abs(start.z-goal.z)>std::min(16.*scale,3.*scale+length*.7))return {};
+    const auto sweep=capture_capsule_sweep(pawn);
+    if(!sweep)return {};
+    const auto mid=[](double a,double b){return (a+b)*.5;};
+    const ActivationBox bounds{{mid(goal.x,start.x),mid(goal.y,start.y),mid(goal.z,start.z)},
+        {std::abs(goal.x-start.x)*.5+12.*scale,std::abs(goal.y-start.y)*.5+12.*scale,
+         std::abs(goal.z-start.z)*.5+5.*scale},0.};
+    const WalkingCapsule capsule{sweep->radius,sweep->half_height};
+    const auto accept=[&](Vec3 foot) {
+        if(down)return std::hypot(foot.x-goal.x,foot.y-goal.y,foot.z-goal.z)<=.12*scale;
+        return activation_approach(*box,capsule,foot,scale).has_value();
+    };
+    if(accept(start))return NativeRoute{.activation_reached=true};
+    std::size_t budget=5600;
+    const auto until=std::chrono::steady_clock::now()+std::chrono::milliseconds(24);
+    const auto step=[&](Vec3 a,Vec3 b)->std::optional<Vec3>{
+        if(!budget||std::chrono::steady_clock::now()>until)return {};
+        return room_lane(*sweep,bounds,a,b,scale,&budget);
+    };
+    const auto lane=field_links::local_walk(start,goal,scale*(length>25.*scale?1.1:.65),step,accept);
+    if(lane.empty())return {};
+    const double arrival=down?.15:activation_approach(*box,capsule,lane.back(),scale)->arrival_metres;
+    const WalkingAxes axes{context->right,context->up};
+    auto route=verified_walking_turns(*sweep,bounds,start,lane,axes,scale,ground_check,path_id,arrival,3200);
+    if(route)log("NAV verified field approach target="+utf8(path(target))+" steps="+std::to_string(lane.size()));
+    return route;
+}
 std::optional<NativeRoute> route_snapshot(UObject* pawn,UObject* target,Vec3 destination,bool ground_check,
         std::string* reason=nullptr,std::uint64_t path_id=0,bool log_query=true,AreaRouteProbes* browse_probes=nullptr,
         bool quest_marker=false) {
@@ -8468,6 +8521,11 @@ std::optional<NativeRoute> route_snapshot(UObject* pawn,UObject* target,Vec3 des
             return local;
         }
     }
+    if(log_query&&!browse_probes&&!quest_marker)
+        if(auto result=local_field_walk(pawn,target,*start,destination,ground_check,path_id)) {
+            if(reason)reason->clear();
+            return result;
+        }
     return {};
 }
 bool area_target_reachable(UObject* pawn,const AreaTarget& target,AreaRouteProbes* browse_probes) {
@@ -8727,7 +8785,8 @@ std::string airship_landing_status(UObject* pawn) {
 }
 std::string flight_instruction(const NavigationFrame& frame,std::optional<bool> landing) {
     auto message=describe_route(frame.path).value_or("");
-    if(!frame.target.starts_with("treasure:")&&!(frame.target.starts_with("marker:")&&!frame.arrival_message.empty()))
+    if(!frame.target.starts_with("treasure:")&&!frame.target.starts_with(merchant_ships::marker_prefix)&&
+       !(frame.target.starts_with("marker:")&&!frame.arrival_message.empty()))
         append_menu_text(message,landing_status(landing));
     return message;
 }
@@ -9072,7 +9131,8 @@ std::vector<NativeMapMarker> UnrealReader::navigation_markers(UObject* pawn,std:
         encounter=capture_thunderclap_esper(pawn,thunderclap_esper_id_);
         if(encounter&&!only_id.empty())return {std::move(*encounter)};
     }
-    auto markers=presented_map_markers(pawn,only_id,thunderclap_esper_id_,flying);
+    const auto merchant=merchant_ships::marker_ship(only_id);
+    auto markers=merchant?std::vector<NativeMapMarker>{}:presented_map_markers(pawn,only_id,thunderclap_esper_id_,flying);
     // Optional guide locations, separate from native icons and never used
     // as walking goals. Both clearings were landed on in the Steam build.
     if(flying&&world_map(actor_world(pawn))) {
@@ -9084,6 +9144,13 @@ std::vector<NativeMapMarker> UnrealReader::navigation_markers(UObject* pawn,std:
             site(spot.id,trf("Previous encounter. {0}",{spot.enemy}),spot.position);
         site("landing:dirnado",tr("Dirnado. Cactuars for MRP."),{13612,-3330,0});
         site("landing:mysidia",tr("Mysidia. Snow island for EXP."),{-19200,-12000,0});
+        // Merchant Ships have no map icon. List only ships the game shows now,
+        // each under its own identity so a beacon stays on the same moving ship.
+        if(only_id.empty()||merchant)for(const auto& ship:capture_merchant_ships(pawn,merchant)) {
+            auto& marker=markers.emplace_back(NativeMapMarker{merchant_ships::marker_id(ship.id),tr("Merchant ship"),ship.actor,ship.position});
+            marker.interactable=ship.interactable;
+            marker.flight_interaction=true;
+        }
     }
     if(!flying&&only_id.empty()&&world_map(actor_world(pawn))) {
         std::erase_if(markers,[&](const NativeMapMarker& marker) {
@@ -9111,23 +9178,37 @@ std::optional<NativeMapMarker> next_pickup_stop(UObject* pawn,UObject* actor,con
     }
     return {};
 }
-PickupStep pickup_step_for(UObject* pawn,UObject* actor,bool shard) {
+#include "FieldLinks.inl"
+PickupStep pickup_step_for(UObject* pawn,UObject* actor,bool shard,Vec3 goal) {
     const auto feet=controlled_agent_position(pawn);
     const auto here=capture_field_location(pawn);
     const auto id=read<int>(actor,L"m_UniqueId");
-    if(!feet||!here||!id)return {};
-    auto step=pickups::toward(here->map,*id,shard,*feet);
+    if(!feet||!here||here->map==1000)return {};
+    const bool chest=is(actor,L"/Script/mucha.CPP_MapGimmick_TreasureBox");
+    auto step=id&&(shard||chest)?pickups::toward(here->map,*id,shard,*feet):PickupStep{};
+    if(here->map==3190&&!shard&&!chest&&!is(actor,L"/Script/mucha.CPP_MapGimmickLadder")) {
+        using namespace chapter_five::library;
+        step=pickups::library_route(*feet,floor_at(goal),ledge_above_save(goal));
+    }
+    if(step.kind==PickupStep::Kind::Direct&&!is(actor,L"/Script/mucha.CPP_MapGimmickLadder"))
+        step=pickups::between(here->map,*feet,goal);
+    // The shipyard's inner walkway slopes down to the east save point.
+    // It overlaps the west ladder in the navigation bounds, but that
+    // ladder leads to a different ledge.
+    if(here->map==3060&&id==29&&is(actor,L"/Script/mucha.CPP_MapGimmick_SavePoint")&&
+       feet->y>11100.&&feet->z>650.)return {};
+    if(step.kind==PickupStep::Kind::Direct&&(!shard||here->map!=3010))
+        return connected_field_step(pawn,actor,here->map,*feet,goal);
     step.map=here->map;
-    if(here->map==3070&&*id==59&&wind_entrance_pickup_ready(pawn,actor))return {};
-    if(here->map==3080&&*id==39&&step.kind==PickupStep::Kind::Ladder&&!resolve_pickup_step(pawn,actor,step)) {
+    if(shard&&here->map==3070&&id==59&&wind_entrance_pickup_ready(pawn,actor))return {};
+    if(shard&&here->map==3080&&id==39&&step.kind==PickupStep::Kind::Ladder&&!resolve_pickup_step(pawn,actor,step)) {
         step=pickups::gate(0,1);
         step.map=here->map;
     }
-    if(here->map==3010&&shard&&*id==4) {
-        const auto goal=tracked_actor_position(actor);
+    if(here->map==3010&&shard&&id==4) {
         for(int index:{0,1}) {
             const auto gate=maw_gate(actor_world(pawn),index);
-            if(goal&&gate&&(feet->y-gate->center.y)*(goal->y-gate->center.y)<0.)
+            if(gate&&(feet->y-gate->center.y)*(goal.y-gate->center.y)<0.)
                 return {PickupStep::Kind::Monster,index,0,-1,3010};
         }
     }
@@ -9265,16 +9346,16 @@ resonance::unreal::UObject* UnrealReader::refresh_navigation_target(resonance::u
         report.unreadable[0]?report.first_issue[0]:std::string{};
     if(!current)return nullptr;
     target_type_=current->type;
-    if(!quest_exit&&!current->snapshot.interactable&&
-       (current->tablet_shard||(arcane_library_world(pawn)&&is(current->actor,L"/Script/mucha.CPP_MapGimmick_TreasureBox")))) {
+    if(!quest_exit&&!current->snapshot.interactable&&current->actor) {
         if(begin) {
-            pickup_step_=pickup_step_for(pawn,current->actor,current->tablet_shard);
+            pickup_step_=pickup_step_for(pawn,current->actor,current->tablet_shard,current->position);
             if(pickup_step_.kind!=PickupStep::Kind::Direct)pickup_selection_=target_id_;
         }
         if(pickup_selection_==target_id_) {
             if(const auto leg=next_pickup_stop(pawn,current->actor,pickup_step_)) {
-                const auto& label=current->snapshot.label;
-                active_target_=KnownTarget{target_id_,world,owner,label.ends_with(leg->label)?label:trf("{0}. {1}",{label,leg->label}),
+                // Keep the user's selection, but announce arrival at the
+                // actual stop. The chest can still be on another level.
+                active_target_=KnownTarget{target_id_,world,owner,leg->label,
                     path(leg->actor->GetClassPrivate()),leg->position};
                 return leg->actor;
             }
@@ -9536,6 +9617,7 @@ NativeMapMarker radar_marker(const RadarSearch& search) {
     return {"treasure:"+number,trf("Radar search {0} of 13. {1}",{number,where}),nullptr,search.area};
 }
 bool flight_marker_matches(const NativeMapMarker& marker,std::size_t category) {
+    if(marker.id.starts_with(merchant_ships::marker_prefix))return category==merchant_ships_category;
     if(marker.id.starts_with("fight:"))return category==farming_category;
     if(category==espers_category)return marker.esper;
     if(marker.id.starts_with("treasure:"))return category==treasures_category;
@@ -9590,6 +9672,7 @@ bool UnrealReader::flight_selection_commands(UObject* pawn,unsigned commands) {
         const auto detail=quest&&category==side_quests_category?journal_label(*quest)+". ":std::string{};
         const auto reason=category==treasures_category?radar_status(radar.state):
             category==destination_category?tr("No destinations could be verified on the world map.") :
+            category==merchant_ships_category?tr("No merchant ships are visible."):
             tr("No visible flight targets.");
         speech_.say(flight_category_label(category)+". "+detail+reason);
         return true;
@@ -9602,10 +9685,13 @@ bool UnrealReader::flight_selection_commands(UObject* pawn,unsigned commands) {
     const auto distance=[&](const NativeMapMarker& marker) {
         return std::hypot(marker.position.x-spatial->origin.x,marker.position.y-spatial->origin.y);
     };
-    std::sort(markers.begin(),markers.end(),[&](const auto& a,const auto& b) {
-        const auto first=distance(a),second=distance(b);
-        return first==second?a.id<b.id:first<second;
-    });
+    // Moving ships can trade places mid-browse. Keep their authored order,
+    // while refreshing the bearing and distance on each selection.
+    if(category!=merchant_ships_category)
+        std::sort(markers.begin(),markers.end(),[&](const auto& a,const auto& b) {
+            const auto first=distance(a),second=distance(b);
+            return first==second?a.id<b.id:first<second;
+        });
     auto& target=flight_targets_[flight_category_];
     const auto found=std::find_if(markers.begin(),markers.end(),[&](const auto& marker){return marker.id==target;});
     const auto count=markers.size();
@@ -9666,17 +9752,23 @@ NavigationFrame UnrealReader::flight_frame(UObject* pawn,NavigationFrame frame,b
         const auto now=GetTickCount64();
         if(refresh||flight_marker_player_!=frame.player||now-flight_marker_sample_>=200) {
             flight_marker_.reset();
+            flight_marker_interactable_=false;
             flight_marker_player_=frame.player;
             flight_marker_sample_=now;
             if(!frame.target.empty())for(const auto& marker:navigation_markers(pawn,frame.target)) {
                 if(marker.id!=frame.target||!flight_marker_matches(marker,category))continue;
-                auto arrival=marker.flight_interaction?
+                auto arrival=category==merchant_ships_category?
+                    tr("At the merchant ship. Use the game's interaction control to continue."):marker.flight_interaction?
                     trf("At {0}. Use the game's interaction control to continue.",{marker.label}):std::string{};
+                // A Merchant Ship's sample is its live position on this tick.
                 flight_marker_=StoryFlightDestination{marker.position,marker.id,marker.label,std::move(arrival)};
+                flight_marker_interactable_=marker.interactable;
                 break;
             }
         }
         if(flight_marker_&&flight_marker_->id==frame.target)destination=&*flight_marker_;
+        else if(category==merchant_ships_category&&!frame.target.empty())
+            frame.target_unavailable_reason="The merchant ship is no longer visible.";
         else if(category==side_quests_category) {
             const auto quest=capture_tracked_quest(pawn);
             frame.target_unavailable_reason=quest?journal_label(*quest)+". "+tr("No visible flight targets."):
@@ -9704,9 +9796,12 @@ NavigationFrame UnrealReader::flight_frame(UObject* pawn,NavigationFrame frame,b
     // Leave room to brake while the ship is still within the scan or
     // interaction volume. Walking tolerances are unchanged.
     const auto radius=category==treasures_category?1.4:
-        (category==markers_category||category==espers_category)&&!frame.arrival_message.empty()?2.:frame.arrival_metres;
-    if(category!=story_category&&std::hypot(goal.x-frame.position.x,goal.y-frame.position.y)<=
-        radius*spatial->world_to_metres) {
+        (category==markers_category||category==espers_category||category==merchant_ships_category)&&
+        !frame.arrival_message.empty()?2.:frame.arrival_metres;
+    // A sailing Merchant Ship also arrives once the game offers its interaction.
+    const bool merchant_reached=category==merchant_ships_category&&flight_marker_interactable_;
+    if(category!=story_category&&(merchant_reached||std::hypot(goal.x-frame.position.x,goal.y-frame.position.y)<=
+        radius*spatial->world_to_metres)) {
         frame.activation_reached=true;
         if(frame.arrival_message.empty()) {
             frame.arrival_message=trf("Above {0}.",{frame.target_label});
@@ -11994,7 +12089,12 @@ void UnrealReader::tick(unsigned commands) {
                 // Directions and walking still validate the selected route.
                 const bool duggle_box=duggle_outside&&duggle_outdoor_chest(entry.actor,entry.position);
                 const bool library_chest=arcane_library_world(guard.pawn)&&is(entry.actor,L"/Script/mucha.CPP_MapGimmick_TreasureBox");
-                if(!entry.snapshot.interactable&&!moving_prompt&&!entry.tablet_shard&&!entry.chamber_pedestal&&!duggle_box&&!library_chest) {
+                // An active exit or ladder is useful on the far side of a
+                // link even when a one-floor browse probe cannot get there.
+                const bool field_link=!on_world_map&&town&&!inn_map&&
+                    (is(entry.actor,L"/Script/mucha.CPP_MapGimmickLadder")||
+                     is(entry.actor,L"/Script/mucha.CPP_MapTransitionTrigger"));
+                if(!entry.snapshot.interactable&&!moving_prompt&&!entry.tablet_shard&&!entry.chamber_pedestal&&!duggle_box&&!library_chest&&!field_link) {
                     const auto check=browse.routes.find(entry.snapshot.id);
                     const bool person=entry.type==L"CPP_MapUnit_NPC";
                     const bool origin_matches=check!=browse.routes.end()&&
@@ -12108,12 +12208,13 @@ void UnrealReader::tick(unsigned commands) {
             auto* actor=target.actor;
             auto point=*target.position;
             bool describe=true;
-            if(!target.snapshot.interactable&&actor&&(tablet_shard_actor(actor)||
-                    (arcane_library_world(guard.pawn)&&is(actor,L"/Script/mucha.CPP_MapGimmick_TreasureBox")))) {
-                const auto step=pickup_step_for(guard.pawn,actor,tablet_shard_actor(actor));
+            if(!target.snapshot.interactable&&actor) {
+                const auto step=pickup_step_for(guard.pawn,actor,tablet_shard_actor(actor),point);
                 if(step.kind!=PickupStep::Kind::Direct) {
                     if(const auto next=next_pickup_stop(guard.pawn,actor,step)) {
-                        if(!selected_text.ends_with(next->label))selected_text+=". "+trf("Next stop. {0}",{next->label});
+                        if(actor==next->actor&&step.kind==PickupStep::Kind::Ladder&&selected_text==tr("Ladder"))
+                            selected_text=next->label;
+                        else if(!selected_text.ends_with(next->label))selected_text+=". "+trf("Next stop. {0}",{next->label});
                         actor=next->actor;
                         point=next->position;
                     } else {

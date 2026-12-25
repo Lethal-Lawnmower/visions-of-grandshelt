@@ -6,6 +6,7 @@
 #include "resonance/AreaInput.hpp"
 #include "resonance/Localization.hpp"
 #include "resonance/NativeWalking.hpp"
+#include "resonance/MerchantShips.hpp"
 #include "StoryInputValidation.hpp"
 #include "QuestApproaches.hpp"
 #include "OpeningStoryValidation.hpp"
@@ -613,17 +614,21 @@ void story_step_actor(StorySnapshot& story,UObject* actor,Vec3 point,std::string
         bool overlap=false) {
     story_step_actor_text(story,actor,point,std::move(key),tr(english),overlap);
 }
-bool story_return_save_point(StorySnapshot& story,UObject* pawn,UObject* world,int id,int entrance_id,
-        const char* key,bool outbound=false) {
-    const auto registry=registered_story_gimmicks(world);
-    auto* actor=registered_gimmick(registry,world,id,L"/Script/mucha.CPP_MapGimmick_SavePoint");
-    auto* entrance=registered_gimmick(registry,world,entrance_id,L"/Script/mucha.CPP_MapGimmick_SavePoint");
+bool linked_return_save(UObject* actor,UObject* entrance) {
     const auto* link=static_cast<const std::byte*>(property(entrance,L"m_ParentSavePointData",1008,16));
     auto* field=link?entrance->GetPropertyByNameInChain(L"m_ParentSavePointData"):nullptr;
     if(!actor||!field||!field->field_class()||field->field_class()->GetName()!=L"StructProperty"||
         !output_struct(field,L"/Script/mucha.MAP_GIMMICK_SAVEPOINT_PARENT_DATA",16)||
         pod<UObject*>(link,8)!=actor||read<unsigned char>(entrance,L"m_IsTeleport",1001)!=1||
         bool_getter(actor,L"CanTeleprot")!=true)return false;
+    return true;
+}
+bool story_return_save_point(StorySnapshot& story,UObject* pawn,UObject* world,int id,int entrance_id,
+        const char* key,bool outbound=false) {
+    const auto registry=registered_story_gimmicks(world);
+    auto* actor=registered_gimmick(registry,world,id,L"/Script/mucha.CPP_MapGimmick_SavePoint");
+    auto* entrance=registered_gimmick(registry,world,entrance_id,L"/Script/mucha.CPP_MapGimmick_SavePoint");
+    if(!linked_return_save(actor,entrance))return false;
     auto* local=outbound?entrance:actor;
     const auto approach=capture_interaction_box(local,pawn);
     if(!approach||!story_actor_available(pawn,local))return false;
@@ -4074,8 +4079,19 @@ std::optional<NativeMapMarker> resolve_pickup_step(UObject* pawn,UObject* pickup
         auto* lift=registered_gimmick(reg,world,step.id,L"/Script/mucha.CPP_MapGimmick_Elevator_Interact");
         const auto where=tracked_actor_position(lift);
         if(!where)return {};
+        const auto condition=getter<unsigned char>(lift,L"GetGimmickCondition");
+        if(condition==1&&*map==3060&&step.id==73&&step.point==1630) {
+            // The unpowered inner lift cannot be called. Only offer the
+            // return teleport if the game confirms its link is usable.
+            auto* save=registered_gimmick(reg,world,29,L"/Script/mucha.CPP_MapGimmick_SavePoint");
+            auto* entrance=registered_gimmick(reg,world,59,L"/Script/mucha.CPP_MapGimmick_SavePoint");
+            if(linked_return_save(save,entrance)&&story_actor_available(pawn,save))
+                if(const auto box=capture_interaction_box(save,pawn))
+                    return mark(save,box->center,tr("Save point for the return to the entrance"));
+            return {};
+        }
         if(std::abs(where->z-step.point)<=95.) {
-            if(getter<unsigned char>(lift,L"GetGimmickCondition")==0&&story_actor_available(pawn,lift))
+            if(condition==0&&story_actor_available(pawn,lift))
                 if(const auto box=capture_interaction_box(lift,pawn))return mark(lift,box->center,tr("Elevator"));
         } else if(step.other>=0) {
             auto* call=registered_gimmick(reg,world,step.other,L"/Script/mucha.CPP_MapGimmick_CallSwitch");
@@ -4437,6 +4453,51 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
     } catch(const std::exception& error) {
         static NativeProblemDeduplicator reported;
         if(reported.accept(error.what()))log(std::string("STORY INPUT markers unavailable: ")+error.what());
+        result.clear();
+    }
+    return result;
+}
+std::vector<MerchantShipSighting> capture_merchant_ships(UObject* pawn,std::optional<int> only_id) {
+    std::vector<MerchantShipSighting> result;
+    try {
+        auto* world=actor_world(pawn);
+        if(!world||current_map(world)!=1000)return result;
+        if(!native_shape(pawn,L"/Script/mucha.CPP_MapUnit_Playable",3072))
+            throw std::runtime_error("Unsupported native player layout");
+        const auto values=quest_progress_list();
+        const auto progress=[&](int slot)->std::optional<int> {
+            if(!values||values->size()<=static_cast<std::size_t>(slot))return {};
+            return (*values)[slot];
+        };
+        const auto registry=registered_story_gimmicks(world);
+        const auto gimmicks=copied_array<UObject*>(pawn,L"m_pInteractMapGimmickList",2600,512);
+        // Report only changes, so a five-times-a-second beacon does not flood the log.
+        static std::map<int,std::string> reported;
+        for(const auto& ship:merchant_ships::ships) {
+            if(only_id&&*only_id!=ship.unique_id)continue;
+            auto* actor=registered_gimmick(registry,world,ship.unique_id,L"/Script/mucha.CPP_MapGimmick_MerchantShip");
+            // SyncVisible applies the authored VisibleCondition to bHidden.
+            const bool visible=actor&&story_actor_available(pawn,actor,false);
+            const bool enabled=visible&&bool_getter(actor,L"GetActorEnableCollision")==true;
+            const bool offered=enabled&&field_gimmick_offers_event(actor,ship.event);
+            const bool authored=merchant_ships::shown(ship,story_progress_flag(ship.retired_flag),progress(0),
+                ship.radar?progress(merchant_ships::radar_progress_slot):std::optional<int>(0));
+            const auto position=offered&&authored?tracked_actor_position(actor):std::nullopt;
+            const bool listed=position&&finite_point(*position);
+            const bool interactable=listed&&gimmicks&&std::find(gimmicks->begin(),gimmicks->end(),actor)!=gimmicks->end();
+            const auto state=std::string(actor?"registered":"absent")+" visible="+std::to_string(visible)+
+                " enabled="+std::to_string(enabled)+" event="+std::to_string(offered)+" authored="+std::to_string(authored)+
+                " listed="+std::to_string(listed)+" interact="+(gimmicks?std::to_string(interactable):std::string("unread"));
+            if(auto& last=reported[ship.unique_id];last!=state) {
+                last=state;
+                log("MERCHANT ship "+std::to_string(ship.unique_id)+" "+state);
+            }
+            if(!listed)continue;
+            result.push_back({ship.unique_id,actor,*position,interactable});
+        }
+    } catch(const std::exception& error) {
+        static NativeProblemDeduplicator reported;
+        if(reported.accept(error.what()))log(std::string("MERCHANT ships unavailable: ")+error.what());
         result.clear();
     }
     return result;

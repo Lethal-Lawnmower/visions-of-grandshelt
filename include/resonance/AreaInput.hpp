@@ -15,6 +15,13 @@
 #include <vector>
 namespace resonance {
 // actor is valid only during the calling game-thread frame; never retain it.
+struct FieldConnections {
+    struct Gate {int id,point; Vec3 entrance;};
+    std::vector<Gate> gates;
+    std::vector<ActivationBox> rooms;
+    std::vector<resonance::unreal::UObject*> ladders,points;
+};
+FieldConnections capture_field_connections(resonance::unreal::UObject* pawn);
 struct AreaTarget { TargetSnapshot snapshot; resonance::unreal::UObject* actor{}; double distance{}; std::size_t category{}; std::wstring type; Vec3 position; bool tablet_shard{}, chamber_pedestal{}; };
 // Latest capture only, indexed like the reader's categories: All (0), People, Objects,
 // Exits/doors/ladders, Save points, Story (5, never counted by area captures).

@@ -46,6 +46,57 @@ std::optional<NativeRoute> pickup_walk(UObject* pawn,UObject* target,Vec3 feet,W
             return result;
         return verified_talk_walk(pawn,target,feet,bounds,turns,axes,scale,check,path_id,name);
     };
+    if(map(3260)) {
+        // The rock above the Reizan ladder leaves about 30 cm of lateral
+        // clearance for the capsule. The baked corner cuts across that rock.
+        // Reuse the same surveyed turns in reverse on the way to the exit.
+        constexpr std::array trail{
+            Vec3{-5,4720,2},Vec3{-5,2580,2},Vec3{-5,1020,502},Vec3{-1610,1020,502},
+            Vec3{-1880,700,502},Vec3{-3160,700,1002}};
+        constexpr std::array bend{
+            Vec3{-3150,-426,1002},Vec3{-3550,-426,1002},Vec3{-3550,900,502}};
+        constexpr std::array ledge{Vec3{-3900,900,502},Vec3{-3900,200,502}};
+        constexpr std::array upper{
+            Vec3{-3190,1590,1002},Vec3{-4150,1590,1002},Vec3{-4150,3440,1002},
+            Vec3{-5700,3440,1002},Vec3{-7380,3440,1002}};
+        std::vector<Vec3> lane;
+        const auto append=[&](const auto& part){lane.insert(lane.end(),part.begin(),part.end());};
+        if(ladder(2)||shard(7)) {
+            append(trail);append(bend);
+            if(shard(7)) {
+                lane.push_back({-3650,1185,502});
+                if(auto route=walk(lane))return route;
+            } else if(const auto top=ladder_component_position(target,L"m_TopLandingPoint");
+                     top&&std::hypot(top->x+3960.,top->y-200.,top->z-500.)<20.&&feet.z>-80.) {
+                append(ledge);
+                lane.push_back(*top);
+                constexpr ActivationBox bounds{{-2070,2520,515},{2460,3200,650},0.};
+                if(const auto sweep=capture_capsule_sweep(pawn))
+                    if(auto route=verified_walking_turns(*sweep,bounds,feet,lane,axes,scale,check,path_id,
+                       .18,3500,diagnostic?"Reizan ladder":"",true,12.))return route;
+            }
+        }
+        if(chest(11)||shard(8)||chest(9)) {
+            append(trail);append(upper);
+            if(shard(8)) {
+                lane.pop_back();
+                lane.push_back({-6920,3655,1002});
+            } else {
+                lane.push_back({-8500,3440,1002});
+                lane.push_back(chest(11)?Vec3{-8524,3260,1002}:Vec3{-8500,5660,1002});
+            }
+            if(auto route=walk(lane))return route;
+        }
+        if(gate(15)&&feet.z>-80.) {
+            const auto reverse=[&](const auto& part){lane.insert(lane.end(),part.rbegin(),part.rend());};
+            if(feet.x<-3300&&feet.z<650.&&feet.y<1450.)reverse(ledge);
+            if(feet.y<550.||!lane.empty())reverse(bend);
+            else if(feet.x<-3030.&&feet.y>900.)reverse(upper);
+            reverse(trail);
+            lane.push_back({35,5650,2});
+            if(auto route=walk(lane))return route;
+        }
+    }
     if(map(2110)&&gate(1)) {
         constexpr std::array lane{
             Vec3{-350.,100.,2.},Vec3{495.,100.,2.},Vec3{1275.,100.,2.},Vec3{1860.,-485.,2.},
@@ -243,6 +294,14 @@ std::optional<NativeRoute> pickup_walk(UObject* pawn,UObject* target,Vec3 feet,W
         };
         if(auto route=walk(lane))return route;
     }
+    if(map(3190)&&gate(8)) {
+        // Approach the raised sill from the foyer, avoiding its high lip
+        // on the shard side. Do not try to climb the drop in reverse.
+        constexpr std::array lane{
+            Vec3{29602,45954,502},Vec3{29602,46406,502},Vec3{29737,46406,502},
+            Vec3{30205,46800,502},Vec3{30030,46800,532},Vec3{29680,46800,536}};
+        if(auto route=walk(lane))return route;
+    }
     if(map(3190)&&shard(25)) {
         constexpr std::array lane{
             Vec3{30205.,46800.,502.},Vec3{29737.,46406.,502.},Vec3{29602.,46406.,502.},Vec3{29602.,45954.,502.}
@@ -341,11 +400,58 @@ std::optional<NativeRoute> pickup_walk(UObject* pawn,UObject* target,Vec3 feet,W
         };
         if(auto route=walk(lane))return route;
     }
-    if(map(2040)&&shard(9)) {
+    if(map(2040)&&(shard(9)||gate(2))) {
         constexpr std::array lane{
             Vec3{-4800.,-600.,2.},Vec3{-4345.,-600.,2.},Vec3{-3695.,50.,2.},Vec3{-2980.,50.,10.},
             Vec3{-2265.,50.,10.},Vec3{-1875.,505.,2.},Vec3{-1745.,505.,2.}
         };
+        if(shard(9)) {
+            if(auto route=walk(lane))return route;
+        } else {
+            std::vector<Vec3> back(lane.rbegin(),lane.rend());
+            back.push_back({-5230,-600,2});
+            if(auto route=walk(back))return route;
+        }
+    }
+    if(map(3060)&&prompt(12)) {
+        constexpr std::array lane{
+            Vec3{2526,10700,1602},Vec3{3366,10700,1602},Vec3{3506,10560,1602},Vec3{3506,9580,1602},
+            Vec3{3926,9160,1602},Vec3{3926,8880,1602},Vec3{2806,7760,1602},Vec3{2730,7750,1602}};
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3060)&&id==29&&is(target,L"/Script/mucha.CPP_MapGimmick_SavePoint")) {
+        constexpr std::array lane{
+            Vec3{4560,13260,1602},Vec3{4560,14100,1602},Vec3{4280,14380,1602},Vec3{4280,14660,1602},
+            Vec3{4000,14940,1602},Vec3{3860,14800,1602},Vec3{3860,13260,839},Vec3{3860,13120,802},
+            Vec3{4420,12560,802},Vec3{5540,12560,802},Vec3{6100,12000,802},Vec3{6800,12000,802},
+            Vec3{6800,11720,802},Vec3{6940,11580,802}};
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3100)&&ladder(2)&&feet.z>950.) {
+        // The shard and the ladder are on opposite sides of the ravine.
+        constexpr std::array lane{
+            Vec3{1240,-7885,1217},Vec3{1435,-8080,1217},Vec3{1435,-6325,1217},Vec3{1240,-6130,1217},
+            Vec3{1045,-6130,1217},Vec3{980,-6065,1217},Vec3{980,-5870,1217},Vec3{955,-5775,1217},
+            Vec3{890,-5710,1217},Vec3{890,-5125,1217},Vec3{800,-4995,1217},Vec3{500,-4995,1217},
+            Vec3{435,-5060,1217},Vec3{435,-7075,1217},Vec3{370,-7140,1217},Vec3{370,-8960,1217},
+            Vec3{305,-9025,1217}};
+        // The bottom box is a storey below this landing. Validate the
+        // standing point the game uses for climbing down.
+        const auto top=ladder_component_position(target,L"m_TopLandingPoint");
+        constexpr ActivationBox ledge{{890,-7030,1217},{930,2260,110},0.};
+        if(top&&std::hypot(top->x-282.,top->y+9000.,top->z-1200.)<30.)
+            if(const auto sweep=capture_capsule_sweep(pawn))
+                if(auto route=verified_walking_turns(*sweep,ledge,feet,lane,axes,scale,check,path_id,
+                   .16,3900,diagnostic?"Waterfall Way ladder":"",true,12.))return route;
+    }
+    if(map(3180)&&gate(2)) {
+        constexpr std::array lane{
+            Vec3{2295,-26930,510},Vec3{2555,-26670,678},Vec3{3335,-25890,682},Vec3{3335,-24980,682},
+            Vec3{3205,-24850,682},Vec3{3140,-24850,682},Vec3{3075,-24785,682},Vec3{2880,-24785,682},
+            Vec3{2685,-24590,682},Vec3{2555,-24590,678},Vec3{2165,-24590,425},Vec3{2100,-24590,422},
+            Vec3{1970,-24720,422},Vec3{1580,-25110,182},Vec3{1515,-25175,162},Vec3{1450,-25240,162},
+            Vec3{1385,-25240,162},Vec3{1320,-25240,136},Vec3{995,-25240,-75},Vec3{930,-25240,-98},
+            Vec3{280,-25240,-98}};
         if(auto route=walk(lane))return route;
     }
     if(map(3060)&&gate(0)) {
@@ -411,21 +517,33 @@ std::optional<NativeRoute> pickup_walk(UObject* pawn,UObject* target,Vec3 feet,W
         };
         if(auto route=walk(lane))return route;
     }
-    if(map(3100)&&shard(11)) {
+    if(map(3100)&&(shard(11)||gate(13))) {
         constexpr std::array lane{
             Vec3{-830.,11010.,2.},Vec3{-230.,11010.,182.},Vec3{-230.,12100.,502.},Vec3{-215.,12505.,502.},
             Vec3{-750.,12505.,402.},Vec3{-750.,13295.,402.},Vec3{-380.,13295.,502.},Vec3{-380.,13525.,502.},
             Vec3{-615.,13525.,502.},Vec3{-615.,13720.,502.},Vec3{-460.,13915.,502.},Vec3{-200.,13915.,502.}
         };
-        if(auto route=walk(lane))return route;
+        if(shard(11)) {
+            if(auto route=walk(lane))return route;
+        } else {
+            std::vector<Vec3> back(lane.rbegin(),lane.rend());
+            back.push_back({-845,9860,2});
+            if(auto route=walk(back))return route;
+        }
     }
-    if(map(3100)&&shard(12)) {
+    if(map(3100)&&(shard(12)||gate(16))) {
         constexpr std::array lane{
             Vec3{-795.,-3425.,2.},Vec3{-795.,-4010.,2.},Vec3{-795.,-4595.,2.},Vec3{-730.,-4790.,2.},
             Vec3{-730.,-5700.,2.},Vec3{-860.,-5830.,2.},Vec3{-860.,-6285.,2.},Vec3{-730.,-6415.,2.},
             Vec3{-730.,-7065.,2.},Vec3{-1185.,-7520.,2.}
         };
-        if(auto route=walk(lane))return route;
+        if(shard(12)) {
+            if(auto route=walk(lane))return route;
+        } else {
+            std::vector<Vec3> back(lane.rbegin(),lane.rend());
+            back.push_back({-805,-3256,2});
+            if(auto route=walk(back))return route;
+        }
     }
     if(map(3110)&&gate(9)) {
         constexpr std::array lane{
@@ -455,12 +573,18 @@ std::optional<NativeRoute> pickup_walk(UObject* pawn,UObject* target,Vec3 feet,W
         };
         if(auto route=walk(lane))return route;
     }
-    if(map(3180)&&shard(13)) {
+    if(map(3180)&&(shard(13)||gate(10))) {
         constexpr std::array lane{
             Vec3{439.,185.,102.},Vec3{439.,-790.,102.},Vec3{439.,-1700.,102.},Vec3{439.,-2610.,102.},
             Vec3{439.,-3520.,102.},Vec3{179.,-3845.,102.},Vec3{179.,-4170.,102.}
         };
-        if(auto route=walk(lane))return route;
+        if(shard(13)) {
+            if(auto route=walk(lane))return route;
+        } else {
+            std::vector<Vec3> back(lane.rbegin(),lane.rend());
+            back.push_back({408,490,102});
+            if(auto route=walk(back))return route;
+        }
     }
     if(map(3180)&&gate(8)) {
         constexpr std::array lane{
@@ -477,14 +601,20 @@ std::optional<NativeRoute> pickup_walk(UObject* pawn,UObject* target,Vec3 feet,W
         };
         if(auto route=walk(lane))return route;
     }
-    if(map(3271)&&shard(2)) {
+    if(map(3271)&&(shard(2)||gate(1))) {
         constexpr std::array lane{
             Vec3{-2898.,-37529.,2.},Vec3{-2898.,-37109.,2.},Vec3{-2478.,-36689.,2.},Vec3{-2338.,-36689.,2.},
             Vec3{-2198.,-36549.,2.},Vec3{-1498.,-36549.,2.},Vec3{-938.,-36549.,2.},Vec3{-238.,-36549.,2.},
             Vec3{322.,-36549.,2.},Vec3{1022.,-36549.,2.},Vec3{1582.,-36549.,2.},Vec3{2142.,-36549.,2.},
             Vec3{2702.,-36549.,2.},Vec3{3122.,-36129.,2.},Vec3{3122.,-35849.,2.}
         };
-        if(auto route=walk(lane))return route;
+        if(shard(2)) {
+            if(auto route=walk(lane))return route;
+        } else {
+            std::vector<Vec3> back(lane.rbegin(),lane.rend());
+            back.push_back({-2895,-37800,2});
+            if(auto route=walk(back))return route;
+        }
     }
     if(map(3271)&&gate(0)) {
         constexpr std::array lane{
@@ -497,7 +627,7 @@ std::optional<NativeRoute> pickup_walk(UObject* pawn,UObject* target,Vec3 feet,W
         };
         if(auto route=walk(lane))return route;
     }
-    if(map(3271)&&shard(1)) {
+    if(map(3271)&&(shard(1)||gate(3))) {
         constexpr std::array lane{
             Vec3{-5597.,43164.,102.},Vec3{-5597.,44144.,102.},Vec3{-5177.,44564.,102.},Vec3{-4337.,44564.,102.},
             Vec3{-3497.,44564.,102.},Vec3{-2657.,44564.,102.},Vec3{-1817.,44564.,102.},Vec3{-1397.,44144.,102.},
@@ -506,7 +636,13 @@ std::optional<NativeRoute> pickup_walk(UObject* pawn,UObject* target,Vec3 feet,W
             Vec3{-3217.,39804.,102.},Vec3{-3777.,39244.,102.},Vec3{-3777.,39104.,102.},Vec3{-4057.,38684.,102.},
             Vec3{-4057.,38124.,102.},Vec3{-4057.,37564.,102.},Vec3{-4197.,37424.,102.}
         };
-        if(auto route=walk(lane))return route;
+        if(shard(1)) {
+            if(auto route=walk(lane))return route;
+        } else {
+            std::vector<Vec3> back(lane.rbegin(),lane.rend());
+            back.push_back({-5605,42736,102});
+            if(auto route=walk(back))return route;
+        }
     }
     if(map(3280)&&gate(5)) {
         constexpr std::array lane{
@@ -514,7 +650,7 @@ std::optional<NativeRoute> pickup_walk(UObject* pawn,UObject* target,Vec3 feet,W
         };
         if(auto route=walk(lane))return route;
     }
-    if(map(3060)&&shard(79)) {
+    if(map(3060)&&(shard(79)||prompt(73)||prompt(14))) {
         constexpr std::array lane{
             Vec3{1200.,12000.,1603.},Vec3{1060.,12140.,1603.},Vec3{780.,12140.,1611.},Vec3{500.,12420.,1602.},
             Vec3{500.,13260.,1602.},Vec3{640.,13400.,1602.},Vec3{640.,13680.,1602.},Vec3{1060.,14100.,1602.},
@@ -523,13 +659,28 @@ std::optional<NativeRoute> pickup_walk(UObject* pawn,UObject* target,Vec3 feet,W
             Vec3{4000.,14940.,1602.},Vec3{4280.,14660.,1602.},Vec3{4280.,14380.,1602.},Vec3{4560.,14100.,1602.},
             Vec3{4560.,13260.,1602.}
         };
-        if(auto route=walk(lane))return route;
+        if(shard(79)) {
+            if(auto route=walk(lane))return route;
+        } else {
+            std::vector<Vec3> back(lane.rbegin(),lane.rend());
+            if(prompt(14)) {
+                back.pop_back();
+                back.pop_back();
+                back.push_back({757,12383,1602});
+            }
+            if(auto route=walk(back))return route;
+        }
     }
-    if(map(3060)&&shard(78)) {
+    if(map(3060)&&(shard(78)||ladder(59))) {
         constexpr std::array lane{
             Vec3{2326.,10700.,802.},Vec3{2326.,10000.,802.},Vec3{2326.,9440.,802.},Vec3{2186.,9300.,802.}
         };
-        if(auto route=walk(lane))return route;
+        if(shard(78)) {
+            if(auto route=walk(lane))return route;
+        } else {
+            std::vector<Vec3> back(lane.rbegin(),lane.rend());
+            if(auto route=walk(back))return route;
+        }
     }
     if(map(3060)&&gate(4)) {
         constexpr std::array lane{

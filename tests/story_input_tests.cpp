@@ -9,6 +9,8 @@
 #include "../src/ChapterFourStory.hpp"
 #include "../src/ChapterFiveLibrary.hpp"
 #include "../src/PickupRoutes.hpp"
+#include "../src/FieldLinks.hpp"
+#include "../src/LocalWalk.hpp"
 #include "../src/ChapterFiveStory.hpp"
 #include "../src/ChapterSixLab.hpp"
 #include <array>
@@ -91,6 +93,60 @@ void mysidia_story_requires_the_current_phase_and_goal() {
     require(inside_tower_entrance({-1200.,0.,146.768})&&!inside_tower_entrance(tower_entrance_landing)&&
             !inside_tower_entrance({-1200.,0.,4586.367}),
         "the tower doorway is used only until the player reaches the bottom of the ramp");
+}
+void field_links_follow_reachable_landings_in_both_directions() {
+    // Only complete walks can be returned. The direct approach is blocked
+    // and the shortcut crossing the same coordinates is on another floor.
+    const auto end=[](Vec3 v){return v.x==4&&v.y==0&&v.z==0;};
+    const auto sweep=[](Vec3 a,Vec3 b)->std::optional<Vec3>{
+        if(std::abs(b.y)>3||b.x<0||b.x>5)return {};
+        if(a.x<2&&b.x>=2&&std::abs(b.y)<2)return {};
+        return Vec3{b.x,b.y,a.z};
+    };
+    const auto lane=field_links::local_walk({0,0,0},{4,0,0},1.,sweep,end);
+    require(lane.size()>1&&end(lane.back())&&
+        field_links::local_walk({0,0,2},{4,0,0},1.,sweep,end).empty(),"walk around the obstruction on a supported floor only");
+    using field_links::Link;
+    using K=PickupStep::Kind;
+    // The first door is a dead end, even though its entrance is close.
+    const std::array links{
+        Link{pickups::gate(90,5),0,4},Link{pickups::gate(12,14),0,1},
+        Link{pickups::ladder(2,true),1,2},Link{pickups::ladder(2),2,1},
+        Link{pickups::gate(15,13),1,0},Link{pickups::gate(8,3),2,3}};
+    const auto route=[&](int from,int to,int ladder=-1) {
+        return field_links::next(links,from,to,ladder,[](int a,int b){return a==b;});
+    };
+    require(route(0,3).id==12&&route(1,3).kind==K::Ladder&&route(1,3).point==1&&route(2,3).id==8,
+        "the next step follows the passage, ladder down, then exit");
+    require(route(2,0).kind==K::Ladder&&route(2,0).point==0&&route(1,0).id==15,
+        "a return trip uses the lower end of the ladder and the live reverse door");
+    require(route(1,0,2).point==1&&route(2,0,2).point==0&&route(0,0,2).id==12,
+        "selecting a ladder uses its reachable end or an intervening door");
+    require(route(0,0).kind==K::Direct&&route(3,0).kind==K::Direct&&route(1,5).kind==K::Direct&&
+        route(-1,0).kind==K::Direct&&route(2,-1).kind==K::Direct,
+        "prefer ordinary walks and never invent return links or loop when disconnected");
+    using namespace chapter_five::library;
+    const auto exit=Vec3{-700,0,100};
+    require(pickups::between(3060,{2195,9299,802},exit).id==59&&
+        pickups::between(3060,{4550,13247,1602},exit).other==14&&
+        pickups::between(3060,{1300,12000,2},exit).id==4&&
+        pickups::between(3060,{0,0,2},exit).kind==K::Direct,"return via ladder, upper switch, then the lower passage");
+    require(pickups::between(3060,{2526,10700,1602},exit).other==12,
+        "the west landing has a different elevator from the inner walkway");
+    const Vec3 shrine_exit{-1450,15005,200};
+    const auto alcove=pickups::between(3240,{-2910,-1445,-1534},shrine_exit);
+    const auto tunnel=pickups::between(3240,{-1710,-1900,-3298},shrine_exit);
+    require(alcove.id==1&&alcove.point==1&&tunnel.id==0&&tunnel.point==0&&
+        pickups::between(3240,{-1610,1900,-1540},shrine_exit).id==4,
+        "descend, cross the lower corridor, climb the other ladder and use the outward passage");
+    require(pickups::between(2120,{2282,-2063,807},exit).point==1&&
+        pickups::between(3271,{0,37384,102},{-2891,-37912,200}).id==3&&
+        pickups::between(3100,{-1294,-7522,2},{-630,5470,80}).id==16,
+        "outward routes use the current landing even after a shard is gone");
+    const auto below=pickups::library_route({31622,47176,12202},Floor::ForbiddenWing,false);
+    const auto back=pickups::library_route({31025,46715,11302},Floor::Entrance);
+    require(below.kind==K::Ladder&&below.point==1&&back.kind==K::Passage&&back.id==0,
+        "return from the wing balcony to the lower save and outward portal");
 }
 void pickup_routes_use_the_current_floor_and_live_next_stop() {
     using namespace chapter_five::library;
@@ -1406,7 +1462,7 @@ int main() {
             factory_warp({16619,-4900,782})==13,"closest lower terrace teleport");
 
     int failures=0;
-    const std::array<std::pair<const char*,void(*)()>,55> tests{{
+    const std::array<std::pair<const char*,void(*)()>,56> tests{{
         {"journal_goal_maps",journal_goal_maps},
         {"siren_story_follows_the_door_ascent_and_return",siren_story_follows_the_door_ascent_and_return},
         {"thunderclap_crossing_uses_the_current_mountain_objective",thunderclap_crossing_uses_the_current_mountain_objective},
@@ -1414,6 +1470,7 @@ int main() {
         {"kolobos_handoff_uses_the_next_displayed_goal",kolobos_handoff_uses_the_next_displayed_goal},
         {"kol_uses_the_current_objective_and_room",kol_uses_the_current_objective_and_room},
         {"burning_castle_uses_the_current_floor_and_rescue_objective",burning_castle_uses_the_current_floor_and_rescue_objective},
+        {"field_links_follow_reachable_landings_in_both_directions",field_links_follow_reachable_landings_in_both_directions},
         {"pickup_routes_use_the_current_floor_and_live_next_stop",pickup_routes_use_the_current_floor_and_live_next_stop},
         {"library_story_routes_from_the_current_floor_to_an_unfinished_tome",library_story_routes_from_the_current_floor_to_an_unfinished_tome},
         {"mysidia_story_requires_the_current_phase_and_goal",mysidia_story_requires_the_current_phase_and_goal},

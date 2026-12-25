@@ -210,7 +210,7 @@ private:
     bool vibration_fallback_announced_{};
     resonance::unreal::UObject* refresh_navigation_target(resonance::unreal::UObject*,bool begin=false);
     std::size_t flight_category_{};
-    std::array<std::string,10> flight_targets_;
+    std::array<std::string,11> flight_targets_;
     EncounterSpots encounters_;
     std::string last_fight_;
     int turn_feedback_actor_{-1};
@@ -225,6 +225,7 @@ private:
     std::optional<StoryFlightDestination> flight_marker_;
     std::string flight_marker_player_;
     std::uint64_t flight_marker_sample_{};
+    bool flight_marker_interactable_{}; // The game offers this moving marker's interaction now.
     bool flight_selection_commands(resonance::unreal::UObject*,unsigned commands);
     NavigationFrame flight_frame(resonance::unreal::UObject*,NavigationFrame,bool refresh);
     bool raft_exit_commands(resonance::unreal::UObject*,unsigned commands);
